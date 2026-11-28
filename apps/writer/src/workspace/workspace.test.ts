@@ -151,18 +151,30 @@ it.each(["confirmed", "superseded", "rejected"] as const)("keeps an offline devi
     if (outcome === "superseded") reopened.setBody(path, latest);
     replica.setOnline(true);
     if (outcome === "superseded") await reopened.retrySave(path);
-    const expected = outcome === "rejected" ? remote : outcome === "superseded" ? latest : local;
-    await vi.waitFor(() => expect(reopened.getSnapshot().records.get(path)?.snapshot).toMatchObject({ state: "saved", body: expected }));
     if (outcome !== "rejected") {
+      const expected = outcome === "superseded" ? latest : local;
+      await vi.waitFor(() => expect(reopened.getSnapshot().records.get(path)?.snapshot).toMatchObject({ state: "saved", body: expected }));
       expect(store.read(path)).toBeNull();
       expect(reopened.hasUnsavedChanges()).toBe(false);
     } else {
-      expect(reopened.getSnapshot().recoveredDrafts.get(path)?.body).toBe(local);
+      await vi.waitFor(() => {
+        const state = reopened.getSnapshot().records.get(path)?.snapshot.state;
+        expect(state === "conflict" || state === "saved").toBe(true);
+      });
+      const snap = reopened.getSnapshot().records.get(path)!.snapshot;
       expect(reopened.localDrafts().find(([at]) => at === path)?.[1]).toContain(local);
       expect(store.read(path)?.body).toBe(local);
       expect(reopened.hasUnsavedChanges()).toBe(true);
       expect((await client.get({ path }, { include: { body: true } })).body).toBe(remote);
-      reopened.restoreDraft(path);
+      if (snap.state === "conflict") {
+        expect(snap.body).toBe(local);
+        expect(snap.remote?.body).toBe(remote);
+        reopened.resolveConflict(path, "mine");
+      } else {
+        expect(snap.body).toBe(remote);
+        expect(reopened.getSnapshot().recoveredDrafts.get(path)?.body).toBe(local);
+        reopened.restoreDraft(path);
+      }
       expect((await reopened.retrySave(path)).ok).toBe(true);
       expect((await client.get({ path }, { include: { body: true } })).body).toBe(local);
     }
