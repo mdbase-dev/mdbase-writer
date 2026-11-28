@@ -197,7 +197,7 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
           }),
         ];
     const retained = states?.get(path);
-    const doc = Text.of(text.split(/\r\n?|\n/));
+    const doc = retained?.state.doc ?? Text.of(text.split(/\r\n?|\n/));
     const state = retained
       ? retained.state.update({ effects: StateEffect.reconfigure.of(extensions) }).state
       : EditorState.create({ doc, extensions, selection: position?.path === path ? { anchor: Math.min(doc.length, position.anchor), head: Math.min(doc.length, position.head) } : { anchor: Math.min(doc.length, /^(?:\s*\n)*(?:#{1,6}[^\n]*\n(?:[ \t]*\n)*)?/.exec(doc.toString())?.[0].length ?? 0) } });

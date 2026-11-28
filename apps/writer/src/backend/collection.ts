@@ -140,8 +140,14 @@ export class CollectionStore {
   constructor(public schema: CollectionSchema) {}
 
   get index(): CollectionIndex {
-    return this.indexValue ??= { recordPaths: [...this.records.keys()], notePaths: [...this.records].filter(([, r]) => r.note).map(([p]) => p),
-      untypedPaths: [...this.records].filter(([, r]) => r.untyped).map(([p]) => p), unavailableTypes: this.schema.unavailableTypes, filePaths: [...this.binaries] };
+    if (this.indexValue) return this.indexValue;
+    const recordPaths: string[] = [], notePaths: string[] = [], untypedPaths: string[] = [];
+    for (const [path, record] of this.records) {
+      recordPaths.push(path);
+      if (record.note) notePaths.push(path);
+      if (record.untyped) untypedPaths.push(path);
+    }
+    return this.indexValue = { recordPaths, notePaths, untypedPaths, unavailableTypes: this.schema.unavailableTypes, filePaths: [...this.binaries] };
   }
   get library(): LibraryEntry[] { return this.libraryValue ??= [...this.sources.values()].sort((a, b) => a.path.localeCompare(b.path)); }
   get manuscripts(): ManuscriptSummary[] { return this.manuscriptValue ??= [...this.papers.values()].sort((a, b) => a.title.localeCompare(b.title) || a.path.localeCompare(b.path)); }
@@ -232,15 +238,18 @@ export class CollectionStore {
       membership ||= !!old?.source !== !!next?.source;
       if (old?.annotation || next?.annotation) {
         annotations = true;
-        for (const [a, remove] of [[old?.annotation, true], [next?.annotation, false]] as const) {
-          if (!a) continue;
-          const target = this.annotationGroups && resolveLinkTarget(a.source, path, this.sourceIndex);
-          if (!target) continue;
-          affected.add(target);
-          if (remove) this.annotationGroups?.get(target)?.delete(path);
-          else if (this.annotationGroups) {
-            if (!this.annotationGroups.has(target)) this.annotationGroups.set(target, new Map());
-            this.annotationGroups.get(target)!.set(path, a);
+        const groups = this.annotationGroups;
+        if (groups) {
+          for (const [a, remove] of [[old?.annotation, true], [next?.annotation, false]] as const) {
+            if (!a) continue;
+            const target = resolveLinkTarget(a.source, path, this.sourceIndex);
+            if (!target) continue;
+            affected.add(target);
+            if (remove) groups.get(target)?.delete(path);
+            else {
+              if (!groups.has(target)) groups.set(target, new Map());
+              groups.get(target)!.set(path, a);
+            }
           }
         }
       }

@@ -68,6 +68,7 @@ const READY: LoadState = { phase: "ready" };
 const failedLoad = ({ message, details }: ReadProblem): LoadState => ({ phase: "failed", problem: message, details });
 type MetadataDomain = "indexLoad" | "libraryLoad" | "annotationsLoad";
 class MetadataUnavailable extends UserFacingError {}
+const INITIAL_EMBED_GRACE_MS = 150;
 
 export interface WorkspaceSnapshot {
   readonly main: string;
@@ -348,14 +349,31 @@ export class ManuscriptWorkspace {
       // Compiler assets and CSL can load while the collection is enumerated.
       client.send({ type: "prepare", baseUrl: import.meta.env.BASE_URL });
       const styles = loadStyles();
-      // Handle an early fetch failure even while metadata is still pending.
-      void styles.catch(() => {});
+      void styles.then((csl) => {
+        const record = this.current.records.get(this.main)?.snapshot;
+        if (this.current.indexLoad.phase === "loading" && record && !this.disposed && client === this.compile) {
+          client.send({ type: "prepare-citations", frontmatter: record.frontmatter, styles: [...csl.styles], locales: [...csl.locales] });
+        }
+      }).catch(() => {}); // The normal initialization handles asset failures.
       await this.metadata(false, false);
       const csl = await styles;
       // A self-contained manuscript needs CSL, not every collection path. Never
       // resolve an embed/image/custom asset against a partial basename index.
       // Recheck after the awaits: the user may have added a dependency meanwhile.
-      if (this.previewNeedsIndex()) await this.metadata(false);
+      if (this.previewNeedsIndex()) {
+        await this.metadata(false);
+        if (this.opening.size > 0) {
+          // Let chapter opens already in flight join the first typeset. A slow
+          // chapter can still arrive after the first preview.
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              Promise.all(this.opening.values()),
+              new Promise<void>((resolve) => { timer = setTimeout(resolve, INITIAL_EMBED_GRACE_MS); }),
+            ]);
+          } finally { clearTimeout(timer); }
+        }
+      }
       // Annotation identities follow through sendQuotations; diagnostics remain gated.
       if (this.disposed || client !== this.compile) return;
       client.send({ type: "init", library: this.current.library.map((e) => e.item), styles: [...csl.styles], locales: [...csl.locales], baseUrl: import.meta.env.BASE_URL });
@@ -523,9 +541,11 @@ export class ManuscriptWorkspace {
       }
       const unsubscribe = session.subscribe(() => this.onSession(path, session.getSnapshot()));
       this.leases.set(path, { lease: opened.value, unsubscribe });
-      const recordProblems = new Map(this.current.recordProblems);
-      recordProblems.delete(path);
-      this.update({ recordProblems });
+      if (this.current.recordProblems.has(path)) {
+        const recordProblems = new Map(this.current.recordProblems);
+        recordProblems.delete(path);
+        this.update({ recordProblems });
+      }
       this.onSession(path, session.getSnapshot());
       return true;
     } catch (error) {

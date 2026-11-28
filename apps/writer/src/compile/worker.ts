@@ -304,6 +304,13 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
     case "prepare":
       void prepare(message.baseUrl).catch((error: unknown) => post({ type: "failure", message: error instanceof Error ? error.message : String(error) }));
       return;
+    case "prepare-citations":
+      try {
+        assembler.prepareCitations(message.frontmatter, { styles: new Map(message.styles), locales: new Map(message.locales), library });
+      } catch {
+        // The compile reports errors against the style actually in use.
+      }
+      return;
     case "init":
       void init(message).catch((error: unknown) => post({ type: "failure", message: error instanceof Error ? error.message : String(error) }));
       return;

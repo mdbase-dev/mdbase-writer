@@ -51,20 +51,25 @@ export function joinPath(dir: string, rel: string): string {
 /** Immutable collection-generation index. Null means the basename is ambiguous. */
 export class PathIndex implements ReadonlySet<string> {
   private readonly paths: Set<string>;
-  private readonly basenames = new Map<string, string | null>();
+  private basenames?: Map<string, string | null>;
   readonly [Symbol.toStringTag] = "PathIndex";
 
   constructor(paths: Iterable<string>) {
     this.paths = new Set(paths);
-    for (const path of this.paths) {
-      const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
-      this.basenames.set(name, this.basenames.has(name) ? null : path);
-    }
   }
 
   get size(): number { return this.paths.size; }
   has(path: string): boolean { return this.paths.has(path); }
-  uniqueBasename(name: string): string | null { return this.basenames.get(name) ?? null; }
+  uniqueBasename(name: string): string | null {
+    if (!this.basenames) {
+      this.basenames = new Map();
+      for (const path of this.paths) {
+        const basename = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+        this.basenames.set(basename, this.basenames.has(basename) ? null : path);
+      }
+    }
+    return this.basenames.get(name) ?? null;
+  }
   entries() { return this.paths.entries(); }
   keys() { return this.paths.keys(); }
   values() { return this.paths.values(); }
@@ -95,8 +100,10 @@ export function resolveLinkTarget(
 ): string | null {
   const clean = decodeURI(target.trim()).replace(/^\.\//, "");
   const withExt = (p: string) => (extension && !p.toLowerCase().endsWith(extension) && !IMAGE_EXTENSION.test(p) ? p + extension : p);
-  const tries = [withExt(joinPath("", clean)), withExt(joinPath(dirname(fromPath), clean))];
-  for (const t of tries) if (candidates.has(t)) return t;
+  const exact = withExt(joinPath("", clean));
+  if (candidates.has(exact)) return exact;
+  const relative = withExt(joinPath(dirname(fromPath), clean));
+  if (candidates.has(relative)) return relative;
   if (!clean.includes("/")) {
     const name = withExt(clean).toLowerCase();
     if (candidates instanceof PathIndex && !name.includes("/")) return candidates.uniqueBasename(name);

@@ -86,7 +86,8 @@ export interface PreviewView {
 /** CSS pixels per typographic point at 100%. */
 const PX_PER_PT = 96 / 72;
 
-const NEAR_VIEWPORT = "900px 0px";
+/** Draw near the scroller's edges without painting whole unseen pages at startup. */
+const NEAR_VIEWPORT = "250px 0px";
 /** How long documents must stop arriving (the writer pause) before the newest is drawn. */
 const SETTLE_MS = 250;
 
@@ -195,8 +196,11 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
         const r = c?.getBoundingClientRect();
         return Boolean(r && view && r.bottom > view.top && r.top < view.bottom);
       };
-      const canvases = [...visible.current].map((index) => ({ index, canvas: host.querySelector<HTMLCanvasElement>(`canvas[data-page="${index}"]`) }));
-      canvases.sort((a, b) => Number(onScreen(b.canvas)) - Number(onScreen(a.canvas)) || a.index - b.index);
+      const canvases = [...visible.current].map((index) => {
+        const canvas = host.querySelector<HTMLCanvasElement>(`canvas[data-page="${index}"]`);
+        return { index, canvas, onScreen: onScreen(canvas) };
+      });
+      canvases.sort((a, b) => Number(b.onScreen) - Number(a.onScreen) || a.index - b.index);
       for (const { index, canvas } of canvases) {
         const box = pagesRef.current[index];
         if (!canvas || !box) continue;

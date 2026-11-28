@@ -354,8 +354,7 @@ export class NativeWriterBackend implements WriterBackend {
     const {catalog, schema} = await this.loadSchemaAt(watch, generation);
     const store = new CollectionStore(schema);
     const {rows, identities, asOf} = await this.loadRecordInventory(schema, generation);
-    await this.projectMetadata(catalog, schema, rows, identities, asOf, generation);
-    const annotationRows = new Map([...rows].filter(([, row]) => schema.roles(row.types).get("annotation")?.active));
+    const annotationRows = await this.projectMetadata(catalog, schema, rows, identities, asOf, generation);
     const loadAnnotationSources = this.annotationSourceLoader(catalog, schema, store, annotationRows, identities, generation);
     store.upsert([...rows.values()], true);
     const files = new Map<string, FileView>();
@@ -397,6 +396,7 @@ export class NativeWriterBackend implements WriterBackend {
     const recordCursors = new Set<string>();
     let asOf: number | undefined;
     let complete = false;
+    let returnToBrowser = performance.now() + 100;
     for await (const page of this.client.pages({limit}, {signal: this.signal})) {
       this.check(generation);
       if (asOf !== undefined && asOf !== page.asOf) throw new SnapshotChanged("Writer's native query snapshot changed.");
@@ -414,6 +414,13 @@ export class NativeWriterBackend implements WriterBackend {
           ...(record.mtime !== undefined ? {modified: new Date(record.mtime).toISOString()} : {})});
       }
       complete = page.complete && !page.cursor;
+      // A replica can deliver consecutive cached pages without giving the
+      // browser a turn to handle input or start the preview worker.
+      if (!complete && typeof window !== "undefined" && performance.now() >= returnToBrowser) {
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        this.check(generation);
+        returnToBrowser = performance.now() + 100;
+      }
     }
     if (!complete || asOf === undefined) throw new IndexDiagnostic("Writer's native query did not return a complete snapshot.");
     return {rows, identities, asOf};
@@ -431,13 +438,25 @@ export class NativeWriterBackend implements WriterBackend {
       selected.clear();
     }, "index"));
   }
-  private async projectMetadata(catalog: DescribeResult, schema: CollectionSchema, rows: Map<string, CollectionRow>, identities: ReadonlyMap<string, {id: string; revision: string}>, asOf: number, generation: number): Promise<void> {
-    for (const domain of COLLECTION_DOMAINS) {
-      const selected = new Map([...rows].filter(([, row]) => schema.roles(row.types).get(domain)?.active));
-      if (!selected.size) continue;
-      const projected = await this.loadContractDomain(domain, catalog, schema, generation, {asOf, selected, identities});
-      for (const [id, row] of projected) rows.set(id, row);
+  private async projectMetadata(catalog: DescribeResult, schema: CollectionSchema, rows: Map<string, CollectionRow>, identities: ReadonlyMap<string, {id: string; revision: string}>, asOf: number, generation: number): Promise<Map<string, CollectionRow>> {
+    const byDomain = {source: new Set<string>(), comment: new Set<string>(), person: new Set<string>()};
+    const annotationRows = new Map<string, CollectionRow>();
+    for (const [id, row] of rows) {
+      const roles = schema.roles(row.types);
+      if (roles.get("annotation")?.active) annotationRows.set(id, row);
+      for (const domain of COLLECTION_DOMAINS) if (roles.get(domain)?.active) byDomain[domain].add(id);
     }
+    for (const domain of COLLECTION_DOMAINS) {
+      const ids = byDomain[domain];
+      if (!ids.size) continue;
+      const selected = new Map([...ids].map(id => [id, rows.get(id)!]));
+      const projected = await this.loadContractDomain(domain, catalog, schema, generation, {asOf, selected, identities});
+      for (const [id, row] of projected) {
+        rows.set(id, row);
+        if (annotationRows.has(id)) annotationRows.set(id, row);
+      }
+    }
+    return annotationRows;
   }
   private async loadContractDomain(domain: Domain, catalog: DescribeResult, schema: CollectionSchema, generation: number, scope?: DomainScope, progress?: ContractPageProgress): Promise<Map<string, CollectionRow>> {
     const contract = domainContract(domain);
