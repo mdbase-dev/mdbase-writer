@@ -149,6 +149,7 @@ try {
 
   // Reload the worked example's manuscript route. Fail both WASM requests once
   // at the server so this also exercises the dedicated worker's request.
+  await page.waitForFunction(() => !window.writer.workspace.hasUnsavedChanges());
   failOnReload = { compiler: 0, renderer: 0 };
   await page.reload();
   await page.locator('.cm-content[contenteditable=true]').waitFor();
