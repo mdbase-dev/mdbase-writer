@@ -12,13 +12,24 @@ const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = join(app, "dist");
 const compiler = join(app, "node_modules/@myriaddreamin/typst-ts-web-compiler");
 const { version } = JSON.parse(await readFile(join(compiler, "package.json"), "utf8"));
+const compilerPath = `/wasm/typst_ts_web_compiler-${version}.wasm`;
+const rendererPath = /^\/assets\/typst_ts_renderer_bg-[^/]+\.wasm$/;
+let failOnReload;
 const mime = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".otf": "font/otf", ".ttf": "font/ttf", ".woff2": "font/woff2" };
 // Pages serves the oversized compiler from R2. This isolated test serves the
 // exact installed compiler instead, without credentials or external requests.
 const server = http.createServer(async (request, response) => {
   try {
     const requested = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-    const file = requested === `/wasm/typst_ts_web_compiler-${version}.wasm`
+    const asset = requested === compilerPath ? "compiler" : rendererPath.test(requested) ? "renderer" : null;
+    if (asset && failOnReload) {
+      if (failOnReload[asset]++ === 0) {
+        response.writeHead(503, { "Cache-Control": "no-store" });
+        response.end("Preview asset temporarily unavailable");
+        return;
+      }
+    }
+    const file = requested === compilerPath
       ? join(compiler, "pkg/typst_ts_web_compiler_bg.wasm")
       : join(root, requested === "/" ? "index.html" : requested);
     if (!file.startsWith(`${root}/`) && file !== join(compiler, "pkg/typst_ts_web_compiler_bg.wasm")) throw new Error("Invalid test asset path");
@@ -56,7 +67,13 @@ try {
     };
   });
   const errors = [];
-  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("console", message => {
+    if (message.type() !== "error") return;
+    const url = message.location().url;
+    const path = url ? new URL(url).pathname : "";
+    if (failOnReload && message.text().includes("503") && (path === compilerPath || rendererPath.test(path))) return;
+    errors.push(message.text());
+  });
   page.on("pageerror", error => errors.push(error.stack ?? error.message));
   const painted = () => page.waitForFunction(() => {
     const snapshot = window.writer?.workspace?.getSnapshot();
@@ -129,6 +146,18 @@ try {
   await writeFile("out/editing/typing-profile.json", JSON.stringify(typingProfile));
   await writeFile("out/editing/typing.json", JSON.stringify({ words: 11000, load: typingLoad, frames, p50: sorted[Math.floor(sorted.length * .5)], p95: sorted[Math.floor(sorted.length * .95)], max: sorted.at(-1) }, null, 2));
   console.log("ok    production editing, cursor movement and undo/redo with a real Preview canvas");
+
+  // Reload the worked example's manuscript route. Fail both WASM requests once
+  // at the server so this also exercises the dedicated worker's request.
+  await page.waitForFunction(() => !window.writer.workspace.hasUnsavedChanges());
+  failOnReload = { compiler: 0, renderer: 0 };
+  await page.reload();
+  await page.locator('.cm-content[contenteditable=true]').waitFor();
+  await painted();
+  assert.equal(await page.getByText("The preview could not be loaded. You can keep writing.").count(), 0);
+  assert.deepEqual(failOnReload, { compiler: 2, renderer: 2 });
+  assert.deepEqual(errors, [], "Reload must recover without a preview or JavaScript error");
+  console.log("ok    production reload recovers from transient compiler and renderer WASM failures");
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

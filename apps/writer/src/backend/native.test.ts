@@ -402,16 +402,34 @@ describe("native Writer domain backend", () => {
   });
   it("discovers all records across actual SDK pages rather than truncating the native index", async () => {
     const h = await fixture();
-    for (let index = 0; index < 501; index++) h.replica.seed({path: `notes/page-${index}.md`, body: `Note ${index}`});
+    for (let index = 0; index < 1_001; index++) h.replica.seed({path: `notes/page-${index}.md`, body: `Note ${index}`});
     for (let index = 0; index < 201; index++) h.replica.seed({path: `manuscripts/page-${index}.md`, types: ["native-manuscript"], frontmatter: {meta: new Map([["heading", `Book ${index}`]])}});
     const query = vi.spyOn(h.client, "queryContract");
+    const records = vi.spyOn(h.client, "query");
     const result = await h.backend.index();
-    expect(result.ok && result.value.recordPaths).toHaveLength(705);
-    expect(result.ok && result.value.recordPaths).toContain("notes/page-500.md");
+    expect(result.ok && result.value.recordPaths).toHaveLength(1_205);
+    expect(result.ok && result.value.recordPaths).toContain("notes/page-1000.md");
+    expect(records.mock.calls.map(([request]) => request)).toEqual([{limit: 1_000}, {limit: 1_000, cursor: expect.any(String)}]);
     const manuscripts = await h.backend.listManuscripts();
     expect(manuscripts.ok && manuscripts.value).toHaveLength(202);
     expect(manuscripts.ok && manuscripts.value.some(book => book.path === "manuscripts/page-200.md" && book.title === "Book 200")).toBe(true);
     expect(query.mock.calls.some(call => call[1]?.cursor !== undefined)).toBe(true);
+  });
+  it("restarts the record inventory at the default page size on a producer budget refusal", async () => {
+    const h = await fixture();
+    for (let index = 0; index < 1_001; index++) h.replica.seed({path: `notes/page-${index}.md`, body: `Note ${index}`});
+    const original = h.client.query.bind(h.client);
+    const query = vi.spyOn(h.client, "query").mockImplementation(async (request, options) => {
+      if (request.limit === 1_000 && request.cursor) {
+        throw new MdbaseError({code: "too_large", recovery: "none", message: "Query exceeds its page budget.", reason: "query_budget_exceeded"});
+      }
+      return original(request, options);
+    });
+    const index = await h.backend.index();
+    expect(index.ok && index.value.recordPaths).toHaveLength(1_004);
+    expect(query.mock.calls.map(([request]) => [request.limit, Boolean(request.cursor)])).toEqual([
+      [1_000, false], [1_000, true], [500, false], [500, true], [500, true],
+    ]);
   });
   it("asks for smaller contract pages when the producer refuses a page as over its budget", async () => {
     const h = await fixture();

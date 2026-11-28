@@ -51,6 +51,7 @@ interface DomainScope {
 const RECONNECT_MIN_MS = 500, RECONNECT_MAX_MS = 30_000;
 /** The producer's default contract page; a refused page is asked for again at half. */
 const CONTRACT_PAGE_SIZE = 128;
+const RECORD_PAGE_SIZE = 1_000, RECORD_PAGE_FALLBACK = 500;
 /** The SDK clamps to the replica's supported limit. Larger library pages reduce
  * repeated queries for sources and annotations. Manuscripts page separately
  * to show progress on Home. All domains halve the size if it exceeds budget. */
@@ -111,6 +112,7 @@ export class NativeWriterBackend implements WriterBackend {
   private manuscriptsJob: Promise<NativeManuscripts> | undefined;
   private cached: NativeMetadata | undefined;
   private metadataJob: Promise<NativeMetadata> | undefined;
+  private recordPageSize = RECORD_PAGE_SIZE;
   /** The page size each domain's contract metadata last loaded at, so a reload
    * does not repeat the refused sizes. */
   private readonly contractPageSizes = new Map<Domain, number>();
@@ -351,30 +353,7 @@ export class NativeWriterBackend implements WriterBackend {
     const {watch, generation} = await this.readyWatch();
     const {catalog, schema} = await this.loadSchemaAt(watch, generation);
     const store = new CollectionStore(schema);
-    const rows = new Map<string, CollectionRow>();
-    const identities = new Map<string, RecordIdentity>();
-    const recordCursors = new Set<string>();
-    let asOf: number | undefined;
-    let complete = false;
-    for await (const page of this.client.pages({limit: 500}, {signal: this.signal})) {
-      this.check(generation);
-      if (asOf !== undefined && asOf !== page.asOf) throw new SnapshotChanged("Writer's native query snapshot changed.");
-      asOf = page.asOf;
-      if (page.cursor) {
-        if (recordCursors.has(page.cursor)) throw new IndexDiagnostic("Writer's native record cursor repeated.");
-        recordCursors.add(page.cursor);
-      }
-      for (const record of page.records) {
-        if (identities.has(record.path) || rows.has(record.id)) throw new IndexDiagnostic("Writer's native query repeated a record identity.");
-        const note = /\.md$/i.test(record.path) && schema.roles(record.types).size === 0
-          && !record.types.some(type => schema.isUnavailableType(type));
-        identities.set(record.path, {id: record.id, revision: record.revision, ...(note ? {noteTypes: record.types} : {})});
-        rows.set(record.id, {path: record.path, types: record.types,
-          ...(record.mtime !== undefined ? {modified: new Date(record.mtime).toISOString()} : {})});
-      }
-      complete = page.complete && !page.cursor;
-    }
-    if (!complete || asOf === undefined) throw new IndexDiagnostic("Writer's native query did not return a complete snapshot.");
+    const {rows, identities, asOf} = await this.loadRecordInventory(schema, generation);
     await this.projectMetadata(catalog, schema, rows, identities, asOf, generation);
     const annotationRows = new Map([...rows].filter(([, row]) => schema.roles(row.types).get("annotation")?.active));
     const loadAnnotationSources = this.annotationSourceLoader(catalog, schema, store, annotationRows, identities, generation);
@@ -400,6 +379,44 @@ export class NativeWriterBackend implements WriterBackend {
     this.check(generation);
     if (watch !== this.watch || watch.state !== "active") throw new Error("Writer's collection watch needs reconnection.");
     return this.cached = {schema, store, loadAnnotationSources, identities, files, generation, noteChanges: new Map()};
+  }
+  private async loadRecordInventory(schema: CollectionSchema, generation: number) {
+    try {
+      return await this.pageRecordInventory(schema, generation, this.recordPageSize);
+    } catch (error) {
+      if (this.recordPageSize === RECORD_PAGE_FALLBACK || !isMdbaseError(error, "too_large")) throw error;
+      this.check(generation);
+      // A complete snapshot starts at page one when the page size changes.
+      this.recordPageSize = RECORD_PAGE_FALLBACK;
+      return this.pageRecordInventory(schema, generation, this.recordPageSize);
+    }
+  }
+  private async pageRecordInventory(schema: CollectionSchema, generation: number, limit: number) {
+    const rows = new Map<string, CollectionRow>();
+    const identities = new Map<string, RecordIdentity>();
+    const recordCursors = new Set<string>();
+    let asOf: number | undefined;
+    let complete = false;
+    for await (const page of this.client.pages({limit}, {signal: this.signal})) {
+      this.check(generation);
+      if (asOf !== undefined && asOf !== page.asOf) throw new SnapshotChanged("Writer's native query snapshot changed.");
+      asOf = page.asOf;
+      if (page.cursor) {
+        if (recordCursors.has(page.cursor)) throw new IndexDiagnostic("Writer's native record cursor repeated.");
+        recordCursors.add(page.cursor);
+      }
+      for (const record of page.records) {
+        if (identities.has(record.path) || rows.has(record.id)) throw new IndexDiagnostic("Writer's native query repeated a record identity.");
+        const note = /\.md$/i.test(record.path) && schema.roles(record.types).size === 0
+          && !record.types.some(type => schema.isUnavailableType(type));
+        identities.set(record.path, {id: record.id, revision: record.revision, ...(note ? {noteTypes: record.types} : {})});
+        rows.set(record.id, {path: record.path, types: record.types,
+          ...(record.mtime !== undefined ? {modified: new Date(record.mtime).toISOString()} : {})});
+      }
+      complete = page.complete && !page.cursor;
+    }
+    if (!complete || asOf === undefined) throw new IndexDiagnostic("Writer's native query did not return a complete snapshot.");
+    return {rows, identities, asOf};
   }
   /** Discovery needs annotation paths and type bindings. Only a highlight read
    * needs the projected source links. All pages must still agree on a snapshot

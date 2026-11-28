@@ -19,7 +19,7 @@ import { NO_PEOPLE, type NewComment, type People } from "../backend/comments.js"
 import { indexProblem, recordProblem } from "../backend/index-problem.js";
 import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type WriterBackend } from "../backend/types.js";
 import { toLocal } from "../backend/comments.js";
-import { UserFacingError, errorMessage, fetchChecked, mapConcurrent } from "../async.js";
+import { UserFacingError, errorMessage, fetchChecked, fetchPreviewAsset, mapConcurrent } from "../async.js";
 import { DraftStore, draftPatch, type LocalDraft } from "./drafts.js";
 import { CompileClient, takeCompileClient } from "../compile/client.js";
 import type { CompileResult, WriterDiagnostic } from "../compile/protocol.js";
@@ -33,7 +33,7 @@ const cslUrl = (file: string) => cslUrls[`../../../../packages/core/assets/csl/$
 let stylesPromise: Promise<{ styles: Map<string, string>; locales: Map<string, string> }> | undefined;
 function loadStyles() {
   stylesPromise ??= (async () => {
-    const text = (url: string) => fetchChecked(url).then((r) => r.text());
+    const text = (url: string) => fetchPreviewAsset(url).then((r) => r.text());
     const [styles, locales] = await Promise.all([
       Promise.all(STYLES.map((s) => text(cslUrl(`${s.id}.csl`)))),
       Promise.all(LOCALES.map((l) => text(cslUrl(`locales-${l}.xml`)))),
@@ -67,6 +67,7 @@ const LOADING: LoadState = { phase: "loading" };
 const READY: LoadState = { phase: "ready" };
 const failedLoad = ({ message, details }: ReadProblem): LoadState => ({ phase: "failed", problem: message, details });
 type MetadataDomain = "indexLoad" | "libraryLoad" | "annotationsLoad";
+class MetadataUnavailable extends UserFacingError {}
 
 export interface WorkspaceSnapshot {
   readonly main: string;
@@ -120,6 +121,7 @@ export interface CommentDraft {
 export class ManuscriptWorkspace {
   private compile = takeCompileClient();
   private previewInitialized = false;
+  private previewBlockedByMetadata = false;
   private compileCleanups: (() => void)[] = [];
   private bindings: readonly ManuscriptBinding[] = [];
   private readonly drafts: DraftStore;
@@ -184,7 +186,12 @@ export class ManuscriptWorkspace {
         event.preventDefault();
         event.returnValue = "";
       };
-      const onOnline = () => { void this.retrySave(); void this.retryAssets(); };
+      const onOnline = () => {
+        void this.retrySave();
+        if (this.current.phase === "ready" && this.current.previewProblem && !this.previewBlockedByMetadata) {
+          void this.retryPreview();
+        } else void this.retryAssets();
+      };
       window.addEventListener("focus", onFocus);
       window.addEventListener("beforeunload", onUnload);
       window.addEventListener("online", onOnline);
@@ -246,7 +253,7 @@ export class ManuscriptWorkspace {
       if (this.disposed) return;
       this.bindings = bindings?.ok ? bindings.value : [];
       const opened = await this.open(this.main);
-      this.update({ phase: opened ? "ready" : "failed", compiling: opened });
+      this.update({ phase: opened ? "ready" : "failed", compiling: opened && !this.current.previewProblem });
       if (!opened) return;
       // Fonts/styles/renderer availability must not prevent writing or saving.
       void this.initializePreview();
@@ -315,7 +322,7 @@ export class ManuscriptWorkspace {
     // Annotation discovery is optional: a real failure is visible, not a preview/export gate.
     for (const domain of (index ? ["indexLoad", "libraryLoad"] : ["libraryLoad"]) as MetadataDomain[]) {
       const state = this.current[domain];
-      if (state.phase !== "ready") throw new UserFacingError(state.problem ?? t`Collection metadata is still loading.`, state.details);
+      if (state.phase !== "ready") throw new MetadataUnavailable(state.problem ?? t`Collection metadata is still loading.`, state.details);
     }
   }
 
@@ -324,6 +331,15 @@ export class ManuscriptWorkspace {
     this.loadMetadata(true);
     await this.metadata();
     if (this.current.previewProblem) await this.retryPreview();
+  }
+
+  private previewNeedsIndex(): boolean {
+    const record = this.current.records.get(this.main)?.snapshot;
+    const translated = record && this.translated(this.main, record.body);
+    const template = record?.frontmatter["template"], style = record?.frontmatter["csl"];
+    return !translated || translated.includes.length > 0 || translated.images.length > 0
+      || template !== undefined && template !== "article" && template !== "thesis"
+      || style !== undefined && !STYLES.some((s) => s.id === style);
   }
 
   private async initializePreview(): Promise<void> {
@@ -339,12 +355,7 @@ export class ManuscriptWorkspace {
       // A self-contained manuscript needs CSL, not every collection path. Never
       // resolve an embed/image/custom asset against a partial basename index.
       // Recheck after the awaits: the user may have added a dependency meanwhile.
-      const record = this.current.records.get(this.main)?.snapshot;
-      const translated = record && this.translated(this.main, record.body);
-      const template = record?.frontmatter["template"], style = record?.frontmatter["csl"];
-      if (!translated || translated.includes.length || translated.images.length
-        || template !== undefined && template !== "article" && template !== "thesis"
-        || style !== undefined && !STYLES.some((s) => s.id === style)) await this.metadata(false);
+      if (this.previewNeedsIndex()) await this.metadata(false);
       // Annotation identities follow through sendQuotations; diagnostics remain gated.
       if (this.disposed || client !== this.compile) return;
       client.send({ type: "init", library: this.current.library.map((e) => e.item), styles: [...csl.styles], locales: [...csl.locales], baseUrl: import.meta.env.BASE_URL });
@@ -359,15 +370,19 @@ export class ManuscriptWorkspace {
       this.sendQuotations();
       this.sendAssets([...this.assetBytes]);
     } catch (error) {
-      if (client === this.compile) this.update({ previewProblem: errorMessage(error), compiling: false });
+      if (this.disposed || client !== this.compile) return;
+      this.previewBlockedByMetadata = error instanceof MetadataUnavailable;
+      this.update({ previewProblem: errorMessage(error), compiling: false });
     }
   }
 
   async retryPreview(): Promise<void> {
+    if (this.disposed || this.current.phase !== "ready") return;
     for (const cleanup of this.compileCleanups) cleanup();
     this.compile.terminate();
     this.compile = new CompileClient();
     this.previewInitialized = false;
+    this.previewBlockedByMetadata = false;
     this.followCompiler();
     this.update({ previewProblem: undefined, compiling: true });
     await this.initializePreview();
@@ -799,7 +814,12 @@ export class ManuscriptWorkspace {
 
   private async refreshCollection(): Promise<void> {
     this.loadMetadata(true);
-    await Promise.all([...Object.values(this.metadataJobs), this.loadComments()]);
+    void this.loadComments();
+    await Promise.all([this.metadataJobs.indexLoad, this.metadataJobs.libraryLoad]);
+    // Watch recovery republishes discovery. An interrupted preview must
+    // consume that new snapshot even if the writer never presses Retry.
+    if (this.previewBlockedByMetadata && this.current.libraryLoad.phase === "ready"
+      && (this.current.indexLoad.phase === "ready" || !this.previewNeedsIndex())) await this.retryPreview();
   }
 
   setBody(path: string, body: string): void {
