@@ -107,6 +107,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
   }, []);
 
   useEffect(() => {
+    if (opening) return;
     let live = true;
     setLoadingManuscripts(true);
     setStreamingCount(null);
@@ -140,12 +141,12 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
     return () => {
       live = false;
     };
-  }, [backend, remembered.revision, onAccessRemoved]);
+  }, [backend, opening, remembered.revision, onAccessRemoved]);
 
   // Background collection data (source counts, untyped notes, chapter-count index)
   // loads only after Home has rendered the manuscript list.
   useEffect(() => {
-    if (manuscriptsReady?.backend !== backend || manuscriptsReady.revision !== remembered.revision) return;
+    if (opening || manuscriptsReady?.backend !== backend || manuscriptsReady.revision !== remembered.revision) return;
     let live = true;
     const sourceFailure = (problem: ReadProblem) => setBackgroundProblem({ ...problem, message: t`Sources could not be loaded: ${problem.message}` });
     const indexFailure = (problem: ReadProblem) => setBackgroundProblem({ ...problem, message: t`Index could not be loaded: ${problem.message}` });
@@ -166,7 +167,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
     return () => {
       live = false;
     };
-  }, [backend, remembered.revision, manuscriptsReady]);
+  }, [backend, opening, remembered.revision, manuscriptsReady]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -194,7 +195,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
 
   // Bodies are only read for visible rows, at most four concurrent manuscript traversals.
   useEffect(() => {
-    if (!manuscripts || !recordPaths) return;
+    if (opening || !manuscripts || !recordPaths) return;
     let live = true;
     const read = (path: string) => {
       if (!live) return Promise.resolve(fail<string>("Counting cancelled."));
@@ -212,7 +213,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
       if (live) setSummaries((known) => new Map(known).set(m.path, { ...summary, words }));
     }).catch(() => { /* Counts are optional; failed body reads never hide a title. */ });
     return () => { live = false; };
-  }, [backend, manuscripts, recordPaths, recordIndex, countPaths, limitReads, remembered.revision]);
+  }, [backend, opening, manuscripts, recordPaths, recordIndex, countPaths, limitReads, remembered.revision]);
 
   const candidates = useMemo(() => {
     const manuscriptPaths = new Set(manuscripts?.map((m) => m.path));

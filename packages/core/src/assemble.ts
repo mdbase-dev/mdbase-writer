@@ -11,7 +11,7 @@ import { embeddedQuotation, isAnnotation } from "./annotations.js";
 import type { CiteItem } from "./cite-items.js";
 import { Citeproc, type Bibliography, type CitationRequest, type CiteprocMode, type CslItem } from "./citeproc.js";
 import { typstLabel, typstString } from "./escape.js";
-import { IMAGE_EXTENSION, missingImageMessage, resolveLinkTarget, type WriterRecord } from "./records.js";
+import { IMAGE_EXTENSION, missingImageMessage, resolveLinkTarget, type Frontmatter, type WriterRecord } from "./records.js";
 import { HEADER, PLACEHOLDER, translateInline, translateRecord, type Diagnostic, type TranslatedRecord } from "./translate.js";
 
 import { manuscriptMeta, typstLanguage, type ManuscriptMeta, type MetaField } from "./meta.js";
@@ -117,7 +117,7 @@ export class ManuscriptAssembler {
     return tr;
   }
 
-  private engine(input: AssemblyInput, meta: ManuscriptMeta): Citeproc {
+  private engine(input: Pick<AssemblyInput, "styles" | "locales" | "texts" | "library">, meta: ManuscriptMeta): Citeproc {
     const styleXml = input.styles.get(meta.style) ?? input.texts?.get(meta.style) ?? "";
     const key = `${meta.style}\u0000${meta.locale}\u0000${meta.forceLocale}\u0000${styleXml.length}`;
     let engine = this.engines.get(key);
@@ -127,6 +127,12 @@ export class ManuscriptAssembler {
     }
     engine.updateLibrary(input.library);
     return engine;
+  }
+
+  /** Parse the bundled style while the collection and chapter records load. */
+  prepareCitations(frontmatter: Frontmatter, input: Pick<AssemblyInput, "styles" | "locales" | "library">): void {
+    const { meta } = manuscriptMeta(frontmatter, { styles: input.styles, locales: new Set(input.locales.keys()) });
+    this.engine(input, meta);
   }
 
   assemble(input: AssemblyInput): Assembly {

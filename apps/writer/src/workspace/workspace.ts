@@ -13,38 +13,20 @@ import { ManuscriptAssembler, translateRecord, type WriterRecord, type AssemblyI
 import { BUNDLE_README, materialize } from "@mdbase-writer/core/materialize";
 import { isAnnotation } from "@mdbase-writer/core/annotations";
 import { IMAGE_EXTENSION, PathIndex, pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
-import { LOCALES, STYLES } from "@mdbase-writer/core/styles";
+import { STYLES } from "@mdbase-writer/core/styles";
 
 import { NO_PEOPLE, type NewComment, type People } from "../backend/comments.js";
 import { indexProblem, recordProblem } from "../backend/index-problem.js";
 import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type WriterBackend } from "../backend/types.js";
 import { toLocal } from "../backend/comments.js";
-import { UserFacingError, errorMessage, fetchChecked, fetchPreviewAsset, mapConcurrent } from "../async.js";
+import { UserFacingError, errorMessage, fetchChecked, mapConcurrent } from "../async.js";
 import { DraftStore, draftPatch, type LocalDraft } from "./drafts.js";
 import { CompileClient, takeCompileClient } from "../compile/client.js";
 import type { CompileResult, WriterDiagnostic } from "../compile/protocol.js";
+import { loadStyles } from "../compile/styles.js";
 import { toDocx } from "../export/pandoc.js";
 import { zip } from "../export/zip.js";
 import { appendEmbed, chapterEmbeds, moveEmbed } from "./chapters.js";
-
-// Styles and locales are fetched, not bundled: only the worker needs most of them.
-const cslUrls = import.meta.glob("../../../../packages/core/assets/csl/*.{csl,xml}", { query: "?url", import: "default", eager: true }) as Record<string, string>;
-const cslUrl = (file: string) => cslUrls[`../../../../packages/core/assets/csl/${file}`] ?? "";
-let stylesPromise: Promise<{ styles: Map<string, string>; locales: Map<string, string> }> | undefined;
-function loadStyles() {
-  stylesPromise ??= (async () => {
-    const text = (url: string) => fetchPreviewAsset(url).then((r) => r.text());
-    const [styles, locales] = await Promise.all([
-      Promise.all(STYLES.map((s) => text(cslUrl(`${s.id}.csl`)))),
-      Promise.all(LOCALES.map((l) => text(cslUrl(`locales-${l}.xml`)))),
-    ]);
-    return {
-      styles: new Map(STYLES.map((s, i) => [s.id, styles[i] ?? ""])),
-      locales: new Map(LOCALES.map((l, i) => [l, locales[i] ?? ""])),
-    };
-  })().catch((error: unknown) => { stylesPromise = undefined; throw error; });
-  return stylesPromise;
-}
 
 /** Source record path → citekey. */
 const librarySourceKeys = new WeakMap<readonly LibraryEntry[], ReadonlyMap<string, string>>();
@@ -68,6 +50,7 @@ const READY: LoadState = { phase: "ready" };
 const failedLoad = ({ message, details }: ReadProblem): LoadState => ({ phase: "failed", problem: message, details });
 type MetadataDomain = "indexLoad" | "libraryLoad" | "annotationsLoad";
 class MetadataUnavailable extends UserFacingError {}
+const INITIAL_EMBED_GRACE_MS = 150;
 
 export interface WorkspaceSnapshot {
   readonly main: string;
@@ -347,18 +330,31 @@ export class ManuscriptWorkspace {
     try {
       // Compiler assets and CSL can load while the collection is enumerated.
       client.send({ type: "prepare", baseUrl: import.meta.env.BASE_URL });
-      const styles = loadStyles();
-      // Handle an early fetch failure even while metadata is still pending.
-      void styles.catch(() => {});
+      const record = this.current.records.get(this.main)?.snapshot;
+      if (this.current.indexLoad.phase === "loading" && record) {
+        client.send({ type: "prepare-citations", frontmatter: record.frontmatter });
+      }
       await this.metadata(false, false);
-      const csl = await styles;
       // A self-contained manuscript needs CSL, not every collection path. Never
       // resolve an embed/image/custom asset against a partial basename index.
       // Recheck after the awaits: the user may have added a dependency meanwhile.
-      if (this.previewNeedsIndex()) await this.metadata(false);
+      if (this.previewNeedsIndex()) {
+        await this.metadata(false);
+        if (this.opening.size > 0) {
+          // Let chapter opens already in flight join the first typeset. A slow
+          // chapter can still arrive after the first preview.
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              Promise.all(this.opening.values()),
+              new Promise<void>((resolve) => { timer = setTimeout(resolve, INITIAL_EMBED_GRACE_MS); }),
+            ]);
+          } finally { clearTimeout(timer); }
+        }
+      }
       // Annotation identities follow through sendQuotations; diagnostics remain gated.
       if (this.disposed || client !== this.compile) return;
-      client.send({ type: "init", library: this.current.library.map((e) => e.item), styles: [...csl.styles], locales: [...csl.locales], baseUrl: import.meta.env.BASE_URL });
+      client.send({ type: "init", library: this.current.library.map((e) => e.item), baseUrl: import.meta.env.BASE_URL });
       this.previewInitialized = true;
       this.workerLibrary = new Map(this.current.library.map((e) => [e.key, e.item]));
       this.workerRecordPaths = this.current.recordIndex;
@@ -523,9 +519,11 @@ export class ManuscriptWorkspace {
       }
       const unsubscribe = session.subscribe(() => this.onSession(path, session.getSnapshot()));
       this.leases.set(path, { lease: opened.value, unsubscribe });
-      const recordProblems = new Map(this.current.recordProblems);
-      recordProblems.delete(path);
-      this.update({ recordProblems });
+      if (this.current.recordProblems.has(path)) {
+        const recordProblems = new Map(this.current.recordProblems);
+        recordProblems.delete(path);
+        this.update({ recordProblems });
+      }
       this.onSession(path, session.getSnapshot());
       return true;
     } catch (error) {

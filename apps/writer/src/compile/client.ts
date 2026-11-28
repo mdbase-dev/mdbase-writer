@@ -68,7 +68,7 @@ export class CompileClient {
     if (message.type === "init" && this.initTimer === undefined) {
       this.initTimer = setTimeout(() => this.fail(t`The preview took too long to load. Retry the preview.`), 60_000);
     }
-    if (message.type !== "prepare" && message.type !== "init" && message.type !== "export-pdf" && this.compileTimer === undefined) {
+    if (message.type !== "prepare" && message.type !== "prepare-citations" && message.type !== "init" && message.type !== "export-pdf" && this.compileTimer === undefined) {
       this.compileTimer = setTimeout(() => this.fail(t`Typesetting took too long. Your editor is still available; retry the preview.`), 60_000);
     }
     try { this.worker.postMessage(message, transfer); }

@@ -63,12 +63,14 @@ async function profile(base, large, run) {
         ? performance.now() : false;
     }, expectedChapters, { timeout: 90_000 }).then(handle => handle.jsonValue());
     await stopProfile("hydration");
-    times.previewWithBibliography = await page.waitForFunction(large => {
+    times.previewWithBibliography = await page.waitForFunction(({ references, chapters }) => {
       const s = window.writer.workspace.getSnapshot();
-      return s.result?.references.length === (large ? 100 : 4) && s.artifactRevision > 0
+      return s.result?.references.length === references && s.artifactRevision > 0
+        && s.result.order.length === Math.min(chapters + 1, 64)
+        && s.result.unloaded.length === Math.max(chapters + 1 - 64, 0)
         && Number(document.querySelector(".preview-pages")?.dataset.renderedRevision) === s.artifactRevision
         ? performance.now() : false;
-    }, large, { timeout: 90_000 }).then(handle => handle.jsonValue());
+    }, { references: large ? 100 : 4, chapters: expectedChapters }, { timeout: 90_000 }).then(handle => handle.jsonValue());
     await measure("citedSourcesPanel", async () => {
       await page.getByRole("tab", { name: /Sources/ }).click();
       await page.getByRole("list", { name: "In this manuscript" }).locator(".source-row").first().waitFor();

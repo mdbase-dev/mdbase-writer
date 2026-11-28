@@ -525,7 +525,9 @@ describe("workspace reliability", () => {
     expect(workspace.getSnapshot().libraryLoad.phase).toBe("loading");
     expect(workspace.getSnapshot().records.has("chapters/one.md")).toBe(false);
     expect(workspace.dependencyDiagnostics()).toEqual([]);
-    expect(workspace["compile"].send).toHaveBeenCalledExactlyOnceWith({ type: "prepare", baseUrl: "/" });
+    expect(workspace["compile"].send).toHaveBeenCalledWith({ type: "prepare", baseUrl: "/" });
+    await vi.waitFor(() => expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "prepare-citations" })));
+    expect(workspace["compile"].send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "init" }));
     let exported = false;
     const exportJob = workspace.exportBundle().then(() => { exported = true; });
     await new Promise((resolve) => setTimeout(resolve, 10));

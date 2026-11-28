@@ -135,7 +135,7 @@ export const SourcesPanel = memo(function SourcesPanel({
   }, [highlightSearch, query]);
   const highlightIndex = useHighlightIndex(library, loadAnnotations, annotationVersion, highlightSearch && settled && !annotationsNotSetUp);
   const inHighlights = useMemo(() => {
-    if (!highlightSearch) return [];
+    if (!highlightSearch || highlightIndex.loaded.size === 0) return [];
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const found = new Set(results.map((e) => e.key));
     const out: { entry: LibraryEntry; annotation: SourceAnnotation }[] = [];

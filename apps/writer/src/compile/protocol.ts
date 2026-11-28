@@ -42,7 +42,8 @@ export interface SourceMark {
 export type ToWorker =
   /** Start font/WASM loading independently of collection discovery. No compile yet. */
   | { readonly type: "prepare"; readonly baseUrl: string }
-  | { readonly type: "init"; readonly library: readonly CslItem[]; readonly styles: readonly [string, string][]; readonly locales: readonly [string, string][]; readonly baseUrl: string }
+  | { readonly type: "prepare-citations"; readonly frontmatter: WriterRecord["frontmatter"] }
+  | { readonly type: "init"; readonly library: readonly CslItem[]; readonly baseUrl: string }
   | { readonly type: "library"; readonly library: readonly CslItem[] }
   | { readonly type: "library-delta"; readonly upsert: readonly CslItem[]; readonly remove: readonly string[] }
   | { readonly type: "collection"; readonly recordPaths: readonly string[]; readonly filePaths: readonly string[] }
