@@ -19,7 +19,7 @@ import {
 
 import { PathIndex } from "@mdbase-writer/core/records";
 import { sourceMarks, type RawMark } from "./marks.js";
-import { fetchChecked } from "../async.js";
+import { fetchPreviewAsset } from "../async.js";
 import type { BlockPosition, CompileResult, FromWorker, ToWorker, SourceMark, WriterDiagnostic } from "./protocol.js";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -65,7 +65,7 @@ let busy = false;
 const pdfRequests: Extract<ToWorker, { type: "export-pdf" }>[] = [];
 
 const post = (message: FromWorker, transfer: Transferable[] = []) => self.postMessage(message, transfer);
-const bytes = async (url: string) => new Uint8Array(await (await fetchChecked(url)).arrayBuffer());
+const bytes = async (url: string) => new Uint8Array(await (await fetchPreviewAsset(url)).arrayBuffer());
 
 const mark = (name: string) => { if (import.meta.env.DEV) performance.mark(`writer:${name}`); };
 let preparation: Promise<{ compiler: TypstCompiler; initMs: number }> | undefined;
@@ -74,7 +74,7 @@ function prepare(baseUrl: string) {
     const started = performance.now();
     mark("compiler-start");
     // Fetch WASM concurrently with fonts, not after all font requests settle.
-    const module = compilerUrl(baseUrl).then(fetchChecked);
+    const module = compilerUrl(baseUrl).then(fetchPreviewAsset);
     void module.catch(() => {});
     const [fonts, mitex] = await Promise.all([
       Promise.all(FONTS.map((f) => bytes(`${baseUrl}fonts/${f}`))),

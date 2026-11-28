@@ -16,7 +16,7 @@ import { memo, useEffect, useRef, useState } from "react";
 
 import { markAt } from "../compile/marks.js";
 import type { BlockPosition, SourceMark } from "../compile/protocol.js";
-import { errorMessage, fetchChecked } from "../async.js";
+import { errorMessage, fetchPreviewAsset } from "../async.js";
 import { semanticLayer } from "./semantics.js";
 
 type Renderer = ReturnType<typeof createTypstRenderer>;
@@ -29,7 +29,7 @@ let rendererPromise: Promise<Renderer> | undefined;
 function renderer(): Promise<Renderer> {
   rendererPromise ??= (async () => {
     const r = createTypstRenderer();
-    await r.init({ getModule: () => fetchChecked(rendererWasm) });
+    await r.init({ getModule: () => fetchPreviewAsset(rendererWasm) });
     return r;
   })().catch((error: unknown) => { rendererPromise = undefined; throw error; });
   return rendererPromise;
@@ -106,6 +106,7 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
   const pagesRef = useRef<readonly PageBox[]>([]);
   const session = useRef<Awaited<ReturnType<typeof openSession>> | null>(null);
   const version = useRef(0);
+  const loadedRevision = useRef<number | undefined>(undefined);
   const visible = useRef(new Set<number>());
   const drawn = useRef(new Map<number, number>());
   const drawnWidth = useRef(new Map<number, number>());
@@ -150,6 +151,7 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
     return () => {
       live = false;
       version.current++;
+      loadedRevision.current = undefined;
       const old = session.current;
       session.current = null;
       void drawing.current.finally(() => old?.close());
@@ -158,6 +160,13 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
       drawnWidth.current.clear();
     };
   }, [retry]);
+
+  useEffect(() => {
+    if (!renderProblem) return;
+    const retryOnline = () => setRetry((value) => value + 1);
+    window.addEventListener("online", retryOnline, { once: true });
+    return () => window.removeEventListener("online", retryOnline);
+  }, [renderProblem]);
 
   const waitForLayout = async () => {
     for (;;) {
@@ -234,8 +243,11 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
         drawnWidth.current.set(index, cssWidth);
         canvas.dataset["version"] = String(v);
       }
-      const r = latest.current.revision;
-      if (r !== undefined && version.current === v) host.dataset["renderedRevision"] = String(r);
+      const r = loadedRevision.current;
+      if (version.current === v && canvases.some(({ index }) => drawn.current.get(index) === v)) {
+        if (r !== undefined) host.dataset["renderedRevision"] = String(r);
+        if (r === latest.current.revision) setRenderProblem(null);
+      }
       reportView();
       placeMarker();
     }).catch((error: unknown) => { if (pagesHost.current?.isConnected) setRenderProblem(errorMessage(error)); });
@@ -257,6 +269,7 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
       s.renderer.manipulateData({ renderSession: s.session, action: "reset", data: artifact });
       const info = s.session.retrievePagesInfo().map((p) => ({ width: p.width, height: p.height }));
       version.current++;
+      loadedRevision.current = revision;
       pagesRef.current = info;
       setPages((prev) => (prev.length === info.length && prev.every((p, i) => p.width === info[i]?.width && p.height === info[i]?.height) ? prev : info));
       requestAnimationFrame(drawVisible);
@@ -269,7 +282,7 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one load per artifact
-  }, [artifact, sessionEpoch]);
+  }, [artifact, revision, sessionEpoch]);
 
   // Track which pages are near the viewport; draw pages as they come into view.
   useEffect(() => {

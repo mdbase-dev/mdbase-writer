@@ -14,7 +14,7 @@ vi.mock("../compile/client.js", () => { class CompileClient {
 } return { CompileClient, takeCompileClient: () => new CompileClient() }; });
 vi.mock("../async.js", async importOriginal => {
   const original = await importOriginal<typeof import("../async.js")>();
-  return {...original, fetchChecked: vi.fn(async () => new Response(""))};
+  return {...original, fetchPreviewAsset: vi.fn(async () => new Response(""))};
 });
 let workspace: ManuscriptWorkspace | undefined;
 let backend: NativeWriterBackend | undefined;

@@ -575,6 +575,28 @@ describe("workspace reliability", () => {
     await vi.waitFor(() => expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "init" })));
   });
 
+  it.each(["index", "library"] as const)("restarts preview after a reconnect restores %s discovery", async domain => {
+    const { backend, open } = await fixture();
+    let reconnected!: (delta: CollectionDelta) => void;
+    backend.onCollectionChange = listener => { reconnected = listener; return () => {}; };
+    vi.spyOn(backend, domain).mockImplementationOnce(async () => ({ ok: false as const, message: "Collection temporarily unreachable" }));
+    const workspace = open();
+    await ready(workspace);
+    const first = workspace["compile"];
+    await vi.waitFor(() => expect(workspace.getSnapshot()).toMatchObject({
+      phase: "ready", previewProblem: "Collection temporarily unreachable", compiling: false,
+    }));
+    expect(first.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "init" }));
+
+    // The native backend emits this reset once the replacement watch is active.
+    reconnected({ paths: [], reset: true });
+    reconnected({ paths: [], reset: true });
+    await vi.waitFor(() => expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "init" })));
+    expect(workspace.getSnapshot()).toMatchObject({ previewProblem: undefined, indexLoad: { phase: "ready" }, libraryLoad: { phase: "ready" } });
+    expect(vi.mocked(workspace["compile"].send).mock.calls.filter(([message]) => message.type === "init")).toHaveLength(1);
+    expect(workspace.getSnapshot().records.get("chapters/one.md")?.snapshot.body).toContain("First chapter");
+  });
+
   it("initializes preview before annotation discovery, then sends late quotation paths", async () => {
     const { backend, open } = await fixture();
     let finish!: () => void;

@@ -12,6 +12,16 @@ export async function fetchChecked(url: string, signal?: AbortSignal): Promise<R
   return response;
 }
 
+/** Preview assets are safe to fetch again after a brief interruption on reload. */
+export async function fetchPreviewAsset(url: string): Promise<Response> {
+  try {
+    return await fetchChecked(url);
+  } catch {
+    await new Promise<void>((resolve) => setTimeout(resolve, 500));
+    return fetchChecked(url);
+  }
+}
+
 /** A shared read budget, including overlapping renders and nested traversals. */
 export function limitConcurrency(limit: number) {
   let active = 0;

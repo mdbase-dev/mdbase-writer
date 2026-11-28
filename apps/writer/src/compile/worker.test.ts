@@ -5,7 +5,7 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock("@myriaddreamin/typst.ts/compiler", () => ({ createTypstCompiler: () => mock }));
 vi.mock("@myriaddreamin/typst.ts/options.init", () => ({ disableDefaultFontAssets: () => {}, loadFonts: () => {} }));
-vi.mock("../async.js", () => ({ fetchChecked: vi.fn(async () => new Response(new Uint8Array([1]))) }));
+vi.mock("../async.js", () => ({ fetchPreviewAsset: vi.fn(async () => new Response(new Uint8Array([1]))) }));
 
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); vi.resetModules(); });
 it("prepares once without compiling or announcing readiness before the input snapshot", async () => {
