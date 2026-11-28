@@ -17,7 +17,7 @@ it("prepares once without compiling or announcing readiness before the input sna
   await vi.waitFor(() => expect(mock.addSource).toHaveBeenCalled());
   expect(mock.init).toHaveBeenCalledTimes(1);
   expect(worker.postMessage).not.toHaveBeenCalled();
-  worker.onmessage!({ data: { type: "init", baseUrl: "/", library: [], styles: [], locales: [] } });
+  worker.onmessage!({ data: { type: "init", baseUrl: "/", library: [] } });
   await vi.waitFor(() => expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: "ready" }), []));
   expect(mock.init).toHaveBeenCalledTimes(1);
 });

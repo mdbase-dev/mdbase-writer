@@ -55,7 +55,7 @@ it("retains Home preparation beyond a minute without a ready message", async () 
     const client = takeCompileClient();
     expect(FakeWorker.latest).toBe(worker);
     release();
-    client.send({ type: "init", baseUrl: "/", library: [], styles: [], locales: [] });
+    client.send({ type: "init", baseUrl: "/", library: [] });
     await vi.advanceTimersByTimeAsync(59_999);
     expect(worker.terminated).toBe(false);
     worker.reply({ type: "ready", initMs: 1 });
@@ -67,9 +67,9 @@ it("retains Home preparation beyond a minute without a ready message", async () 
 });
 it("bounds initialization from the first init without extending it on repeated messages", async () => {
   const client = new CompileClient();
-  client.send({ type: "init", baseUrl: "/", library: [], styles: [], locales: [] });
+  client.send({ type: "init", baseUrl: "/", library: [] });
   await vi.advanceTimersByTimeAsync(30_000);
-  client.send({ type: "init", baseUrl: "/", library: [], styles: [], locales: [] });
+  client.send({ type: "init", baseUrl: "/", library: [] });
   await vi.advanceTimersByTimeAsync(30_000);
   await expect(client.ready).rejects.toThrow("too long to load");
   expect(FakeWorker.latest.terminated).toBe(true);
@@ -103,7 +103,7 @@ it("allows cancelling one PDF request without killing live typesetting", async (
 });
 it("times out initialization and a stuck compile rather than waiting forever", async () => {
   const client = new CompileClient();
-  client.send({ type: "init", baseUrl: "/", library: [], styles: [], locales: [] });
+  client.send({ type: "init", baseUrl: "/", library: [] });
   FakeWorker.latest.reply({ type: "ready", initMs: 1 });
   await client.ready;
   const failed = vi.fn(); client.onFailure(failed);
@@ -111,7 +111,7 @@ it("times out initialization and a stuck compile rather than waiting forever", a
   await vi.advanceTimersByTimeAsync(60_000);
   expect(failed).toHaveBeenCalledWith(expect.stringContaining("Typesetting took too long"));
   const second = new CompileClient();
-  second.send({ type: "init", baseUrl: "/", library: [], styles: [], locales: [] });
+  second.send({ type: "init", baseUrl: "/", library: [] });
   await vi.advanceTimersByTimeAsync(60_000);
   await expect(second.ready).rejects.toThrow("too long to load");
 });

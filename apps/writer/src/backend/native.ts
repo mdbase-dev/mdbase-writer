@@ -396,7 +396,6 @@ export class NativeWriterBackend implements WriterBackend {
     const recordCursors = new Set<string>();
     let asOf: number | undefined;
     let complete = false;
-    let returnToBrowser = performance.now() + 100;
     for await (const page of this.client.pages({limit}, {signal: this.signal})) {
       this.check(generation);
       if (asOf !== undefined && asOf !== page.asOf) throw new SnapshotChanged("Writer's native query snapshot changed.");
@@ -414,13 +413,6 @@ export class NativeWriterBackend implements WriterBackend {
           ...(record.mtime !== undefined ? {modified: new Date(record.mtime).toISOString()} : {})});
       }
       complete = page.complete && !page.cursor;
-      // A replica can deliver consecutive cached pages without giving the
-      // browser a turn to handle input or start the preview worker.
-      if (!complete && typeof window !== "undefined" && performance.now() >= returnToBrowser) {
-        await new Promise<void>(resolve => setTimeout(resolve, 0));
-        this.check(generation);
-        returnToBrowser = performance.now() + 100;
-      }
     }
     if (!complete || asOf === undefined) throw new IndexDiagnostic("Writer's native query did not return a complete snapshot.");
     return {rows, identities, asOf};

@@ -21,6 +21,7 @@ import { PathIndex } from "@mdbase-writer/core/records";
 import { sourceMarks, type RawMark } from "./marks.js";
 import { fetchPreviewAsset } from "../async.js";
 import type { BlockPosition, CompileResult, FromWorker, ToWorker, SourceMark, WriterDiagnostic } from "./protocol.js";
+import { loadStyles } from "./styles.js";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -94,9 +95,9 @@ function prepare(baseUrl: string) {
 
 async function init(message: Extract<ToWorker, { type: "init" }>) {
   library = new Map(message.library.map((i) => [i.id, i]));
-  styles = new Map(message.styles);
-  locales = new Map(message.locales);
-  const prepared = await prepare(message.baseUrl);
+  const [prepared, csl] = await Promise.all([prepare(message.baseUrl), loadStyles()]);
+  styles = csl.styles;
+  locales = csl.locales;
   for (const [path, data] of assetData) prepared.compiler.mapShadow(`/${path}`, data);
   compiler = prepared.compiler;
   post({ type: "ready", initMs: prepared.initMs });
@@ -305,11 +306,8 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       void prepare(message.baseUrl).catch((error: unknown) => post({ type: "failure", message: error instanceof Error ? error.message : String(error) }));
       return;
     case "prepare-citations":
-      try {
-        assembler.prepareCitations(message.frontmatter, { styles: new Map(message.styles), locales: new Map(message.locales), library });
-      } catch {
-        // The compile reports errors against the style actually in use.
-      }
+      void loadStyles().then(csl => assembler.prepareCitations(message.frontmatter, { ...csl, library }))
+        .catch(() => {}); // Initialization and compile report failures.
       return;
     case "init":
       void init(message).catch((error: unknown) => post({ type: "failure", message: error instanceof Error ? error.message : String(error) }));
