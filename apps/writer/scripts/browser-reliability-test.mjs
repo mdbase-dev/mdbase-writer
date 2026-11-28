@@ -334,16 +334,19 @@ try {
     ["stylesheet HTTP failure is retryable without reopening the editor", "**/chicago-notes-bibliography.csl*", "Retry preview"],
     ["renderer HTTP failure is visible and retryable", "**/*typst_ts_renderer_bg.wasm*", "Retry rendering"],
   ]) await scenario(name, async (page) => {
-    let failed = false;
+    let failureCount = 0;
+    let assetAvailable = false;
     await page.route(pattern, async (route) => {
       // Vite also imports URL modules as scripts. Fail the asset download,
       // not the app's module graph (which would prevent React from starting).
       if (route.request().resourceType() !== "fetch") return route.continue();
-      if (!failed) { failed = true; await route.fulfill({ status: 503, body: "Temporary failure" }); }
-      else await route.continue();
+      if (assetAvailable) return route.continue();
+      failureCount++;
+      await route.fulfill({ status: 503, body: "Temporary failure" });
     });
     await open(page);
     await page.getByRole("button", { name: retryName, exact: true }).waitFor();
+    assert.equal(failureCount, 2, "The error appears after the automatic retry is exhausted");
     assert.equal(await page.getByRole("alert").filter({ hasText: "The preview could not be loaded. You can keep writing." }).count(), 1);
     assert.equal((await page.locator(".preview-pane").innerText()).match(/You can keep writing\./g)?.length, 1);
     assert.doesNotMatch(await page.locator(".preview-pane").innerText(), /\.\. You can keep writing/);
@@ -358,6 +361,7 @@ try {
     assert.match(await body(page, chapter), /Chapter writing survives failed preview/);
     await page.evaluate(() => { const workspace = window.writer.workspace; workspace.setBody(workspace.main, workspace.getSnapshot().records.get(workspace.main).snapshot.body + "\nWriting survives failed preview.\n"); });
     await page.waitForFunction(() => window.writer.workspace.getSnapshot().records.get(window.writer.workspace.main).snapshot.state === "saved");
+    assetAvailable = true;
     await page.getByRole("button", { name: retryName, exact: true }).click();
     await painted(page);
     assert.match(await body(page, main), /Writing survives failed preview/);
