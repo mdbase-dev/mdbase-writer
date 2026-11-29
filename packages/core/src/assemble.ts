@@ -453,8 +453,9 @@ function mainSource(mainPath: string, meta: ManuscriptMeta, bib: Bibliography): 
   let line = 0;
   for (const [text, field] of lines) {
     if (!text) continue;
-    if (field) for (let i = 0; i <= (text.match(/\n/g)?.length ?? 0); i++) fields.set(line + i, field);
-    line += (text.match(/\n/g)?.length ?? 0) + 1;
+    const nextLine = line + 1 + (text.match(/\n/g)?.length ?? 0);
+    if (field) for (let i = line; i < nextLine; i++) fields.set(i, field);
+    line = nextLine;
     out.push(text);
   }
   return { text: `${out.join("\n")}\n`, fields };

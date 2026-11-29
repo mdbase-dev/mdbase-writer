@@ -160,6 +160,39 @@ describe("ManuscriptAssembler", () => {
     expect(fieldOf("#show:")).toBe("template");
   });
 
+  it("maps every generated bibliography line to csl, through the closing line", () => {
+    const items = Array.from({ length: 256 }, (_, i) => ({
+      id: `García${i}`, type: "book", title: `Étude 図 ${i}`,
+    }));
+    const body = ["# Présentation", "## Détails", "### Sources", "Malformed [@;].",
+      ...items.map(item => `Cited [@${item.id}].`)].join("\n\n");
+    const doc = record("m.md", "---\ncsl: ieee\ntitle: Études\n---\n" + body);
+    const result = new ManuscriptAssembler().assemble({
+      ...input(new Map([[doc.path, doc]]), doc.path), library: new Map(items.map(item => [item.id, item])),
+    });
+    const lines = result.sources.get(MAIN)!.split("\n");
+    const start = lines.findIndex(line => line.startsWith("#bibliography-list("));
+    const end = lines.indexOf("))", start);
+    expect(start).toBeGreaterThan(0);
+    expect(end - start).toBe(items.length + 1);
+    expect([...result.mainFields].filter(([, field]) => field === "csl").map(([line]) => line))
+      .toEqual(Array.from({ length: end - start + 1 }, (_, i) => start + i));
+    expect(result.mainFields.get(lines.indexOf("  title: [Études],"))).toBe("title");
+  });
+
+  it("keeps field offsets when malformed metadata and empty content generate no bibliography", () => {
+    const doc = record("m.md", "---\ntitle: [\n---\n");
+    const result = new ManuscriptAssembler().assemble(input(new Map([[doc.path, doc]]), doc.path));
+    const lines = result.sources.get(MAIN)!.split("\n");
+    expect([...result.mainFields].map(([line, field]) => [lines[line], field])).toEqual([
+      ['#import "/templates/article.typ": *', "template"],
+      ['#set text(lang: "en", region: "us")', "lang"],
+      ["#show: article.with(", "template"],
+      ["  authors: (),", "authors"],
+      [")", "template"],
+    ]);
+  });
+
   it("keeps raw Typst block spans correct after substitution", () => {
     const records = new Map([
       ["r.md", record("r.md", "Cite [@badiouBeing07] first.\n\n```{=typst}\n#pagebreak()\n```\n")],
