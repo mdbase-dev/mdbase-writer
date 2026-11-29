@@ -108,6 +108,26 @@ export class ManuscriptAssembler {
   private readonly translations = new Map<string, { body: string; at?: number; tr: TranslatedRecord }>();
   private readonly engines = new Map<string, Citeproc>();
 
+  private previousMain?: {
+    path: string;
+    metaKey: string;
+    bibliography: Bibliography;
+    source: ReturnType<typeof mainSource>;
+  };
+
+  private renderMain(path: string, meta: ManuscriptMeta, bibliography: Bibliography) {
+    // Metadata is normalized to strings and author records. Citeproc reuses
+    // the immutable bibliography object until its formatted entries change.
+    const metaKey = JSON.stringify(meta);
+    const previous = this.previousMain;
+    if (previous && previous.path === path && previous.metaKey === metaKey && previous.bibliography === bibliography) {
+      return previous.source;
+    }
+    const source = mainSource(path, meta, bibliography);
+    this.previousMain = { path, metaKey, bibliography, source };
+    return source;
+  }
+
   /** Translates a record's body, or (with `at`) Markdown standing in for an embed at that offset. */
   private translate(path: string, body: string, at?: number): TranslatedRecord {
     const cached = this.translations.get(path);
@@ -376,7 +396,7 @@ export class ManuscriptAssembler {
         tr.rawBlocks.map((b) => [bound.shift(b.typstFrom), bound.shift(b.typstTo), b.from] as const),
       );
     }
-    const main = mainSource(input.main, meta, result.bibliography);
+    const main = this.renderMain(input.main, meta, result.bibliography);
     sources.set(MAIN, main.text);
 
     return {
@@ -386,7 +406,7 @@ export class ManuscriptAssembler {
       order,
       unloaded: [...unloaded],
       assets: [...assets],
-      mainFields: main.fields,
+      mainFields: new Map(main.fields),
       rawBlocks,
       diagnostics,
       labels,
@@ -453,8 +473,13 @@ function mainSource(mainPath: string, meta: ManuscriptMeta, bib: Bibliography): 
   let line = 0;
   for (const [text, field] of lines) {
     if (!text) continue;
-    if (field) for (let i = 0; i <= (text.match(/\n/g)?.length ?? 0); i++) fields.set(line + i, field);
-    line += (text.match(/\n/g)?.length ?? 0) + 1;
+    // Each block contributes its first line plus one per embedded newline.
+    let newline = -1;
+    do {
+      if (field) fields.set(line, field);
+      line++;
+      newline = text.indexOf("\n", newline + 1);
+    } while (newline !== -1);
     out.push(text);
   }
   return { text: `${out.join("\n")}\n`, fields };
