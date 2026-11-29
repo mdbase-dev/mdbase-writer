@@ -28,6 +28,9 @@ it("never reads as connected while offline, reconnecting or holding changes", ()
     } as never),
   ).toBe("offline");
   expect(connectionNotice({ ...ready, sync: sync(null, true, { saveState: "saved_on_device", pending: [], rejected: [] }) } as never)).toBe("saved_on_device");
+  const writes = { saveState: "saved_on_device", pending: [], rejected: [] };
+  expect(connectionNotice({ ...ready, sync: { connection: "offline", health: null, live: false, writes } } as never, true)).toBe("offline");
+  expect(connectionNotice({ ...ready, sync: { connection: "reconnecting", health: "unreachable", live: false, writes } } as never, true)).toBe("saved_on_device");
   expect(
     connectionNotice({ phase: { kind: "opening" }, live: false } as never),
   ).toBeNull();

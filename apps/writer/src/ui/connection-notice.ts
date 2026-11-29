@@ -6,7 +6,7 @@ import type { MdbaseSnapshot } from "@mdbase-dev/sdk";
  * What the open collection's connection needs to say, from the SDK's own
  * status: nothing while it is connected and live.
  * - saved_on_device: changes are kept on this device until they can sync;
- * - offline: this device has no network;
+ * - offline: the browser or replica reports that it is offline;
  * - reconnecting: the sync service cannot be reached, or other devices'
  *   changes have stopped arriving live.
  */
@@ -36,14 +36,13 @@ export function connectionNotice(
   if (writes?.rejected.length || writes?.pending.some(entry => now - entry.createdAt >= SYNC_DELAY_MS))
     return "sync_delayed";
   const health = snapshot.sync?.health ?? snapshot.transport?.kind ?? null;
-  if (!online || health === "offline") return "offline";
+  if (!online || health === "offline" || snapshot.sync?.connection === "offline") return "offline";
   if (writes?.saveState === "saved_on_device")
     return "saved_on_device";
   if (
     health === "unreachable" ||
     health === "server_busy" ||
     health === "rate_limited" ||
-    snapshot.sync?.connection === "offline" ||
     (snapshot.sync?.live ?? snapshot.live) === false
   )
     return "reconnecting";
