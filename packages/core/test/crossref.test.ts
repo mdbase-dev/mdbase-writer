@@ -75,3 +75,18 @@ it("numbers headings that begin with a reference and preserves mixed citations a
     "# 1 First {#sec-first}\n\n## 1.1 [Section 1](#sec-first)\n\n\`[@sec-first]\` and [@sec-first; @writer2020]. Then [Section 1](#sec-first).\n",
   );
 });
+
+it("preserves inline code and math in table cells, lists and continued footnotes", () => {
+  const body = [
+    "# Study {#sec-a}",
+    "| Plain | Protected |\n|---|---|\n| @sec-a | *`@sec-a`* and $@sec-a$ |",
+    "> - See @sec-a and keep `@sec-a`.",
+    "[^n]: See @sec-a.\n    The equation $@sec-a$ stays literal.",
+  ].join("\n\n");
+  expect(resolveCrossReferences(body, "en").markdown).toBe([
+    "# 1 Study {#sec-a}",
+    "| Plain | Protected |\n|---|---|\n| [Section 1](#sec-a) | *`@sec-a`* and $@sec-a$ |",
+    "> - See [Section 1](#sec-a) and keep `@sec-a`.",
+    "[^n]: See [Section 1](#sec-a).\n    The equation $@sec-a$ stays literal.",
+  ].join("\n\n"));
+});
