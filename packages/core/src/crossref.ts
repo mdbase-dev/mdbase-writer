@@ -127,6 +127,9 @@ export function resolveCrossReferences(markdown: string, lang: string): { markdo
   };
   visit(tree.topNode);
 
+  // Without labelled targets, only the heading number edits can apply.
+  if (targets.size === 0) return { markdown: applyTextEdits(markdown, edits), targets };
+
   const reference = (key: string) => {
     const t = targets.get(key);
     return t ? `[${supplement(t.kind, lang)} ${t.number}](#${key})` : undefined;

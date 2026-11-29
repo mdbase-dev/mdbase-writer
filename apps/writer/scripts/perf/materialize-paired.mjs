@@ -6,9 +6,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
-const [baseRef, candidateRef, order] = process.argv.slice(2);
-assert(baseRef && candidateRef && ["base-first", "candidate-first"].includes(order),
-  "Usage: node materialize-paired.mjs <base-ref> <candidate-ref> <base-first|candidate-first>");
+const [baseRef, candidateRef, order, scenario = "all"] = process.argv.slice(2);
+assert(baseRef && candidateRef && ["base-first", "candidate-first"].includes(order) && ["all", "unlabelled"].includes(scenario),
+  "Usage: node materialize-paired.mjs <base-ref> <candidate-ref> <base-first|candidate-first> [all|unlabelled]");
 
 // Emit both committed source trees next to the same installed dependencies.
 // All revision loading and TypeScript compilation happen outside the timings.
@@ -31,6 +31,9 @@ function loadRevision(ref, dir) {
 
 const chaptersList = [2, 60, 120, 500];
 const citationsList = [100, 1000, 5000];
+const unlabelled = scenario === "unlabelled";
+const workloads = unlabelled ? [[2, 100], [60, 1000], [500, 5000]]
+  : chaptersList.flatMap(chapters => citationsList.map(citations => [chapters, citations]));
 
 function manuscript(chapters, citations) {
   const main = "manuscripts/book.md";
@@ -38,7 +41,7 @@ function manuscript(chapters, citations) {
   const embeds = [];
   for (let c = 0; c < chapters; c++) {
     const path = `chapters/${c}.md`;
-    const paragraphs = [`## Chapitre ${c} — Étude {#sec-${c}}`, "### Evidence", `See @sec-${c}.[^note-${c}]`];
+    const paragraphs = [`## Chapitre ${c} — Étude${unlabelled ? "" : ` {#sec-${c}}`}`, "### Evidence", `See @sec-${c}.[^note-${c}]`];
     for (let i = c; i < citations; i += chapters) {
       const id = `García${i}`;
       library.set(id, { id, type: "book", title: `Étude ${i}`, author: [{ family: "García", given: "María" }] });
@@ -47,7 +50,7 @@ function manuscript(chapters, citations) {
     if (c % 8 === 0) {
       const image = `figures/図-${c}.png`;
       filePaths.add("chapters/" + image);
-      paragraphs.push(`![Évidence](${image}){#fig-${c}}`, `See [[chapters/${c}|this chapter]] and @fig-${c}.`);
+      paragraphs.push(`![Évidence](${image})${unlabelled ? "" : `{#fig-${c}}`}`, `See [[chapters/${c}|this chapter]] and @fig-${c}.`);
     }
     paragraphs.push(`[^note-${c}]: Additional context with a literal \`@sec-${c}\`.`);
     records.set(path, { path, body: paragraphs.join("\n\n"), frontmatter: {} });
@@ -78,6 +81,7 @@ function compare(base, candidate, input, chapters, citations, mode) {
     const first = timed(baseFirst ? base : candidate, input);
     const second = timed(baseFirst ? candidate : base, input);
     assert.deepStrictEqual(first.output, second.output);
+    assert.equal(JSON.stringify(first.output), JSON.stringify(second.output));
     assert.equal(JSON.stringify(first.output.references), JSON.stringify(second.output.references));
     // Map equality alone does not check iteration order (used when writing the bundle).
     assert.deepStrictEqual([...first.output.media], [...second.output.media]);
@@ -91,16 +95,17 @@ function compare(base, candidate, input, chapters, citations, mode) {
   }
   const before = stats(baseSamples), after = stats(candidateSamples);
   console.log(JSON.stringify({ chapters, citations, mode, order, before, after }));
-  if (after.median > before.median || after.p95 > before.p95) process.exitCode = 1;
+  const improved = after.median < before.median && after.p95 < before.p95;
+  if (unlabelled ? !improved : after.median > before.median || after.p95 > before.p95) process.exitCode = 1;
 }
 
 const scratch = mkdtempSync(resolve("packages/core/node_modules/.materialize-perf-"));
 try {
   const base = await loadRevision(baseRef, join(scratch, "base"));
   const candidate = await loadRevision(candidateRef, join(scratch, "candidate"));
-  for (const chapters of chaptersList) for (const citations of citationsList) {
+  for (const [chapters, citations] of workloads) {
     const input = manuscript(chapters, citations);
-    for (const mode of ["quarto", "resolved"]) {
+    for (const mode of unlabelled ? ["resolved"] : ["quarto", "resolved"]) {
       compare(base.materialize, candidate.materialize, { ...input, crossReferences: mode }, chapters, citations, mode);
     }
   }
