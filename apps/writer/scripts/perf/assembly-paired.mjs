@@ -8,9 +8,9 @@ import { once } from "node:events";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import ts from "typescript";
 
-const [baseRef, candidateRef, order] = process.argv.slice(2);
-if (isMainThread) assert(baseRef && candidateRef && ["base-first", "candidate-first"].includes(order),
-  "Usage: node assembly-paired.mjs <base-ref> <candidate-ref> <base-first|candidate-first>");
+const [baseRef, candidateRef, order, scenario = "bracketed"] = process.argv.slice(2);
+if (isMainThread) assert(baseRef && candidateRef && ["base-first", "candidate-first"].includes(order) && ["bracketed", "narrative"].includes(scenario),
+  "Usage: node assembly-paired.mjs <base-ref> <candidate-ref> <base-first|candidate-first> [bracketed|narrative]");
 
 // Emit both committed source trees next to the same installed dependencies.
 // All revision loading and TypeScript compilation happen outside the timings.
@@ -32,7 +32,9 @@ function emitRevision(ref, dir) {
 }
 
 const asset = name => readFileSync(new URL("../../../../packages/core/assets/csl/" + name, import.meta.url), "utf8");
-const styles = new Map([["ieee", asset("ieee.csl")]]);
+const narrative = (isMainThread ? scenario : workerData.scenario) === "narrative";
+const style = narrative ? "apa" : "ieee";
+const styles = new Map([[style, asset(style + ".csl")]]);
 const locales = new Map([["en-US", asset("locales-en-US.xml")]]);
 
 function manuscript(chapters, citations) {
@@ -42,15 +44,18 @@ function manuscript(chapters, citations) {
     const path = "chapters/" + chapter + ".md";
     const paragraphs = [`## Étude ${chapter} {#sec-${chapter}}`, "### Sources"];
     for (let i = chapter; i < citations; i += chapters) {
-      const id = "García" + i;
-      library.set(id, { id, type: "book", title: "Études de terrain 図 " + i,
-        author: [{ family: "García", given: "María" }], issued: { "date-parts": [[1980 + i % 45]] } });
-      paragraphs.push(`Archival evidence [see @${id}, pp. 3–4] supports this account.`);
+      const source = narrative ? i % 64 : i;
+      const id = "García" + source;
+      library.set(id, { id, type: "book", title: "Études de terrain 図 " + source,
+        author: [{ family: "García", given: "María" }], issued: { "date-parts": [[1980 + source % 45]] } });
+      paragraphs.push(narrative && i % 4 !== 0
+        ? `In this chapter @${id} describes the evidence.`
+        : `Archival evidence [see @${id}, pp. 3–4] supports this account.`);
     }
     records.set(path, { path, frontmatter: {}, body: paragraphs.join("\n\n") });
     embeds.push(`![[${path}]]`);
   }
-  records.set(main, { path: main, frontmatter: { title: "Études", csl: "ieee" }, body: embeds.join("\n\n") });
+  records.set(main, { path: main, frontmatter: { title: "Études", csl: style }, body: embeds.join("\n\n") });
   return { main, records, recordPaths: new Set(records.keys()), filePaths: new Set(), library, styles, locales };
 }
 
@@ -81,7 +86,7 @@ function stats(samples) {
 // check in the parent must not trigger collection inside the other timer.
 async function compare(base, candidate, chapters, citations) {
   const workers = [base, candidate].map(module => new Worker(new URL(import.meta.url), {
-    workerData: { module, chapters, citations },
+    workerData: { module, chapters, citations, scenario },
   }));
   const samples = [[], []];
   try {
@@ -98,7 +103,8 @@ async function compare(base, candidate, chapters, citations) {
       }
       assert.deepStrictEqual(comparable(outputs[0]), comparable(outputs[1]));
       assert.equal(outputs[0].citations.mode, pair === 0 ? "rebuild" : "cached");
-      assert.equal(outputs[0].debug.bibliography.length, citations);
+      assert.equal(outputs[0].citations.clusters, citations);
+      assert.equal(outputs[0].debug.bibliography.length, narrative ? Math.min(64, citations) : citations);
       assert.equal(outputs[0].order.length, chapters + 1);
       assert.deepStrictEqual(outputs[0].diagnostics, []);
     }
@@ -106,7 +112,7 @@ async function compare(base, candidate, chapters, citations) {
     await Promise.all(workers.map(worker => worker.terminate()));
   }
   const [before, after] = samples.map(stats);
-  console.log(JSON.stringify({ chapters, citations, order, before, after }));
+  console.log(JSON.stringify({ chapters, citations, scenario, order, before, after }));
   if (after.median > before.median || after.p95 > before.p95) process.exitCode = 1;
 }
 

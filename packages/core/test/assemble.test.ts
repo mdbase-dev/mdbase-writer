@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { ManuscriptAssembler, MAIN, mapToRecord, splitFrontmatter, typstPathFor, type AssemblyInput, type WriterRecord } from "../src/index.js";
+import { Citeproc, ManuscriptAssembler, MAIN, mapToRecord, splitFrontmatter, typstPathFor, type AssemblyInput, type WriterRecord } from "../src/index.js";
 import { loadFixture, loadLibrary, loadStyles, locales } from "./helpers.js";
 
 const styles = loadStyles();
@@ -74,6 +74,43 @@ describe("ManuscriptAssembler", () => {
     // The second citation of the same work is a short note, across records.
     expect(a.debug.citations[1]).toContain("#emph[Being and Event];, 12");
     expect(a.sources.get(typstPathFor("chapters/two.md"))).toContain("#ref(<sec-one>);");
+  });
+
+  it("shares each narrative author form between debug and Typst, including empty forms", () => {
+    const key = "図Étude";
+    const item = { id: key, type: "book", title: "Études", author: [{ family: "García" }] };
+    const root = record("m.md", "---\ntitle: [\n---\n# One\n\n@" + key + " argues.\n\n![[part]]");
+    const part = record("part.md", "## Two\n\n### Three\n\nMalformed [@;].\n\n" + (`Again @${key}. `).repeat(256));
+    const project = { ...input(new Map([[root.path, root], [part.path, part]]), root.path), library: new Map([[key, item]]) };
+    const author = vi.spyOn(Citeproc.prototype, "authorOnly").mockImplementation((_key, first) => first ? "FIRST" : "");
+    try {
+      const result = new ManuscriptAssembler().assemble(project);
+      expect(author.mock.calls).toEqual([[key, true], [key, false]]);
+      expect(result.debug.citations).toHaveLength(257);
+      expect(result.debug.citations[0]).toContain("FIRST#footnote[");
+      expect(result.sources.get("/m.typ")).toContain("FIRST#footnote[");
+      expect(result.debug.citations.slice(1).every(text => text.startsWith("#footnote["))).toBe(true);
+      expect(result.sources.get("/part.typ")).not.toContain("FIRST");
+    } finally {
+      author.mockRestore();
+    }
+  });
+
+  it("reads narrative author forms from the current library after editing and clearing the manuscript", () => {
+    const key = "佐藤";
+    const assembler = new ManuscriptAssembler();
+    const build = (body: string, family: string) => {
+      const doc = record("m.md", "---\ncsl: apa\n---\n" + body);
+      const item = { id: key, type: "book", author: [{ family }], title: "Études" };
+      return assembler.assemble({ ...input(new Map([[doc.path, doc]]), doc.path), library: new Map([[key, item]]) });
+    };
+    const body = `@${key} argues. Again @${key}.`;
+    expect(build(body, "García").debug.citations.every(text => text.includes("García"))).toBe(true);
+    const updated = build(body, "Müller");
+    expect(updated.debug.citations).toHaveLength(2);
+    expect(updated.debug.citations.every(text => text.includes("Müller"))).toBe(true);
+    expect(updated.sources.get("/m.typ")).not.toContain("García");
+    expect(build("", "Müller").debug.citations).toEqual([]);
   });
 
   it("reports unloaded, missing and cyclic embeds", () => {
