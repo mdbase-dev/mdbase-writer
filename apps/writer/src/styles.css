@@ -285,7 +285,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
 .workspace {
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
 .view-write .preview-pane { visibility: hidden; overflow: clip; }
@@ -553,6 +553,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
 .zoom-value:hover { background: var(--subtle); color: var(--ink); }
 .banner { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); color: var(--danger); }
 .banner span { flex: 1 1 16rem; }
+.metadata-notice { grid-area: metadata; color: var(--ink); }
+.metadata-notice code { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .divider { grid-area: divider; position: relative; cursor: col-resize; background: var(--canvas); border-left: 1px solid var(--line); border-right: 1px solid var(--line); touch-action: none; }
 .divider::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 32px; margin-top: -16px; border-radius: 2px; background: var(--line-strong); transition: background 150ms var(--ease); }
@@ -734,7 +736,7 @@ fieldset.settings { margin: 0; padding: 0; border: 0; min-width: 0; }
   .editor .cm-panels .cm-panel.writer-find :is(button, summary) { min-width: 44px; min-height: 44px; }
   .settings-sheet input[type="checkbox"] { width: 24px; height: 24px; margin: 10px; }
   .bar .mdbase-button { padding: 0 0.55rem; }
-  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "main" "tabs"; }
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "metadata" "main" "tabs"; }
   .pane-tabs { grid-area: tabs; display: flex; border-top: 1px solid var(--line); background: var(--canvas); padding-bottom: env(safe-area-inset-bottom); }
   .pane-tabs button { flex: 1; display: grid; justify-items: center; gap: 2px; height: var(--pane-tab-height); padding: 6px 0 4px; border: 0; background: none; font: inherit; font-size: 11.5px; color: var(--muted); }
   .pane-tabs button .icon { width: 20px; height: 20px; }

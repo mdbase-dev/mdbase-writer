@@ -8,7 +8,7 @@ import { connectionNoticeLabels, type ConnectionNotice } from "./connection-noti
 
 export const STATE_LABEL: Record<SessionSnapshot["state"], string> = {
   get saved() { return t`Saved`; },
-  get saved_on_device() { return t`Saved on this device; waiting for sync`; },
+  get saved_on_device() { return connectionNoticeLabels.saved_on_device; },
   get unsaved() { return t`Saving…`; },
   get saving() { return t`Saving…`; },
   get conflict() { return t`Changed elsewhere`; },
@@ -18,7 +18,7 @@ export const STATE_LABEL: Record<SessionSnapshot["state"], string> = {
 };
 /** Unsettled save states, in few words, for a phone's top bar (the editor's banner says more). */
 export const STATE_SHORT_LABEL: Partial<Record<SessionSnapshot["state"], string>> = {
-  get saved_on_device() { return t`On device · pending sync`; },
+  get saved_on_device() { return connectionNoticeLabels.saved_on_device; },
   get unsaved() { return t`Saving…`; },
   get saving() { return t`Saving…`; },
   get recovery() { return t`Recovering save…`; },
@@ -38,18 +38,14 @@ export function workspaceSaveNotice(state: SessionSnapshot["state"], hasRecovere
   if (state === "recovery") return { tone: STATE_TONE[state], label: STATE_LABEL[state], shortLabel: STATE_SHORT_LABEL[state] };
   const localPending = locallySaved && (state === "unsaved" || state === "saving" || state === "saved_on_device");
   if (localPending && connection === "offline") return {
-    tone: "pending", label: t`Offline · saved on this device; waiting for sync`, shortLabel: t`Offline · on device, pending sync`,
+    tone: "pending", label: t`Offline · waiting to sync`, shortLabel: t`Offline · waiting to sync`,
   };
-  if (localPending && connection === "reconnecting") return {
-    tone: "pending", label: `${connectionNoticeLabels.reconnecting} · ${STATE_LABEL.saved_on_device}`, shortLabel: `${connectionNoticeLabels.reconnecting} · ${STATE_SHORT_LABEL.saved_on_device}`,
-  };
-  if (locallySaved && (state === "unsaved" || state === "saving")) return { tone: "pending", label: t`Saved on this device`, shortLabel: t`Saved on this device` };
+  if (connection && connection !== "saved_on_device") return { tone: "pending", label: connectionNoticeLabels[connection], shortLabel: connectionNoticeLabels[connection] };
   if (locallySaved && (state === "saved_on_device" || connection === "saved_on_device")) return {
     tone: "pending",
     label: STATE_LABEL.saved_on_device,
     shortLabel: STATE_SHORT_LABEL.saved_on_device,
   };
-  if (connection && connection !== "saved_on_device") return { tone: "pending", label: connectionNoticeLabels[connection], shortLabel: connectionNoticeLabels[connection] };
   if (state === "saved_on_device" || connection === "saved_on_device") return { tone: "pending", label: STATE_LABEL.unsaved, shortLabel: STATE_SHORT_LABEL.unsaved };
   return { tone: STATE_TONE[state], label: STATE_LABEL[state], shortLabel: STATE_SHORT_LABEL[state] };
 }

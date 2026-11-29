@@ -162,15 +162,6 @@ msgstr "{n, plural, one {# Warnung} other {# Warnungen}}"
 msgid "{n, plural, one {# word} other {# words}}"
 msgstr "{n, plural, one {# Wort} other {# Wörter}}"
 
-#: src/ui/WorkspaceView.tsx
-msgid "{name} loading; you can keep writing."
-msgstr "{name} wird geladen. Sie können weiterschreiben."
-
-#. placeholder {0}: state.problem ?? ""
-#: src/ui/WorkspaceView.tsx
-msgid "{name} unavailable: {0}"
-msgstr "{name} nicht verfügbar: {0}"
-
 #: src/workspace/workspace.ts
 msgid "{path}: A recovered draft has not been reviewed; the collection version will be exported."
 msgstr "{path}: Ein wiederhergestellter Entwurf wurde noch nicht geprüft; exportiert wird die Version aus der Sammlung."
@@ -287,10 +278,6 @@ msgstr "Alle Manuskripte"
 #: src/workspace/workspace.ts
 msgid "Annotation discovery unavailable: {0}. Quotation metadata may be incomplete."
 msgstr "Anmerkungen konnten nicht ermittelt werden: {0}. Metadaten zu Zitaten können unvollständig sein."
-
-#: src/ui/WorkspaceView.tsx
-msgid "Annotation index"
-msgstr "Anmerkungsindex"
 
 #. placeholder {0}: literal(problem.message)
 #: src/ui/SourcesPanel.tsx
@@ -524,14 +511,6 @@ msgstr "Code"
 msgid "Collection"
 msgstr "Sammlung"
 
-#: src/ui/WorkspaceView.tsx
-msgid "Collection dependencies have not been checked yet"
-msgstr "Abhängigkeiten der Sammlung wurden noch nicht geprüft"
-
-#: src/ui/WorkspaceView.tsx
-msgid "Collection index"
-msgstr "Sammlungsindex"
-
 #: src/workspace/workspace.ts
 msgid "Collection metadata is still loading."
 msgstr "Metadaten der Sammlung werden noch geladen."
@@ -671,10 +650,6 @@ msgstr "Demo-Manuskripte werden beim Neuladen zurückgesetzt."
 #: src/ui/WorkspaceView.tsx
 msgid "Demo manuscripts reset on reload. Return to the demo manuscripts to start again."
 msgstr "Demo-Manuskripte werden beim Neuladen zurückgesetzt. Kehren Sie zu den Demo-Manuskripten zurück, um neu anzufangen."
-
-#: src/ui/WorkspaceView.tsx
-msgid "Dependencies not checked"
-msgstr "Abhängigkeiten nicht geprüft"
 
 #: src/editor/chapter-cards.ts
 msgid "Detach"
@@ -1471,16 +1446,8 @@ msgid "Offline"
 msgstr "Offline"
 
 #: src/ui/records.ts
-msgid "Offline · on device, pending sync"
-msgstr "Offline · auf dem Gerät, Synchronisierung ausstehend"
-
-#: src/ui/records.ts
-msgid "Offline · saved on this device; waiting for sync"
-msgstr "Offline · auf diesem Gerät gespeichert; wartet auf Synchronisierung"
-
-#: src/ui/records.ts
-msgid "On device · pending sync"
-msgstr "Auf dem Gerät · Synchronisierung ausstehend"
+msgid "Offline · waiting to sync"
+msgstr "Offline · Synchronisierung ausstehend"
 
 #: src/ui/Home.tsx
 msgid "On the formation of coral reefs"
@@ -1701,8 +1668,8 @@ msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "Als Manuskript lesen<0>Aus zeigt Markdown in der eingegebenen Form</0>"
 
 #: src/ui/connection-notice.ts
-msgid "Reconnecting"
-msgstr "Verbindung wird wiederhergestellt"
+msgid "Reconnecting…"
+msgstr "Verbindung wird wiederhergestellt…"
 
 #: src/ui/records.ts
 msgid "Recovering save…"
@@ -1789,7 +1756,7 @@ msgstr "Export erneut versuchen"
 
 #: src/ui/DemoRoot.tsx
 #: src/ui/Home.tsx
-#: src/ui/WorkspaceView.tsx
+#: src/ui/MetadataNotice.tsx
 msgid "Retry loading"
 msgstr "Laden erneut versuchen"
 
@@ -1813,10 +1780,6 @@ msgstr "Speichern erneut versuchen"
 #: src/ui/WorkspaceView.tsx
 msgid "Retry saving"
 msgstr "Speichern erneut versuchen"
-
-#: src/ui/SourcesPanel.tsx
-msgid "Retry sources"
-msgstr "Quellen erneut laden"
 
 #: src/ui/Home.tsx
 msgid "Review"
@@ -1862,15 +1825,6 @@ msgstr "Jetzt speichern"
 #: src/ui/records.ts
 msgid "Saved"
 msgstr "Gespeichert"
-
-#: src/ui/records.ts
-msgid "Saved on this device"
-msgstr "Auf diesem Gerät gespeichert"
-
-#: src/ui/connection-notice.ts
-#: src/ui/records.ts
-msgid "Saved on this device; waiting for sync"
-msgstr "Auf diesem Gerät gespeichert; wartet auf Synchronisierung"
 
 #: src/ui/records.ts
 msgid "Saving…"
@@ -2059,6 +2013,10 @@ msgstr "Angemeldet. {0} wird geöffnet…"
 msgid "Some changes are not saved"
 msgstr "Einige Änderungen sind nicht gespeichert"
 
+#: src/ui/MetadataNotice.tsx
+msgid "Some collection data could not be loaded."
+msgstr "Einige Sammlungsdaten konnten nicht geladen werden."
+
 #: src/ui/WorkspaceView.tsx
 msgid "Some images or chapters could not be loaded. See Problems for their locations."
 msgstr "Einige Bilder oder Kapitel konnten nicht geladen werden. Unter „Probleme“ finden Sie ihre Fundstellen."
@@ -2092,15 +2050,6 @@ msgstr "Quellen konnten nicht geladen werden: {0}"
 #: src/ui/Home.tsx
 msgid "Sources not set up"
 msgstr "Quellen nicht eingerichtet"
-
-#. placeholder {0}: literal(libraryProblem)
-#: src/ui/SourcesPanel.tsx
-msgid "Sources unavailable: {0} <0>Retry sources</0>"
-msgstr "Quellen nicht verfügbar: {0} <0>Quellen erneut laden</0>"
-
-#: src/ui/SourcesPanel.tsx
-msgid "Sources unavailable: {libraryProblem}"
-msgstr "Quellen nicht verfügbar: {libraryProblem}"
 
 #: src/ui/Home.tsx
 msgid "Sources."
@@ -2446,6 +2395,10 @@ msgstr "Warten auf die Freigabe im mdbase-Tab…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "Warten auf Freigabe…"
+
+#: src/ui/connection-notice.ts
+msgid "Waiting to sync"
+msgstr "Synchronisierung ausstehend"
 
 #: src/editor/search-panel.ts
 msgid "Whole words"

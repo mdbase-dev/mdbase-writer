@@ -72,9 +72,7 @@ export const SourcesPanel = memo(function SourcesPanel({
   request,
   annotationVersion = 0,
   loading = false,
-  problem: libraryProblem,
-  details: libraryDetails,
-  onRetry: retryLibrary,
+  unavailable = false,
   notSetUp = false,
   annotationsNotSetUp = false,
   sitesFor,
@@ -85,9 +83,7 @@ export const SourcesPanel = memo(function SourcesPanel({
   sitesFor?(key: string): readonly CitationSite[];
   onJump?(record: string, offset: number): void;
   annotationsNotSetUp?: boolean;
-  problem?: string | undefined;
-  details?: string | undefined;
-  onRetry?(): void;
+  unavailable?: boolean;
   notSetUp?: boolean;
   annotationVersion?: number;
   loading?: boolean;
@@ -228,13 +224,13 @@ export const SourcesPanel = memo(function SourcesPanel({
   };
 
   if (!library.length) {
+    if (unavailable) return null;
     return (
       <section className="sources" aria-label={t`Sources`}>
         <p className="muted small">
-          {loading ? t`Loading sources…` : libraryProblem ? t`Sources unavailable: ${libraryProblem}` : notSetUp ? t`Sources are not set up in this collection.` : t`No sources in this collection yet.`} {libraryProblem && retryLibrary && <button type="button" className="text-button" onClick={retryLibrary}><Trans>Retry sources</Trans></button>} {!loading && !libraryProblem && <><Trans>Add them in mdbase Reader; cite them here with <code>[@citekey]</code>.</Trans></>}
-          {!loading && !libraryProblem && readerSourceHref() && <> <a href={readerSourceHref()} target="_blank" rel="noopener"><Trans>Open Reader to add a source</Trans></a>.</>}
+          {loading ? t`Loading sources…` : notSetUp ? t`Sources are not set up in this collection.` : t`No sources in this collection yet.`} {!loading && <><Trans>Add them in mdbase Reader; cite them here with <code>[@citekey]</code>.</Trans></>}
+          {!loading && readerSourceHref() && <> <a href={readerSourceHref()} target="_blank" rel="noopener"><Trans>Open Reader to add a source</Trans></a>.</>}
         </p>
-        {!loading && libraryProblem && libraryDetails && <TechnicalDetails details={libraryDetails} />}
       </section>
     );
   }
@@ -279,7 +275,6 @@ export const SourcesPanel = memo(function SourcesPanel({
           aria-describedby="sources-keys"
         />
       </div>
-      {libraryProblem && <div className="muted small" role="alert"><Trans>Sources unavailable: {literal(libraryProblem)} <button type="button" className="text-button" onClick={retryLibrary}>Retry sources</button></Trans>{libraryDetails && <TechnicalDetails details={libraryDetails} />}</div>}
       <span id="sources-keys" className="visually-hidden"><Trans>Down arrow moves to the sources; Enter cites the first match.</Trans></span>
       {query.trim() ? (
         <>

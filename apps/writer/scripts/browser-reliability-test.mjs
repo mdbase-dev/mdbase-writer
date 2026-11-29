@@ -106,7 +106,8 @@ try {
     await page.locator(".manuscripts > li", { hasText: "Patient Observation" }).locator("[data-path]").click();
     await page.waitForFunction(() => window.writer.workspace.getSnapshot().phase === "ready");
     await page.locator(".cm-content").waitFor();
-    await page.getByText("Dependencies not checked").waitFor();
+    assert.equal(await page.getByText("Dependencies not checked").count(), 0);
+    assert.equal(await page.locator(".metadata-notice").count(), 0);
     const loading = await page.evaluate(() => {
       const w = window.writer.workspace, snap = w.getSnapshot();
       w.setBody(w.main, snap.records.get(w.main).snapshot.body + "\n\nWriting while discovery waits.");
@@ -135,7 +136,8 @@ try {
     await page.locator(".manuscripts > li", { hasText: "Patient Observation" }).locator("[data-path]").click();
     await painted(page);
     assert.equal(await page.evaluate(() => window.writer.workspace.getSnapshot().indexLoad.phase), "loading");
-    await page.getByText("Dependencies not checked").waitFor();
+    assert.equal(await page.getByText("Dependencies not checked").count(), 0);
+    assert.equal(await page.locator(".metadata-notice").count(), 0);
     await page.evaluate(() => {
       window.exportFinished = false;
       window.pendingBundle = window.writer.workspace.exportBundle().then(() => { window.exportFinished = true; });
@@ -173,13 +175,47 @@ try {
     await page.waitForFunction(() => window.writer.workspace.getSnapshot().phase === "ready");
     await painted(page);
     assert.equal(await page.evaluate(() => window.writer.workspace.getSnapshot().annotationsLoad.phase), "failed");
-    const banner = page.getByRole("alert").filter({ hasText: "Annotation index unavailable: Writer could not load the library. Try again." });
+    const banner = page.getByRole("alert").filter({ hasText: "Some collection data could not be loaded. Writer could not load the library. Try again." });
     await banner.waitFor();
     const problems = await page.evaluate(async () => (await window.writer.workspace.exportBundle()).problems);
     assert.ok(problems.includes("Annotation discovery unavailable: Writer could not load the library. Try again. Quotation metadata may be incomplete."));
     assert.ok(problems.every(problem => !problem.includes("Temporary annotation discovery failure")));
     await banner.getByRole("button", { name: "Retry loading" }).click();
     await page.waitForFunction(() => window.writer.workspace.getSnapshot().annotationsLoad.phase === "ready");
+  });
+
+  await scenario("one workspace notice handles a shared failure across all three indexes", async (page) => {
+    await open(page); await painted(page);
+    await page.evaluate(async () => {
+      const { backend, workspace } = window.writer;
+      const domains = ["index", "library", "annotationPaths"];
+      const original = domains.map(key => backend[key]);
+      for (const key of domains) backend[key] = async () => ({
+        ok: false,
+        message: "The library changed while loading. Try again.",
+        details: "invalid_request: cursor_stale",
+      });
+      try { await workspace.retryMetadata(); }
+      catch (error) {
+        if (error.message !== "The library changed while loading. Try again.") throw error;
+      } finally { domains.forEach((key, index) => { backend[key] = original[index]; }); }
+      const { indexLoad, libraryLoad, annotationsLoad } = workspace.getSnapshot();
+      if (![indexLoad, libraryLoad, annotationsLoad].every(state => state.phase === "failed")) throw new Error("Expected all three reads to fail");
+    });
+    const notice = page.getByRole("alert").filter({ hasText: "Some collection data could not be loaded." });
+    await notice.waitFor();
+    assert.equal(await notice.count(), 1);
+    assert.equal(await page.getByRole("button", { name: "Retry loading", exact: true }).count(), 1);
+    assert.equal(await notice.getByText("The library changed while loading. Try again.", { exact: true }).count(), 1);
+    assert.equal(await notice.locator("code").isVisible(), false);
+    await notice.getByText("Technical details").click();
+    assert.equal(await notice.locator("code").innerText(), "invalid_request: cursor_stale");
+    await notice.getByRole("button", { name: "Retry loading" }).click();
+    await notice.waitFor({ state: "detached" });
+    await page.waitForFunction(() => {
+      const { indexLoad, libraryLoad, annotationsLoad } = window.writer.workspace.getSnapshot();
+      return [indexLoad, libraryLoad, annotationsLoad].every(state => state.phase === "ready");
+    });
   });
 
   await scenario("source annotations reject visibly, retry and invalidate while expanded", async (page) => {
@@ -398,6 +434,25 @@ try {
     const downloaded = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export anyway" }).click();
     assert.match((await downloaded).suggestedFilename(), /\.zip$/);
+  });
+
+  await scenario("an online edit shows Saving after its local checkpoint", async (page) => {
+    await open(page);
+    await page.evaluate(() => {
+      const { workspace } = window.writer;
+      const record = workspace.getSnapshot().records.get(workspace.main);
+      workspace.setBody(workspace.main, record.snapshot.body + "\n\nOnline edit.\n");
+    });
+    await page.waitForFunction(() => {
+      const { workspace } = window.writer;
+      const record = workspace.getSnapshot().records.get(workspace.main);
+      return record.localSaved && document.querySelector(".bar .mdbase-save-notice")?.textContent === "Saving…";
+    });
+    await page.waitForFunction(() => {
+      const { workspace } = window.writer;
+      const record = workspace.getSnapshot().records.get(workspace.main);
+      return record.snapshot.state === "saved" && document.querySelector(".bar .mdbase-save-notice")?.textContent === "Saved";
+    });
   });
 
   await scenario("failed save retains a local draft and Retry save repairs it", async (page) => {

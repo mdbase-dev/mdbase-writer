@@ -1,5 +1,6 @@
 import { Trans, Plural } from "@lingui/react/macro";
 import { problemDetails, recordProblem } from "../backend/index-problem.js";
+import { MetadataNotice } from "./MetadataNotice.js";
 import { TechnicalDetails } from "./TechnicalDetails.js";
 import { t as translate, plural as icuPlural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
@@ -908,7 +909,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     return () => window.removeEventListener("keydown", listener, true);
   }, []);
 
-  const retrySources = useCallback(() => { void workspace.retryMetadata(); }, [workspace]);
+  const retryMetadata = useCallback(() => { void workspace.retryMetadata().catch(() => {}); }, [workspace]);
   const sourcesPanel = (
     <SourcesPanel
       savedQuery={sourceQuery}
@@ -918,9 +919,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       loadAnnotations={workspace.annotationsForSource}
       annotationVersion={snap.annotationVersion}
       loading={snap.libraryLoad.phase === "loading"}
-      problem={snap.libraryLoad.problem}
-      details={snap.libraryLoad.details}
-      onRetry={retrySources}
+      unavailable={snap.libraryLoad.phase === "failed"}
       notSetUp={workspace.setupStatus?.sources === false}
       annotationsNotSetUp={workspace.setupStatus?.annotations === false}
       canInsert={Boolean(activeView && activeView.snapshot.state !== "deleted" && !snap.recoveredDrafts.has(active))}
@@ -1085,7 +1084,6 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             </span>
           </div>
           <ProblemsButton
-            pending={snap.indexLoad.phase !== "ready" || snap.libraryLoad.phase !== "ready" || snap.annotationsLoad.phase !== "ready"}
             checking={heldProblems > 0}
             diagnostics={diagnostics}
             open={problemsOpen}
@@ -1145,6 +1143,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         </div>
       </InTopbar>
 
+      <MetadataNotice states={[indexLoad, libraryLoad, annotationsLoad]} onRetry={retryMetadata} />
       <aside className={`outline${layout.lowerTab ? " has-lower" : ""}`} style={{ "--sidebar-split": `${layout.sidebarSplit}fr`, "--sidebar-lower": `${1 - layout.sidebarSplit}fr` } as React.CSSProperties} aria-label={translate`Manuscript sidebar`} inert={narrow ? pane !== "outline" : !layout.sidebar} aria-hidden={(narrow ? pane !== "outline" : !layout.sidebar) || undefined}>
         <SidebarTabs
           tab={layout.tab}
@@ -1201,15 +1200,6 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             <code className="pane-path">{active}</code>
           </header>
         )}
-        {(["indexLoad", "libraryLoad", "annotationsLoad"] as const).map((domain) => {
-          const state = snap[domain];
-          const name = domain === "indexLoad" ? translate`Collection index` : domain === "libraryLoad" ? translate`Sources` : translate`Annotation index`;
-          return state.phase === "ready" ? null : <div key={domain} className="banner" role={state.phase === "failed" ? "alert" : "status"}>
-            <span>{state.phase === "loading" ? translate`${name} loading; you can keep writing.` : translate`${name} unavailable: ${state.problem ?? ""}`}</span>
-            {state.phase === "failed" && state.details && <TechnicalDetails details={state.details} />}
-            {state.phase === "failed" && <button type="button" className="mdbase-button" onClick={() => void workspace.retryMetadata().catch(() => {})}><Trans>Retry loading</Trans></button>}
-          </div>;
-        })}
         {snap.draftProblem && <div className="banner" role="alert"><span>{snap.draftProblem}</span><button type="button" className="mdbase-button" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button></div>}
         {snap.recoveredDrafts.size > 0 && <div className="banner" role="alert">
           <span><Plural value={snap.recoveredDrafts.size} one="Review # recovered local draft. Editing is paused in that chapter until you restore the local draft or use the collection version." other="Review # recovered local drafts. Editing is paused in those chapters until you restore the local drafts or use the collection versions." /></span>
@@ -1533,15 +1523,14 @@ function InlineComposer({ editor, at, children }: { editor: React.RefObject<Edit
   return <div ref={box} className="inline-composer">{children}</div>;
 }
 
-function ProblemsButton({ diagnostics, pending, checking, open, setOpen }: { diagnostics: readonly WriterDiagnostic[]; pending: boolean; checking: boolean; open: boolean; setOpen(open: boolean): void }) {
+function ProblemsButton({ diagnostics, checking, open, setOpen }: { diagnostics: readonly WriterDiagnostic[]; checking: boolean; open: boolean; setOpen(open: boolean): void }) {
   useLingui();
   if (!diagnostics.length) {
-    if (!pending && !checking) return null;
-    const label = pending ? translate`Dependencies not checked` : translate`Checking…`;
+    if (!checking) return null;
     return (
-      <span className={`bar-problems ${checking && !pending ? "is-checking" : ""}`} title={pending ? translate`Collection dependencies have not been checked yet` : translate`The line being typed is checked once typing pauses`}>
+      <span className="bar-problems is-checking" title={translate`The line being typed is checked once typing pauses`}>
         <span className="spinner" aria-hidden="true" />
-        <span className="button-label">{label}</span>
+        <span className="button-label"><Trans>Checking…</Trans></span>
       </span>
     );
   }
