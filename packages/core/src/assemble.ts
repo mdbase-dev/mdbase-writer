@@ -453,9 +453,13 @@ function mainSource(mainPath: string, meta: ManuscriptMeta, bib: Bibliography): 
   let line = 0;
   for (const [text, field] of lines) {
     if (!text) continue;
-    const nextLine = line + 1 + (text.match(/\n/g)?.length ?? 0);
-    if (field) for (let i = line; i < nextLine; i++) fields.set(i, field);
-    line = nextLine;
+    // Each block contributes its first line plus one per embedded newline.
+    let newline = -1;
+    do {
+      if (field) fields.set(line, field);
+      line++;
+      newline = text.indexOf("\n", newline + 1);
+    } while (newline !== -1);
     out.push(text);
   }
   return { text: `${out.join("\n")}\n`, fields };
