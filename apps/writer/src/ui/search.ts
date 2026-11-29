@@ -39,19 +39,12 @@ export function searchManuscript(query: string, order: readonly string[], bodyOf
   for (const record of order) {
     const body = bodyOf(record);
     if (!body) continue;
-    // Once the snippets are full, count matches without allocating match arrays.
-    if (total + 1 > limit) {
-      while (pattern.test(body)) total++;
-      continue;
-    }
+    pattern.lastIndex = 0;
     const hits: SearchHit[] = [];
-    // Each scan runs through the final failed match, which resets lastIndex.
-    for (let m = pattern.exec(body); m !== null; m = pattern.exec(body)) {
+    while (!(total + 1 > limit)) {
+      const m = pattern.exec(body);
+      if (!m) break;
       total++;
-      if (total > limit) {
-        while (pattern.test(body)) total++;
-        break;
-      }
       const from = m.index;
       const to = from + m[0].length;
       const lineStart = body.lastIndexOf("\n", from - 1) + 1;
@@ -69,6 +62,8 @@ export function searchManuscript(query: string, order: readonly string[], bodyOf
         after: collapse(body.slice(to, end)).trimEnd() + (end < (lineEnd < 0 ? body.length : lineEnd) ? "…" : ""),
       });
     }
+    // Once the snippets are full, count the remaining matches without arrays.
+    if (total + 1 > limit) while (pattern.test(body)) total++;
     if (hits.length) groups.push({ record, hits });
   }
   return { groups, total, truncated: total > limit };

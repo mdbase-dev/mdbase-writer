@@ -241,12 +241,31 @@ describe("ManuscriptAssembler", () => {
     expect(warm.sources.get(MAIN)).toBe(first.sources.get(MAIN));
     expect(warm.mainFields).toEqual(first.mainFields);
     expect(warm.mainFields).not.toBe(first.mainFields);
+    expect(warm.mainFields).toBeInstanceOf(Map);
+    if (warm.mainFields instanceof Map) warm.mainFields.clear();
+    expect(build("a.md", "Études", "[@badiouBeing07]").mainFields).toEqual(first.mainFields);
     expect(build("a.md", "図", "[@badiouBeing07]").sources.get(MAIN)).toContain("title: [図]");
     const changed = build("a.md", "図", "[@agambenBartleby99]").sources.get(MAIN);
     expect(changed).toContain("<ref-agambenBartleby99>");
     expect(changed).not.toContain("<ref-badiouBeing07>");
     expect(build("b.md", "図", "[@agambenBartleby99]").sources.get(MAIN)).toContain('#include "/b.typ"');
     expect(build("b.md", "図", "").sources.get(MAIN)).not.toContain("#bibliography-list");
+  });
+
+  it("refreshes the generated bibliography after an in-place edit to a cited item", () => {
+    const assembler = new ManuscriptAssembler();
+    const main = "doc.md";
+    const key = "badiouBeing07";
+    const item = { ...library.get(key)!, title: "Original Title" };
+    const records = new Map([[main, record(main, `[@${key}]`)]]);
+    const assembly = { ...input(records, main), library: new Map([[key, item]]) };
+
+    expect(assembler.assemble(assembly).sources.get(MAIN)).toContain("Original Title");
+
+    item.title = "Updated Title";
+    const updated = assembler.assemble(assembly).sources.get(MAIN);
+    expect(updated).toContain("Updated Title");
+    expect(updated).not.toContain("Original Title");
   });
 
   it("keeps raw Typst block spans correct after substitution", () => {

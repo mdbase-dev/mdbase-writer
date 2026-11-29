@@ -136,7 +136,6 @@ const itemSignature = (r: CitationRequest) => JSON.stringify(r.items);
 export class Citeproc {
   readonly isNoteStyle: boolean;
   private engine: CiteprocEngine;
-  private libraryChanged = false;
   private previous?: {
     signatures: string[];
     ids: string[];
@@ -178,9 +177,7 @@ export class Citeproc {
   }
 
   updateLibrary(library: ReadonlyMap<string, CslItem>): void {
-    if (library === this.library) return;
     this.library = library;
-    this.libraryChanged = true;
   }
 
   private items(keys: string): string {
@@ -201,11 +198,12 @@ export class Citeproc {
     const started = performance.now();
     const signatures = requests.map(itemSignature);
     const notes = requests.map((r) => r.noteIndex);
-    if (this.previous && this.libraryChanged && this.previous.items !== this.items(this.previous.keys)) {
+    // A caller may edit cited items in place, even when the library map is stable.
+    const previousItems = this.previous && this.items(this.previous.keys);
+    if (this.previous && this.previous.items !== previousItems) {
       this.engine = this.newEngine();
       delete this.previous;
     }
-    this.libraryChanged = false;
     const prev = this.previous;
     const keys = citedKeys(requests);
     const items = prev?.keys === keys ? prev.items : this.items(keys);
