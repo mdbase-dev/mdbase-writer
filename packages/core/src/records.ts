@@ -12,11 +12,11 @@ export interface WriterRecord {
 
 /** Splits a Markdown file with optional YAML frontmatter (for fixtures and imports). */
 export function splitFrontmatter(text: string): { body: string; frontmatter: Frontmatter; error?: string } {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+  const m = /^\uFEFF?---\r?\n([\s\S]*?)(?<=\n)---(?:\r?\n|$)/.exec(text);
   if (!m) return { body: text, frontmatter: {} };
   const body = text.slice(m[0].length);
   try {
-    const parsed: unknown = parseYaml(m[1] ?? "");
+    const parsed: unknown = parseYaml((m[1] ?? "").replace(/\r?\n$/, ""));
     const frontmatter = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Frontmatter) : {};
     return { body, frontmatter };
   } catch (e) {
