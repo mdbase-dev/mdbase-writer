@@ -90,3 +90,10 @@ it("preserves inline code and math in table cells, lists and continued footnotes
     "[^n]: See [Section 1](#sec-a).\n    The equation $@sec-a$ stays literal.",
   ].join("\n\n"));
 });
+
+it("numbers unlabelled headings without rewriting unresolved references or citations", () => {
+  const body = "# Study\n\nSee @sec-missing and [see @García, pp. 3–4].\n\n## Aside {.unnumbered}";
+  const { markdown, targets } = resolveCrossReferences(body, "en");
+  expect(markdown).toBe(body.replace("# Study", "# 1 Study"));
+  expect(targets.size).toBe(0);
+});
