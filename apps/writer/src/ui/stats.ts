@@ -3,7 +3,23 @@ import { recordWordCount } from "../words.js";
 import type { LibraryEntry } from "../backend/types.js";
 import type { RecordView } from "../workspace/workspace.js";
 
-const sameCounts = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
+function sameCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [key, count] of a) if (b.get(key) !== count) return false;
+  return true;
+}
+
+function sameLabels(a: ReadonlyMap<string, LabelTarget>, b: ReadonlyMap<string, LabelTarget>): boolean {
+  if (a.size !== b.size) return false;
+  const previous = b.entries();
+  for (const [key, label] of a) {
+    const other = previous.next().value;
+    if (!other || other[0] !== key) return false;
+    const target = other[1];
+    if (target !== label && (target.record !== label.record || target.offset !== label.offset || target.text !== label.text)) return false;
+  }
+  return true;
+}
 export class ManuscriptStats {
   private rows = new Map<string, { body: string; words: number; labels: Map<string, LabelTarget>; keys: string[] }>();
   private previous: { words: number; labels: Map<string, LabelTarget>; cited: Map<string, number> } | undefined;
@@ -34,7 +50,7 @@ export class ManuscriptStats {
       for (const key of row.keys) if (this.keys.has(key)) cited.set(key, (cited.get(key) ?? 0) + 1);
     }
     if (this.previous && sameCounts(cited, this.previous.cited)) cited = this.previous.cited;
-    if (this.previous && JSON.stringify([...labels]) === JSON.stringify([...this.previous.labels])) labels = this.previous.labels;
+    if (this.previous && sameLabels(labels, this.previous.labels)) labels = this.previous.labels;
     return this.previous = { words, labels, cited };
   }
 }

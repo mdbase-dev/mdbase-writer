@@ -26,14 +26,17 @@ export function matchingPaths(paths: readonly string[], query: string, limit = 1
 const LABEL_KINDS: Record<string, string> = { get sec() { return t`Section`; }, get fig() { return t`Figure`; }, get tbl() { return t`Table`; }, get eq() { return t`Equation`; } };
 
 export function writerCompletions(data: () => CompletionData): CompletionSource {
-  const citekeyOption = (entry: LibraryEntry): Completion => ({
-    label: entry.key,
-    // Two sources by one author in one year differ by their titles.
-    detail: [authorYear(entry), shortTitle(entry.title)].filter(Boolean).join(" · "),
-    // The detail shows the title up to its subtitle; the rest shows beside the list.
-    ...(shortTitle(entry.title) !== entry.title ? { info: entry.title } : {}),
-    type: "citation",
-  });
+  const citekeyOption = (entry: LibraryEntry): Completion => {
+    const title = shortTitle(entry.title);
+    return {
+      label: entry.key,
+      // Two sources by one author in one year differ by their titles.
+      detail: [authorYear(entry), title].filter(Boolean).join(" · "),
+      // The detail shows the title up to its subtitle; the rest shows beside the list.
+      ...(title !== entry.title ? { info: entry.title } : {}),
+      type: "citation",
+    };
+  };
 
   return (context: CompletionContext): CompletionResult | null => {
     const embed = context.matchBefore(/!\[\[[^\]\n]*/);

@@ -17,7 +17,10 @@ vi.mock("../compile/client.js", () => { class CompileClient {
   exportPdf = vi.fn(async () => ({ bytes: new Uint8Array([1]) }));
   terminate() {}
 } return { CompileClient, takeCompileClient: () => new CompileClient() }; });
-vi.mock("../export/pandoc.js", () => ({ toDocx: vi.fn(async () => ({ id: 1, bytes: new Uint8Array([1]), warnings: [] })) }));
+vi.mock("../export/pandoc.js", () => ({
+  preparePandoc: vi.fn(),
+  toDocx: vi.fn(async () => ({ id: 1, bytes: new Uint8Array([1]), warnings: [] })),
+}));
 
 const clients: MdbaseClient[] = [];
 const recordScopes: AbortController[] = [];

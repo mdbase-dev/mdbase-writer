@@ -35,6 +35,8 @@ const FOOTNOTE_DEF = /^\[\^([^\]\s]+)\]:[ \t]*(.*)$/gm;
 const ATTRIBUTE = /\{[#.][^}\n]*\}/g;
 const FIGURE = /^!\[([\s\S]*?)\]\(([^)\n]*)\)(\{[^}\n]*\})?\s*$/;
 const TABLE_CAPTION = /^(?::|Table:)\s*([\s\S]*?)\s*(\{[^}]*\})?\s*$/;
+const BLOCK_WIDGET_MARKER = /!\[|\||```|~~~|\$\$/;
+const blockWidgetCandidates = new WeakMap<EditorState["doc"], boolean>();
 
 /** Plain text of a bibliography entry's Typst markup. */
 function plainReference(typst: string): string {
@@ -383,6 +385,12 @@ function inlineDecorations(view: EditorView, insight: () => EditorInsight): Deco
 }
 
 function blockDecorations(state: EditorState, insight: () => EditorInsight): DecorationSet {
+  let candidates = blockWidgetCandidates.get(state.doc);
+  if (candidates === undefined) {
+    candidates = BLOCK_WIDGET_MARKER.test(state.doc.toString());
+    blockWidgetCandidates.set(state.doc, candidates);
+  }
+  if (!candidates) return Decoration.none;
   const data = insight();
   const ranges: Range<Decoration>[] = [];
   const selected = (from: number, to: number) => state.selection.ranges.some((r) => r.from <= to && r.to >= from);
