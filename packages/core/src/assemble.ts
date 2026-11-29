@@ -352,6 +352,10 @@ export class ManuscriptAssembler {
 
     const result = cp.process(requests);
 
+    // Author-only forms depend on the processed manuscript and CSL position.
+    // Debug citations and marked Typst share them for this assembly.
+    const firstAuthors = new Map<string, string>();
+    const subsequentAuthors = new Map<string, string>();
     // `marked` puts source markers in a generated note, so a click on it in the preview finds its sources.
     const render = (p: Plan | undefined, marked = false): Rendered => {
       if (!p) return { text: "" };
@@ -361,7 +365,13 @@ export class ManuscriptAssembler {
       // Inside a note the surrounding sentence supplies punctuation.
       if (p.inNote) s = s.replace(/\.$/, "");
       if (p.narrative) {
-        const author = cp.authorOnly(p.narrative.key, p.first ?? false);
+        const authors = p.first ? firstAuthors : subsequentAuthors;
+        const key = p.narrative.key;
+        let author = authors.get(key);
+        if (author === undefined) {
+          author = cp.authorOnly(key, p.first ?? false);
+          authors.set(key, author);
+        }
         if (cp.isNoteStyle) return { text: `${author}#footnote[${note(s)}];` };
         return { text: author ? `${author} ${s}` : s };
       }
