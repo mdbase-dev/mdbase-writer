@@ -1,18 +1,31 @@
 // A minimal ZIP writer (stored entries, no compression): enough to hand a
 // Pandoc/Quarto bundle to the user without another dependency.
 const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
+  const table = new Uint32Array(4 * 256);
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[n] = c >>> 0;
+  }
+  // Each additional slice advances a byte's CRC by one more zero byte.
+  for (let i = 256; i < table.length; i++) {
+    const crc = table[i - 256]!;
+    table[i] = table[crc & 0xff]! ^ (crc >>> 8);
   }
   return table;
 })();
 
 export function crc32(data: Uint8Array): number {
   let crc = 0xffffffff;
-  for (const byte of data) crc = (CRC_TABLE[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
+  let i = 0;
+  // Fold four bytes at once. The earliest byte advances three extra places.
+  for (; i + 4 <= data.length; i += 4) {
+    crc = CRC_TABLE[768 + ((crc ^ data[i]!) & 0xff)]!
+      ^ CRC_TABLE[512 + (((crc >>> 8) ^ data[i + 1]!) & 0xff)]!
+      ^ CRC_TABLE[256 + (((crc >>> 16) ^ data[i + 2]!) & 0xff)]!
+      ^ CRC_TABLE[(crc >>> 24) ^ data[i + 3]!]!;
+  }
+  for (; i < data.length; i++) crc = CRC_TABLE[(crc ^ data[i]!) & 0xff]! ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }
 
