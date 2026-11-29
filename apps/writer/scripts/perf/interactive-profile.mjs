@@ -71,6 +71,9 @@ async function profile(base, large, run) {
         && Number(document.querySelector(".preview-pages")?.dataset.renderedRevision) === s.artifactRevision
         ? performance.now() : false;
     }, { references: large ? 100 : 4, chapters: expectedChapters }, { timeout: 90_000 }).then(handle => handle.jsonValue());
+    const timings = await page.evaluate(() => window.writer.workspace.getSnapshot().result.timings);
+    times.workerAssembly = timings.assembleMs;
+    times.workerCompile = timings.compileMs;
     await measure("citedSourcesPanel", async () => {
       await page.getByRole("tab", { name: /Sources/ }).click();
       await page.getByRole("list", { name: "In this manuscript" }).locator(".source-row").first().waitFor();

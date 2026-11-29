@@ -1,5 +1,5 @@
 import { labelTargets, referenceKeys, type LabelTarget } from "../editor/insight.js";
-import { wordCount } from "../words.js";
+import { recordWordCount } from "../words.js";
 import type { LibraryEntry } from "../backend/types.js";
 import type { RecordView } from "../workspace/workspace.js";
 
@@ -17,10 +17,10 @@ export class ManuscriptStats {
     for (const path of order) {
       const view = records.get(path);
       const body = view?.snapshot.state === "deleted" ? undefined : view?.snapshot.body;
-      if (body === undefined) { if (this.rows.delete(path)) changed = true; continue; }
+      if (!view || body === undefined) { if (this.rows.delete(path)) changed = true; continue; }
       if (this.rows.get(path)?.body === body) continue;
       changed = true;
-      this.rows.set(path, { body, words: wordCount(body), labels: new Map(labelTargets(path, body)), keys: referenceKeys(body) });
+      this.rows.set(path, { body, words: recordWordCount(view), labels: new Map(labelTargets(path, body)), keys: referenceKeys(body) });
     }
     if (!changed && this.previous) return this.previous;
     const present = new Set(order);

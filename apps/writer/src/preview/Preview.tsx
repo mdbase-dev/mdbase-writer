@@ -136,10 +136,12 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
     const scale = canvas.clientHeight / box.height;
     // The last block on a page runs to its bottom margin; a guess keeps the mark short.
     const height = Math.min(next ? next.y - at.y : 36, box.height * 0.4);
+    const top = pageTop(canvas) + at.y * scale;
+    const left = (canvas.parentElement?.offsetLeft ?? 0) + canvas.offsetLeft + Math.max(8, 24 * scale);
     el.hidden = false;
-    el.style.top = `${pageTop(canvas) + at.y * scale}px`;
+    el.style.top = `${top}px`;
     el.style.height = `${Math.max(10, height * scale)}px`;
-    el.style.left = `${(canvas.parentElement?.offsetLeft ?? 0) + canvas.offsetLeft + Math.max(8, 24 * scale)}px`;
+    el.style.left = `${left}px`;
   };
 
   useEffect(() => {
@@ -319,10 +321,13 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
       const first = pagesRef.current[0];
       if (!root || !canvases?.length || !first) return;
       const line = root.scrollTop + root.clientHeight / 3;
-      let page = 1;
-      canvases.forEach((c, i) => {
-        if (pageTop(c) <= line) page = i + 1;
-      });
+      let low = 0, high = canvases.length;
+      while (low < high) {
+        const mid = Math.floor((low + high) / 2);
+        if (pageTop(canvases[mid]!) <= line) low = mid + 1;
+        else high = mid;
+      }
+      const page = Math.max(1, low);
       latest.current.onView?.({ page, pages: canvases.length, scale: (canvases[0] as HTMLCanvasElement).clientWidth / (first.width * PX_PER_PT) });
     });
   };
@@ -358,7 +363,11 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
     const top = pageTop(canvas) + (follow.y / box.height) * canvas.clientHeight;
     const margin = root.clientHeight * 0.15;
     if (top >= root.scrollTop + margin && top <= root.scrollTop + root.clientHeight - margin) return;
-    root.scrollTo({ top: Math.max(0, top - root.clientHeight / 3), behavior: "smooth" });
+    // A distant chapter jump should draw its destination without painting
+    // every intervening page as it passes the intersection observer.
+    const destination = Math.max(0, top - root.clientHeight / 3);
+    const nearby = Math.abs(destination - root.scrollTop) < root.clientHeight;
+    root.scrollTo({ top: destination, behavior: nearby ? "smooth" : "instant" });
   }, [follow, pages]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- placeMarker reads refs only
   useEffect(placeMarker, [follow, pages, positions]);

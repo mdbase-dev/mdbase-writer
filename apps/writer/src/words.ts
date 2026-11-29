@@ -1,4 +1,4 @@
-// Counting a manuscript's words.
+import type { RecordView } from "./workspace/workspace.js";
 
 /**
  * Words of prose in Markdown, roughly as a reader would count them: code,
@@ -24,6 +24,18 @@ export function wordCount(markdown: string): number {
   let count = 0;
   while (words.test(prose)) count++;
   return count;
+}
+
+// Each immutable record view is shared by the outline, chapter cards and
+// manuscript statistics. Let its word count expire with the view.
+const counts = new WeakMap<RecordView, number>();
+export function recordWordCount(view: RecordView): number {
+  let words = counts.get(view);
+  if (words === undefined) {
+    words = wordCount(view.snapshot.body);
+    counts.set(view, words);
+  }
+  return words;
 }
 
 /** Records embedded on a line of their own (`![[chapters/one]]`). */

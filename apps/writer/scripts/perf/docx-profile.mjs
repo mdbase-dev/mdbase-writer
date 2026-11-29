@@ -60,7 +60,7 @@ with zipfile.ZipFile(sys.argv[1]) as package:
     print(json.dumps(parts))
 `;
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.CHROME });
 const inspectDocx = (path) => JSON.parse(execFileSync("python3", ["-c", inspect, path], { encoding: "utf8" }));
 try {
   const fixture = new URL(base);

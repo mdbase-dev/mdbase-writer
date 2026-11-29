@@ -55,7 +55,7 @@ const RECORD_PAGE_SIZE = 1_000, RECORD_PAGE_FALLBACK = 500;
 /** The SDK clamps to the replica's supported limit. Larger library pages reduce
  * repeated queries for sources and annotations. Manuscripts page separately
  * to show progress on Home. All domains halve the size if it exceeds budget. */
-const CONTRACT_PAGE_SIZES: Partial<Record<Domain, number>> = {manuscript: 200, source: 1_000, annotation: 1_000};
+const CONTRACT_PAGE_SIZES: Partial<Record<Domain, number>> = {manuscript: 200, source: 1_000, annotation: 1_000, comment: 1_000};
 const COLLECTION_DOMAINS = ["source", "comment", "person"] as const;
 /** Pauses before each further account check after a transient failure. */
 const PEOPLE_RETRY_MS = [250, 1_000, 3_000];
