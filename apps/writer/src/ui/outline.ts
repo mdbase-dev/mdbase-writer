@@ -40,11 +40,11 @@ export function headingAt(list: readonly OutlineHeading[], offset: number): Outl
   let start = 0;
   let end = list.length;
   while (start < end) {
-    const mid = start + Math.floor((end - start) / 2);
+    const mid = start + ((end - start) >>> 1);
     if (list[mid]!.offset <= offset) start = mid + 1;
     else end = mid;
   }
-  return list[start - 1];
+  return start === 0 ? undefined : list[start - 1];
 }
 
 /** A heading list without the opening heading when it only repeats the record's title. */
