@@ -46,6 +46,45 @@ describe("materialize", () => {
     expect(out.references.map((r) => r.id)).toEqual(["agambenBartleby99", "agambenPotentialities99", "badiouBeing07"]);
   });
 
+  it.each(["quarto", "resolved"] as const)("preserves citation-only records in %s exports", (crossReferences) => {
+    const key = "Étude東京";
+    const lines = [
+      "# Introduction {#sec-début}",
+      "### Étude",
+      `A link [with a title](chapitre.md), a malformed cluster [@, ;], and [see @${key}, p. 12].[^é]`,
+      "[^é]: Compare @sec-début.",
+    ];
+    const body = lines.join("\n\n");
+    const main = record("book.md", `---\ntitle: [broken\n---\n${body}`);
+    const out = materialize({
+      ...input, crossReferences, records: new Map([[main.path, main]]),
+      library: new Map([[key, { id: key, type: "book" }]]),
+    });
+    expect(out.problems).toEqual([]);
+    expect(out.references).toEqual([{ id: key, type: "book" }]);
+    const expected = crossReferences === "quarto" ? body : [
+      "# 1 Introduction {#sec-début}", "### 1.0.1 Étude", lines[2], "[^é]: Compare [Section 1](#sec-début).",
+    ].join("\n\n");
+    expect(out.markdown.split("---\n\n")[1]).toBe(expected + "\n");
+  });
+
+  it("preserves empty and large bodies with no link rewrites", () => {
+    for (const body of ["", "A paragraph with `literal` text and an ordinary [link](url).\n\n".repeat(20_000)]) {
+      const main = record("book.md", body);
+      const out = materialize({ ...input, records: new Map([[main.path, main]]) });
+      expect(out.markdown.split("---\n\n")[1]).toBe(body.trim() + "\n");
+      expect(out.references).toEqual([]);
+    }
+  });
+
+  it("only rewrites syntactic links among code, escapes and incomplete openers", () => {
+    const literal = "`![[missing]]` and \\!\\[literal](missing.png)\n\n```\n[[a|b]]\n```";
+    const main = record("book.md", literal + "\n\n[[α|visible]] and ![figure](figures/site.svg)\n\n[[unfinished");
+    const out = materialize({ ...input, records: new Map([[main.path, main]]) });
+    expect(out.problems).toEqual([]);
+    expect(out.markdown).toContain(literal + "\n\nvisible and ![figure](media/figures/site.svg)\n\n[[unfinished");
+  });
+
   it("cleans CSL shapes that Pandoc rejects", () => {
     const cleaned = cleanForPandoc({ id: "x", keyword: [], author: [{ family: "A", given: "B", literal: "" }] } as never);
     expect(cleaned).toEqual({ id: "x", author: [{ family: "A", given: "B" }] });

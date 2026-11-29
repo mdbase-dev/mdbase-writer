@@ -9,7 +9,8 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { parseCluster } from "./cite-items.js";
-import { CITEKEY, markdownParser } from "./markdown.js";
+import { CITEKEY } from "./markdown.js";
+import { exportMarkdownParser } from "./export-markdown.js";
 import { applyTextEdits, type TextEdit } from "./text-edits.js";
 
 export type CrossRefKind = "section" | "figure" | "table" | "equation";
@@ -59,7 +60,7 @@ export function resolveCrossReferences(markdown: string, lang: string): { markdo
   let figures = 0;
   let tables = 0;
   let equations = 0;
-  const tree = markdownParser.parse(markdown);
+  const tree = exportMarkdownParser.parse(markdown);
   const text = (n: SyntaxNode) => markdown.slice(n.from, n.to);
 
   const visit = (node: SyntaxNode) => {
