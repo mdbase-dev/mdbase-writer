@@ -36,9 +36,15 @@ export function sectionWords(body: string, list: readonly OutlineHeading[]): num
 
 /** The heading a body offset falls under (the last one at or before it). */
 export function headingAt(list: readonly OutlineHeading[], offset: number): OutlineHeading | undefined {
-  let hit: OutlineHeading | undefined;
-  for (const h of list) if (h.offset <= offset) hit = h;
-  return hit;
+  // headings() emits document order. Find the first heading after the offset.
+  let start = 0;
+  let end = list.length;
+  while (start < end) {
+    const mid = start + ((end - start) >>> 1);
+    if (list[mid]!.offset <= offset) start = mid + 1;
+    else end = mid;
+  }
+  return start === 0 ? undefined : list[start - 1];
 }
 
 /** A heading list without the opening heading when it only repeats the record's title. */
