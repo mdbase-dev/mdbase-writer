@@ -193,6 +193,25 @@ describe("ManuscriptAssembler", () => {
     ]);
   });
 
+  it("updates the generated main file as metadata, citations and the main path change", () => {
+    const assembler = new ManuscriptAssembler();
+    const build = (path: string, title: string, body: string) => {
+      const doc = { path, body, frontmatter: { title, csl: "ieee" } };
+      return assembler.assemble(input(new Map([[path, doc]]), path));
+    };
+    const first = build("a.md", "Études", "[@badiouBeing07]");
+    const warm = build("a.md", "Études", "An edit. [@badiouBeing07]");
+    expect(warm.sources.get(MAIN)).toBe(first.sources.get(MAIN));
+    expect(warm.mainFields).toEqual(first.mainFields);
+    expect(warm.mainFields).not.toBe(first.mainFields);
+    expect(build("a.md", "図", "[@badiouBeing07]").sources.get(MAIN)).toContain("title: [図]");
+    const changed = build("a.md", "図", "[@agambenBartleby99]").sources.get(MAIN);
+    expect(changed).toContain("<ref-agambenBartleby99>");
+    expect(changed).not.toContain("<ref-badiouBeing07>");
+    expect(build("b.md", "図", "[@agambenBartleby99]").sources.get(MAIN)).toContain('#include "/b.typ"');
+    expect(build("b.md", "図", "").sources.get(MAIN)).not.toContain("#bibliography-list");
+  });
+
   it("keeps raw Typst block spans correct after substitution", () => {
     const records = new Map([
       ["r.md", record("r.md", "Cite [@badiouBeing07] first.\n\n```{=typst}\n#pagebreak()\n```\n")],
