@@ -10,7 +10,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent
 
 import type { Result } from "../backend/types.js";
 import type { WriterDiagnostic } from "../compile/protocol.js";
-import { wordCount } from "../words.js";
+import { recordWordCount } from "../words.js";
 import type { RecordView } from "../workspace/workspace.js";
 import { useRowWindow } from "./paging.js";
 import { ChatIcon, ChevronRight, GripIcon, PlusIcon } from "./icons.js";
@@ -296,7 +296,7 @@ const ChapterRow = memo(function ChapterRow({
             </span>
             <span className="record-name">{title}</span>
             <RecordState view={view} problems={problems?.length ?? 0} comments={comments?.length ?? 0} />
-            <span className="record-words">{view ? <Words body={view.snapshot.body} /> : ""}</span>
+            <span className="record-words">{view ? formatCount(recordWordCount(view)) : ""}</span>
           </button>
           {!!outline?.visible.length && (
             <button type="button" className="record-fold" aria-expanded={expanded} aria-label={expanded ? t`Hide the headings of ${recordTitle(view, path)}` : t`Show the headings of ${recordTitle(view, path)}`} onClick={() => onToggle(path, expanded, active)}>
@@ -348,12 +348,6 @@ function RenameChapter({ title, onDone }: { title: string; onDone(title: string 
     </form>
   );
 }
-
-/** A record's word count, counted again only when its text changes. */
-const Words = memo(function Words({ body }: { body: string }) {
-  useLingui();
-  return formatCount(wordCount(body));
-});
 
 /**
  * A record's headings, less an opening heading that repeats its title. Only

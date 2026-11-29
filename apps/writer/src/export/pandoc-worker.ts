@@ -21,8 +21,7 @@ let pandoc: Promise<PandocInstance> | undefined;
 function instance(baseUrl: string): Promise<PandocInstance> {
   pandoc ??= (async () => {
     const response = await fetchChecked(await wasmUrl(baseUrl));
-    if (!response.ok) throw new Error(`Pandoc could not be loaded (${response.status}).`);
-    return createPandocInstance(await response.arrayBuffer());
+    return createPandocInstance(response);
   })();
   pandoc.catch(() => (pandoc = undefined));
   return pandoc;

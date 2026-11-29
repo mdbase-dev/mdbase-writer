@@ -2,7 +2,21 @@ diff --git a/src/core.js b/src/core.js
 index 23e0eaee4522fe7f6650e4b8399e69f85383a266..d0856636f5f338e23ba456cfc9072079b33cae97 100644
 --- a/src/core.js
 +++ b/src/core.js
-@@ -74,7 +74,21 @@ export function createPandocInstance(wasmBinary) {
+@@ -31,6 +31,10 @@ export function createPandocInstance(wasmBinary) {
+     // Instantiate WASM
+-    return WebAssembly.instantiate(wasmBinary, {
+-        wasi_snapshot_preview1: wasi.wasiImport
+-    }).then(({instance}) => {
++    const imports = {wasi_snapshot_preview1: wasi.wasiImport}
++    const instantiate = wasmBinary instanceof Response
++        ? (WebAssembly.instantiateStreaming && wasmBinary.headers.get("content-type") === "application/wasm"
++            ? WebAssembly.instantiateStreaming(wasmBinary, imports)
++            : wasmBinary.arrayBuffer().then(bytes => WebAssembly.instantiate(bytes, imports)))
++        : WebAssembly.instantiate(wasmBinary, imports)
++    return instantiate.then(({instance}) => {
+         wasi.initialize(instance)
+         instance.exports.__wasm_call_ctors()
+@@ -74,7 +78,21 @@ export function createPandocInstance(wasmBinary) {
                  uint8Array = new Uint8Array(buffer)
              }
              const file = new File(uint8Array, {readonly: readonly})

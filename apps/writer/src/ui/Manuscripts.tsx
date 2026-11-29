@@ -72,8 +72,10 @@ export function Manuscripts({backend, collectionPicker, accessActions}: {backend
     return () => {active = false; if (owned) void owned.dispose();};
   }, [backend, path]);
   const current = view?.backend === backend && view.workspace?.main === path ? view.workspace : null;
-  const snapshot = useSyncExternalStore(current?.subscribe ?? noSubscription, current?.getSnapshot ?? noSnapshot);
   const [presented, setPresented] = useState<ManuscriptWorkspace | null>(null);
+  // Home only needs snapshots while it hands this manuscript to the editor.
+  const opening = presented === current ? null : current;
+  const snapshot = useSyncExternalStore(opening?.subscribe ?? noSubscription, opening?.getSnapshot ?? noSnapshot);
   useEffect(() => {
     if (!current) return;
     const deadline = setTimeout(() => setPresented(current), 400);

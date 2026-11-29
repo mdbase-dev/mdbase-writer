@@ -26,7 +26,7 @@ declare module "pandoc-wasm/core" {
   export interface PandocInstance {
     convert(options: Record<string, unknown>, stdin: string | null, files: Record<string, string | Blob>): Promise<PandocResult>;
   }
-  export function createPandocInstance(wasm: ArrayBuffer): Promise<PandocInstance>;
+  export function createPandocInstance(wasm: ArrayBuffer | Response): Promise<PandocInstance>;
 }
 declare module "pandoc-wasm/pandoc.wasm?url" {
   const url: string;

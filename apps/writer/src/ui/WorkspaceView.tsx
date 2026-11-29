@@ -23,7 +23,7 @@ import type { SelectionAction } from "../editor/selection-bar.js";
 import { authorYear } from "../editor/library-search.js";
 import { referenceAtOffset, referenceOffsets, type EditorInsight, type FollowTarget } from "../editor/insight.js";
 import { Preview, type PreviewView } from "../preview/Preview.js";
-import { wordCount } from "../words.js";
+import { recordWordCount } from "../words.js";
 import { formatNumber, intlLocale } from "../i18n/presentation.js";
 import { diagnosticMessage } from "../i18n/diagnostics.js";
 import { discoveredDiagnostics, sourceKeys, type CommentDraft, type ManuscriptWorkspace } from "../workspace/workspace.js";
@@ -222,7 +222,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const reportPreviewView = useCallback((view: PreviewView) => {
     setPreviewView(previous => previous?.page === view.page && previous.pages === view.pages && previous.scale === view.scale ? previous : view);
   }, []);
-  const zoomLabel = formatNumber(layout.zoom === "fit" ? previewView?.scale ?? 1 : layout.zoom, { style: "percent", maximumFractionDigits: 0 });
+  const scale = layout.zoom === "fit" ? previewView?.scale ?? 1 : layout.zoom;
+  const zoomLabel = useMemo(() => formatNumber(scale, { style: "percent", maximumFractionDigits: 0 }), [scale, interfaceLocale]);
   const [cursor, setCursor] = useState<{ record: string; offset: number } | null>(null);
   const [pendingComment, setPendingComment] = useState<PendingComment | null>(null);
   const [activeComment, setActiveComment] = useState<string | null>(null);
@@ -661,7 +662,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
           const href = sourcePath && workspace.kind === "connect" ? readerSourceHref(sourcePath, path) : undefined;
           return { quotation: true, path, quote: annotation.quote, cite, detached: blockQuotation(key, annotation), ...(href ? { href } : {}) };
         }
-        return { path, title: recordTitle(view, path), ...(view ? { words: wordCount(view.snapshot.body) } : {}), problems: byRecord.get(path)?.length ?? 0 };
+        return { path, title: recordTitle(view, path), ...(view ? { words: recordWordCount(view) } : {}), problems: byRecord.get(path)?.length ?? 0 };
       },
       open(path) {
         setActive(path);
@@ -946,7 +947,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             <OutlinePanel
               main={workspace.main}
               order={order}
-              records={snap.records}
+              records={records}
               chapters={chapters}
               words={stats.words}
               byRecord={byRecord}
