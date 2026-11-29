@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 // Lazy Pandoc worker. Requests settle on crash, timeout and cancellation.
-import type { FromPandoc, ToPandoc } from "./pandoc-protocol.js";
+import type { ConvertDocx, FromPandoc, ToPandoc } from "./pandoc-protocol.js";
 import { pandocWarnings } from "./warnings.js";
 
 type DocxResult =
@@ -17,8 +17,7 @@ function stop(error: string): void {
   for (const [id, finish] of [...waiting]) finish({ id, error });
 }
 
-export function toDocx(markdown: string, files: ToPandoc["files"], signal?: AbortSignal): Promise<DocxResult> {
-  if (signal?.aborted) return Promise.resolve({ id: nextId++, error: t`Export cancelled.` });
+function pandocWorker(): Worker {
   if (!worker) {
     worker = new Worker(new URL("./pandoc-worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (event: MessageEvent<FromPandoc>) => {
@@ -30,8 +29,20 @@ export function toDocx(markdown: string, files: ToPandoc["files"], signal?: Abor
     worker.onerror = (event) => { event.preventDefault(); stop(t`Pandoc stopped.`); };
     worker.onmessageerror = () => stop(t`Pandoc returned an unreadable response.`);
   }
+  return worker;
+}
+
+/** Start loading the conversion engine while the selected Word export prepares its input. */
+export function preparePandoc(): void {
+  try {
+    pandocWorker().postMessage({ baseUrl: import.meta.env.BASE_URL, prepare: true } satisfies ToPandoc);
+  } catch { /* The conversion request still reports worker startup failures. */ }
+}
+
+export function toDocx(markdown: string, files: ConvertDocx["files"], signal?: AbortSignal): Promise<DocxResult> {
+  if (signal?.aborted) return Promise.resolve({ id: nextId++, error: t`Export cancelled.` });
   const id = nextId++;
-  const current = worker;
+  const current = pandocWorker();
   return new Promise((resolve) => {
     const abort = () => stop(t`Export cancelled.`);
     const timer = setTimeout(() => stop(t`Word export timed out. Check your connection and try again.`), 120_000);
@@ -45,7 +56,7 @@ export function toDocx(markdown: string, files: ToPandoc["files"], signal?: Abor
     signal?.addEventListener("abort", abort, { once: true });
     try {
       const transfer = files.flatMap(([, data]) => typeof data === "string" ? [] : [data.buffer as ArrayBuffer]);
-      current.postMessage({ id, baseUrl: import.meta.env.BASE_URL, markdown, files } satisfies ToPandoc, transfer);
+      current.postMessage({ id, baseUrl: import.meta.env.BASE_URL, markdown, files } satisfies ConvertDocx, transfer);
     } catch { stop(t`Word export reported a problem.`); }
   });
 }

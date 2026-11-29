@@ -1,7 +1,14 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
+import type { ToWorker } from "./protocol.js";
 
 const mock = vi.hoisted(() => ({
   init: vi.fn(async () => {}), addSource: vi.fn(), mapShadow: vi.fn(),
+  runWithWorld: vi.fn(async (_options, run) => run({
+    compile: async () => ({ hasError: false }),
+    vector: async () => ({}),
+    query: async () => [],
+  })),
 }));
 vi.mock("@myriaddreamin/typst.ts/compiler", () => ({ createTypstCompiler: () => mock }));
 vi.mock("@myriaddreamin/typst.ts/options.init", () => ({ disableDefaultFontAssets: () => {}, loadFonts: () => {} }));
@@ -28,4 +35,36 @@ it("reports preparation failures rather than leaving readiness pending", async (
   await import("./worker.js");
   worker.onmessage!({ data: { type: "prepare", baseUrl: "/" } });
   await vi.waitFor(() => expect(worker.postMessage).toHaveBeenCalledWith({ type: "failure", message: "compiler unavailable" }, []));
+});
+
+it("typesets the latest record after a burst of edits", async () => {
+  const worker = { onmessage: undefined as ((event: { data: ToWorker }) => void) | undefined, postMessage: vi.fn() };
+  vi.stubGlobal("self", worker);
+  const style = readFileSync(new URL("../../../../packages/core/assets/csl/apa.csl", import.meta.url), "utf8");
+  const locale = readFileSync(new URL("../../../../packages/core/assets/csl/locales-en-US.xml", import.meta.url), "utf8");
+  vi.doMock("./styles.js", () => ({
+    loadStyles: async () => ({
+      styles: new Map([["apa", style]]), locales: new Map([["en-US", locale]]),
+    }),
+  }));
+  try {
+    await import("./worker.js");
+    const send = (data: ToWorker) => worker.onmessage!({ data });
+    const path = "manuscript.md";
+    const edit = (body: string) => send({ type: "records", upsert: [{ path, body, frontmatter: { csl: "apa" } }] });
+    send({ type: "init", baseUrl: "/", library: [] });
+    send({ type: "main", path });
+    edit("Initial text");
+    await vi.waitFor(() => expect(mock.runWithWorld).toHaveBeenCalledTimes(1));
+    mock.addSource.mockClear();
+
+    edit("Intermediate text");
+    edit("Latest text");
+    expect(mock.runWithWorld).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(mock.runWithWorld).toHaveBeenCalledTimes(2));
+    expect(mock.addSource).toHaveBeenCalledWith("/manuscript.typ", expect.stringContaining("Latest text"));
+    expect(mock.addSource).not.toHaveBeenCalledWith("/manuscript.typ", expect.stringContaining("Intermediate text"));
+  } finally {
+    vi.doUnmock("./styles.js");
+  }
 });

@@ -162,8 +162,8 @@ export class ManuscriptAssembler {
     // annotation is included as its quotation, which maps to the embed in the
     // record holding it (its host).
     const order: string[] = [];
-    const files: string[] = [];
-    const unloaded: string[] = [];
+    const files = new Set<string>();
+    const unloaded = new Set<string>();
     const includeTargets = new Map<string, (string | null)[]>();
     const translated = new Map<string, TranslatedRecord>();
     const hosts = new Map<string, string>();
@@ -171,11 +171,11 @@ export class ManuscriptAssembler {
     const visit = (path: string, stack: readonly string[], embed?: { host: string; from: number; to: number }) => {
       const record = input.records.get(path);
       if (!record) {
-        if (!unloaded.includes(path)) unloaded.push(path);
+        unloaded.add(path);
         return;
       }
-      if (files.includes(path)) return;
-      files.push(path);
+      if (files.has(path)) return;
+      files.add(path);
       if (embed && isAnnotation(record, input.annotationPaths)) {
         hosts.set(path, embed.host);
         const quotation = embeddedQuotation(record, input.sourceKeys ?? new Map());
@@ -327,7 +327,7 @@ export class ManuscriptAssembler {
           if (token[1] === PLACEHOLDER.image[0]) imageExpression(path, Number(token[2]));
         }
       }
-      return { meta, order, unloaded, assets: [...assets], diagnostics };
+      return { meta, order, unloaded: [...unloaded], assets: [...assets], diagnostics };
     }
 
     const result = cp.process(requests);
@@ -384,7 +384,7 @@ export class ManuscriptAssembler {
       sources,
       maps,
       order,
-      unloaded,
+      unloaded: [...unloaded],
       assets: [...assets],
       mainFields: main.fields,
       rawBlocks,
@@ -440,10 +440,14 @@ function mainSource(mainPath: string, meta: ManuscriptMeta, bib: Bibliography): 
     });
     lines.push([`#bibliography-list(hanging: ${bib.hangingIndent}, (\n${entries.join(",\n")},\n))`, "csl"]);
   }
-  // One query target listing every block marker's page position (preview click → source),
-  // and one for the source markers around bibliography entries and generated notes.
-  lines.push([`#context [#metadata(query(<md-src>).map(m => (m.value, m.location().position()))) <md-pos>]`]);
-  lines.push([`#context [#metadata(query(<md-ref>).map(m => (m.value, m.location().position()))) <md-refs>]`]);
+  // Keep preview click targets in one query and omit the horizontal position.
+  lines.push([`#context {
+  let positions(label) = query(label).map(m => {
+    let pos = m.location().position()
+    (m.value, (page: pos.page, y: pos.y))
+  })
+  [#metadata((positions(<md-src>), positions(<md-ref>))) <md-locations>]
+}`]);
   const fields = new Map<number, MetaField>();
   const out: string[] = [];
   let line = 0;
@@ -503,16 +507,26 @@ function substitute(tr: TranslatedRecord, subs: Substitutions): { text: string; 
     PLACEHOLDERS.lastIndex = end;
   }
   parts.push(src.slice(last));
-  const shift = (offset: number) => {
-    let d = 0;
-    for (const [at, value] of shifts) {
-      if (at <= offset) d = value;
-      else break;
-    }
-    return offset + d;
-  };
+  // Translation anchors and placeholder ends are both in source order.
+  let nextShift = 0;
+  let adjustment = 0;
   const anchors = [...tr.anchors];
-  for (let i = 0; i < anchors.length; i += 2) anchors[i] = shift(anchors[i] ?? 0);
+  for (let i = 0; i < anchors.length; i += 2) {
+    const offset = anchors[i]!;
+    while (nextShift < shifts.length && shifts[nextShift]![0] <= offset) {
+      adjustment = shifts[nextShift++]![1];
+    }
+    anchors[i] = offset + adjustment;
+  }
+  const shift = (offset: number) => {
+    let low = 0, high = shifts.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (shifts[middle]![0] <= offset) low = middle + 1;
+      else high = middle;
+    }
+    return offset + (shifts[low - 1]?.[1] ?? 0);
+  };
   return { text: parts.join(""), anchors, shift };
 }
 
@@ -520,12 +534,14 @@ function substitute(tr: TranslatedRecord, subs: Substitutions): { text: string; 
 function bindRecordPath(r: { text: string; anchors: number[]; shift: (o: number) => number }, record: string) {
   const line = `#let md-file = ${typstString(record)}\n`;
   const at = HEADER.length;
-  const anchors = r.anchors.map((v, i) => (i % 2 === 0 && v >= at ? v + line.length : v));
+  for (let i = 0; i < r.anchors.length; i += 2) {
+    if (r.anchors[i]! >= at) r.anchors[i]! += line.length;
+  }
   const shift = (o: number) => {
     const s = r.shift(o);
     return s >= at ? s + line.length : s;
   };
-  return { text: r.text.slice(0, at) + line + r.text.slice(at), anchors, shift };
+  return { text: r.text.slice(0, at) + line + r.text.slice(at), anchors: r.anchors, shift };
 }
 
 /** Maps an offset in a generated Typst file back to a body offset in its record. */

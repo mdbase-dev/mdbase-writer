@@ -19,15 +19,21 @@ async function wasmUrl(baseUrl: string): Promise<string> {
 
 let pandoc: Promise<PandocInstance> | undefined;
 function instance(baseUrl: string): Promise<PandocInstance> {
-  pandoc ??= (async () => {
+  if (pandoc) return pandoc;
+  const pending = (async () => {
     const response = await fetchChecked(await wasmUrl(baseUrl));
     return createPandocInstance(response);
   })();
-  pandoc.catch(() => (pandoc = undefined));
-  return pandoc;
+  pandoc = pending;
+  void pending.catch(() => { if (pandoc === pending) pandoc = undefined; });
+  return pending;
 }
 
 self.onmessage = async (event: MessageEvent<ToPandoc>) => {
+  if ("prepare" in event.data) {
+    void instance(event.data.baseUrl).catch(() => {}); // The conversion reports a failure.
+    return;
+  }
   const { id, baseUrl, markdown, files } = event.data;
   const post = (m: FromPandoc, transfer: Transferable[] = []) => self.postMessage(m, transfer);
   try {

@@ -1,5 +1,5 @@
 // Messages between the app and the Pandoc worker.
-export interface ToPandoc {
+export interface ConvertDocx {
   readonly id: number;
   readonly baseUrl: string;
   /** Pandoc Markdown with cross-references resolved. */
@@ -7,6 +7,8 @@ export interface ToPandoc {
   /** Files beside it: references.json, style.csl, reference.docx, media/…. */
   readonly files: readonly (readonly [string, string | Uint8Array])[];
 }
+
+export type ToPandoc = ConvertDocx | { readonly baseUrl: string; readonly prepare: true };
 
 export type FromPandoc =
   | { readonly id: number; readonly bytes: Uint8Array; readonly warnings: readonly unknown[]; readonly error?: undefined }

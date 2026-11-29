@@ -24,7 +24,7 @@ import { DraftStore, draftPatch, type LocalDraft } from "./drafts.js";
 import { CompileClient, takeCompileClient } from "../compile/client.js";
 import type { CompileResult, WriterDiagnostic } from "../compile/protocol.js";
 import { loadStyles } from "../compile/styles.js";
-import { toDocx } from "../export/pandoc.js";
+import { preparePandoc, toDocx } from "../export/pandoc.js";
 import { zip } from "../export/zip.js";
 import { appendEmbed, chapterEmbeds, moveEmbed } from "./chapters.js";
 
@@ -118,13 +118,14 @@ export class ManuscriptWorkspace {
   private readonly retryTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly leases = new Map<string, { lease: RecordLease; unsubscribe: () => void }>();
   private readonly opening = new Map<string, Promise<boolean>>();
-  private readonly sent = new Map<string, string>();
+  private readonly sent = new Map<string, { body: string; frontmatter: string; deleted: boolean }>();
   /** One intent per unconfirmed comment (by its content): a retry after a lost reply re-sends it, so it lands once. */
   private readonly commentIntents = new Map<string, string>();
   private readonly translations = new Map<string, { body: string; translated: ReturnType<typeof translateRecord> }>();
   private orderInputs?: Pick<WorkspaceSnapshot, "records" | "recordIndex" | "annotationPaths">;
   private lastOrder: readonly string[] = [];
   private lastChapters: readonly (string | null)[] = [];
+  private lastDependencyDiagnostics: readonly WriterDiagnostic[] = [];
   private readonly requestedAssets = new Set<string>();
   /** Collection text files loaded for the settings (a .csl style, a .typ template). */
   private readonly texts = new Map<string, string>();
@@ -551,13 +552,15 @@ export class ManuscriptWorkspace {
     const records = new Map(this.current.records);
     records.set(path, { path, snapshot, localSaved });
     // Forward only content changes; save-state transitions don't need a compile.
-    const key = `${snapshot.body}\u0000${JSON.stringify(snapshot.frontmatter)}\u0000${snapshot.state === "deleted"}`;
-    if (this.sent.get(path) === key) {
+    const prior = this.sent.get(path);
+    const frontmatter = JSON.stringify(snapshot.frontmatter);
+    const deleted = snapshot.state === "deleted";
+    if (prior?.body === snapshot.body && prior.frontmatter === frontmatter && prior.deleted === deleted) {
       this.update({ records, ...annotation });
       if (annotation.annotationPaths) this.sendQuotations();
       return;
     }
-    this.sent.set(path, key);
+    this.sent.set(path, { body: snapshot.body, frontmatter, deleted });
     // One update per edit: each re-renders the whole workspace.
     this.update({ records, ...annotation, compiling: !this.current.previewProblem });
     if (this.previewInitialized) this.compile.send(snapshot.state === "deleted" ? { type: "records", upsert: [], remove: [path] } : { type: "records", upsert: [{ path, body: snapshot.body, frontmatter: snapshot.frontmatter }] });
@@ -666,6 +669,16 @@ export class ManuscriptWorkspace {
   }
 
   private onResult(result: CompileResult): void {
+    const previous = this.current.result;
+    if (previous) {
+      const labels = result.labels.length === previous.labels.length && result.labels.every((label, index) => label === previous.labels[index])
+        ? previous.labels : result.labels;
+      const references = result.references.length === previous.references.length && result.references.every((reference, index) => {
+        const other = previous.references[index];
+        return reference.key === other?.key && reference.text === other.text;
+      }) ? previous.references : result.references;
+      result = { ...result, labels, references };
+    }
     this.update({ result, compiling: false, ...(result.artifact ? { artifact: result.artifact, artifactRevision: result.revision } : {}) });
     for (const path of result.unloaded) if (!this.current.recordProblems.has(path)) void this.open(path);
     const wanted = result.neededAssets.filter((a) => !this.requestedAssets.has(a));
@@ -729,7 +742,7 @@ export class ManuscriptWorkspace {
   }
 
   /** Failures belong to the same Markdown ranges as the missing dependency. */
-  dependencyDiagnostics(): WriterDiagnostic[] {
+  dependencyDiagnostics(): readonly WriterDiagnostic[] {
     const diagnostics: WriterDiagnostic[] = [];
     if (this.current.indexLoad.phase !== "ready") return diagnostics;
     if (!this.current.assetProblems.size && !this.current.recordProblems.size) return diagnostics;
@@ -751,7 +764,15 @@ export class ManuscriptWorkspace {
         if (problem) diagnostics.push({ record: path, from: embed.from, to: embed.to, severity: "error" as const, origin: "writer" as const, message: t`Chapter could not be loaded: ${problem}` });
       }
     }
-    return diagnostics;
+    // Edits without embeds often leave this list unchanged. Keep the same
+    // diagnostics for the outline and editor in that case.
+    const previous = this.lastDependencyDiagnostics;
+    if (diagnostics.length === previous.length && diagnostics.every((diagnostic, index) => {
+      const other = previous[index]!;
+      return diagnostic.record === other.record && diagnostic.from === other.from &&
+        diagnostic.to === other.to && diagnostic.message === other.message;
+    })) return previous;
+    return this.lastDependencyDiagnostics = diagnostics;
   }
 
   private onCollectionChange(delta: CollectionDelta): void {
@@ -991,6 +1012,7 @@ export class ManuscriptWorkspace {
   }
 
   private commitSettings(): void {
+    if (!this.stagedSettings.size && !this.current.pendingSettings) return;
     for (const [path, patch] of [...this.stagedSettings]) {
       const session = this.leases.get(path)?.lease.session;
       if (!session || session.getSnapshot().state === "deleted") continue;
@@ -1206,6 +1228,7 @@ export class ManuscriptWorkspace {
    * style, and the layout's reference document supplies the Word styles.
    */
   async exportDocx(signal?: AbortSignal): Promise<{ bytes?: Uint8Array; error?: string; problems: readonly string[] }> {
+    if (this.current.phase === "ready" && !signal?.aborted) preparePandoc();
     const { out, media, problems, meta } = await this.materialize("resolved", signal);
     if (meta.customTemplate) problems.push(t`Your custom Typst layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
     const template = meta.customTemplate ? "article" : meta.template;

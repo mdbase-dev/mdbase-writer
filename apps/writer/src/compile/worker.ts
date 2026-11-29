@@ -63,6 +63,8 @@ const pushed = new Map<string, string>();
 let revision = 0;
 let dirty = false;
 let busy = false;
+let editTimer: ReturnType<typeof setTimeout> | undefined;
+let firstPendingEdit = 0;
 const pdfRequests: Extract<ToWorker, { type: "export-pdf" }>[] = [];
 
 const post = (message: FromWorker, transfer: Transferable[] = []) => self.postMessage(message, transfer);
@@ -74,16 +76,25 @@ function prepare(baseUrl: string) {
   return preparation ??= (async () => {
     const started = performance.now();
     mark("compiler-start");
-    // Fetch WASM concurrently with fonts, not after all font requests settle.
-    const module = compilerUrl(baseUrl).then(fetchPreviewAsset);
-    void module.catch(() => {});
-    const [fonts, mitex] = await Promise.all([
-      Promise.all(FONTS.map((f) => bytes(`${baseUrl}fonts/${f}`))),
+    const c = createTypstCompiler();
+    const fonts = Promise.all(FONTS.map((f) => bytes(`${baseUrl}fonts/${f}`))).then((loaded) => {
+      mark("fonts-ready");
+      return loaded;
+    });
+    void fonts.catch(() => {});
+    // Start WASM streaming while the fonts download. Only the builder needs
+    // the font bytes, once the module is ready.
+    const initializer = c.init({
+      getModule: () => compilerUrl(baseUrl).then(fetchPreviewAsset),
+      beforeBuild: [
+        disableDefaultFontAssets(),
+        async (stage, context) => loadFonts(await fonts)(stage, context),
+      ],
+    });
+    const [, mitex] = await Promise.all([
+      initializer,
       Promise.all(MITEX.map((f) => bytes(`${baseUrl}typst/mitex/${f}`))),
     ]);
-    mark("fonts-ready");
-    const c = createTypstCompiler();
-    await c.init({ getModule: () => module, beforeBuild: [disableDefaultFontAssets(), loadFonts(fonts)] });
     mark("wasm-ready");
     MITEX.forEach((f, i) => c.mapShadow(`/vendor/mitex/${f}`, mitex[i] ?? new Uint8Array()));
     for (const [path, source] of Object.entries(runtime)) c.addSource(path.replace(/^\.\.\/\.\.\/typst/, ""), source);
@@ -105,8 +116,19 @@ async function init(message: Extract<ToWorker, { type: "init" }>) {
 }
 
 function schedule() {
+  clearTimeout(editTimer);
+  editTimer = undefined;
   dirty = true;
   void drain();
+}
+
+/** Coalesce a burst of typing before starting synchronous WASM work. */
+function scheduleEdit() {
+  if (dirty) return;
+  const now = performance.now();
+  if (editTimer === undefined) firstPendingEdit = now;
+  clearTimeout(editTimer);
+  editTimer = setTimeout(schedule, Math.min(80, Math.max(0, firstPendingEdit + 500 - now)));
 }
 
 // A WASM compile blocks this thread, so messages sent meanwhile sit in the
@@ -222,17 +244,18 @@ async function typeset(c: TypstCompiler): Promise<{ artifact?: Uint8Array; diagn
     if (compiled.hasError) return { diagnostics, positions: [], marks: [] };
     // typst.ts 0.7.0 returns no result for diagnostics: "none"; always ask for "full".
     const vector = await world.vector({ diagnostics: "full" });
+    const raw = await world.query<[
+      [positions: [[string, number], { page: number; y: string }][], marks: RawMark[]]?,
+    ]>({ selector: "<md-locations>", field: "value" }).catch(() => [] as const);
     let positions: BlockPosition[] = [];
     try {
-      const q = (await world.query({ selector: "<md-pos>", field: "value" })) as [[[string, number], { page: number; y: string }][]];
-      positions = (q[0] ?? []).map(([[record, offset], p]) => ({ record, offset, page: p.page, y: Number.parseFloat(p.y) }));
+      positions = (raw[0]?.[0] ?? []).map(([[record, offset], p]) => ({ record, offset, page: p.page, y: Number.parseFloat(p.y) }));
     } catch {
-      // Positions only power click-to-source; a failed query leaves them empty.
+      // Malformed positions should not stop preview drawing.
     }
     let marks: SourceMark[] = [];
     try {
-      const q = (await world.query({ selector: "<md-refs>", field: "value" })) as [RawMark[]];
-      marks = sourceMarks(q[0] ?? []);
+      marks = sourceMarks(raw[0]?.[1] ?? []);
     } catch {
       // Likewise for clicks on bibliography entries and notes.
     }
@@ -344,10 +367,16 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       annotationPaths = new Set(message.annotationPaths);
       sourceKeys = new Map(message.sourceKeys);
       break;
-    case "records":
+    case "records": {
+      const edit = revision > 0 && !message.remove?.length && message.upsert.length === 1 && records.has(message.upsert[0]!.path);
       for (const r of message.upsert) records.set(r.path, r);
       for (const p of message.remove ?? []) records.delete(p);
+      if (edit) {
+        scheduleEdit();
+        return;
+      }
       break;
+    }
     case "main":
       main = message.path;
       break;

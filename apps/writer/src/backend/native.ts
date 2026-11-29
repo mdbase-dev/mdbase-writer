@@ -354,9 +354,22 @@ export class NativeWriterBackend implements WriterBackend {
     const {catalog, schema} = await this.loadSchemaAt(watch, generation);
     const store = new CollectionStore(schema);
     const {rows, identities, asOf} = await this.loadRecordInventory(schema, generation);
-    const annotationRows = await this.projectMetadata(catalog, schema, rows, identities, asOf, generation);
-    const loadAnnotationSources = this.annotationSourceLoader(catalog, schema, store, annotationRows, identities, generation);
+    // Drain both reads before a retry starts against a new generation.
+    const [annotations, fileInventory] = await Promise.allSettled([
+      this.projectMetadata(catalog, schema, rows, identities, asOf, generation),
+      this.loadFileInventory(generation),
+    ]);
+    if (annotations.status === "rejected") throw annotations.reason;
+    if (fileInventory.status === "rejected") throw fileInventory.reason;
+    const files = fileInventory.value;
+    const loadAnnotationSources = this.annotationSourceLoader(catalog, schema, store, annotations.value, identities, generation);
     store.upsert([...rows.values()], true);
+    store.files([...files.keys()]);
+    this.check(generation);
+    if (watch !== this.watch || watch.state !== "active") throw new Error("Writer's collection watch needs reconnection.");
+    return this.cached = {schema, store, loadAnnotationSources, identities, files, generation, noteChanges: new Map()};
+  }
+  private async loadFileInventory(generation: number): Promise<Map<string, FileView>> {
     const files = new Map<string, FileView>();
     const fileIds = new Set<string>();
     const cursors = new Set<string>();
@@ -374,10 +387,7 @@ export class NativeWriterBackend implements WriterBackend {
         cursors.add(cursor);
       } else if (!page.complete) throw new IndexDiagnostic("Writer's file listing is incomplete.");
     } while (cursor);
-    store.files([...files.keys()]);
-    this.check(generation);
-    if (watch !== this.watch || watch.state !== "active") throw new Error("Writer's collection watch needs reconnection.");
-    return this.cached = {schema, store, loadAnnotationSources, identities, files, generation, noteChanges: new Map()};
+    return files;
   }
   private async loadRecordInventory(schema: CollectionSchema, generation: number) {
     try {
@@ -406,11 +416,12 @@ export class NativeWriterBackend implements WriterBackend {
       }
       for (const record of page.records) {
         if (identities.has(record.path) || rows.has(record.id)) throw new IndexDiagnostic("Writer's native query repeated a record identity.");
-        const note = /\.md$/i.test(record.path) && schema.roles(record.types).size === 0
+        const roles = schema.roles(record.types);
+        const note = /\.md$/i.test(record.path) && roles.size === 0
           && !record.types.some(type => schema.isUnavailableType(type));
         identities.set(record.path, {id: record.id, revision: record.revision, ...(note ? {noteTypes: record.types} : {})});
         rows.set(record.id, {path: record.path, types: record.types,
-          ...(record.mtime !== undefined ? {modified: new Date(record.mtime).toISOString()} : {})});
+          ...(record.mtime !== undefined && (roles.has("source") || roles.has("manuscript")) ? {modified: new Date(record.mtime).toISOString()} : {})});
       }
       complete = page.complete && !page.cursor;
     }
