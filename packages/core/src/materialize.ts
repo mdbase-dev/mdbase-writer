@@ -123,7 +123,8 @@ export function materialize(input: MaterializeInput): MaterializedManuscript {
       }
       for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
     };
-    visit(markdownParser.parse(body).topNode);
+    // Only images, embeds and wikilinks need syntax-aware edits during expansion.
+    if (body.includes("![") || body.includes("[[")) visit(markdownParser.parse(body).topNode);
     // Citekeys anywhere in the body, including footnote definitions (whose
     // inline content the block parser leaves unparsed). A stray match only
     // adds an unused entry to the bibliography file.
