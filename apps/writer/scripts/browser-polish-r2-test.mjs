@@ -68,12 +68,11 @@ try {
       });
       assert.equal(committed.local, true);
       assert.equal(committed.stored, true);
-      assert.match(committed.notice, /on.*device/i);
-      assert.match(committed.notice, /Offline/);
+      assert.equal(committed.notice, "Offline · waiting to sync");
       await page.locator(".cm-content").fill("Offline draft retained on this device.\n");
       await page.waitForFunction(() => window.writer.workspace.getSnapshot().records.get(window.writer.workspace.main).snapshot.state === "saved_on_device");
       const notice = page.locator(".bar .mdbase-save-notice");
-      assert.match(await notice.innerText(), /Offline.*on.*device.*sync/i);
+      assert.equal(await notice.innerText(), "Offline · waiting to sync");
       assert.equal(await notice.isVisible(), true);
       assert.equal(await page.locator(".bar .mdbase-save-notice.is-saved:visible").count(), 0);
       await page.screenshot({ path: `out/polish-r2/${name}-offline.png` });
