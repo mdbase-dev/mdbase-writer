@@ -1,0 +1,292 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { WriterShell } from "../App.js";
+import { createDemoApp, demoRecord, DemoWriterBackend } from "../backend/demo-fixture.js";
+import { fail } from "../backend/types.js";
+import { render } from "../test/render.js";
+import type { ManuscriptWorkspace } from "../workspace/workspace.js";
+import { ConnectionNoticeContext, useConnectionNotice } from "./connection-notice.js";
+import { Manuscripts } from "./Manuscripts.js";
+
+vi.mock("../compile/client.js", () => ({
+  takeCompileClient: () => ({
+    ready: Promise.resolve(0),
+    send: vi.fn(),
+    onResult: () => () => {},
+    onFailure: () => () => {},
+    terminate() {},
+  }),
+}));
+vi.mock("@myriaddreamin/typst.ts/renderer", () => ({
+  createTypstRenderer: () => ({
+    init: async () => {},
+    runWithSession: (callback: (session: object) => Promise<void>) => callback({}),
+  }),
+}));
+vi.mock("@mdbase-dev/ui/feedback", () => ({
+  FeedbackButton: () => null,
+  useFeedback: () => ({ reportError() {} }),
+}));
+
+const main = "first.md";
+const chapter = "chapters/opening.md";
+const originalChapter = "# Opening chapter\n\nOriginal text.\n";
+let backend: DemoWriterBackend | undefined;
+let online: boolean;
+const originalMethods: Array<[object, string, PropertyDescriptor | undefined]> = [];
+
+function supplyBrowserMethod(target: object, name: string, value: unknown) {
+  originalMethods.push([target, name, Object.getOwnPropertyDescriptor(target, name)]);
+  Object.defineProperty(target, name, { configurable: true, value });
+}
+
+beforeEach(() => {
+  online = true;
+  vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
+  // Supply the missing browser APIs. The shared Dialog still owns autofocus,
+  // keyboard dismissal and restoration of focus to its actual invoker.
+  supplyBrowserMethod(HTMLDialogElement.prototype, "showModal", function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+    this.focus();
+  });
+  supplyBrowserMethod(HTMLDialogElement.prototype, "close", function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  });
+  supplyBrowserMethod(Element.prototype, "getAnimations", () => []);
+  supplyBrowserMethod(Element.prototype, "scrollIntoView", () => {});
+  supplyBrowserMethod(HTMLElement.prototype, "checkVisibility", function (this: HTMLElement) {
+    return this.isConnected && !this.closest("[hidden]");
+  });
+  supplyBrowserMethod(Range.prototype, "getClientRects", () => []);
+  supplyBrowserMethod(Range.prototype, "getBoundingClientRect", () => new DOMRect());
+  class Observer {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)",
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal("IntersectionObserver", Observer);
+  vi.stubGlobal("ResizeObserver", Observer);
+});
+
+afterEach(() => {
+  cleanup();
+  backend?.dispose();
+  backend = undefined;
+  for (const [target, name, descriptor] of originalMethods.splice(0)) {
+    if (descriptor) Object.defineProperty(target, name, descriptor);
+    else Reflect.deleteProperty(target, name);
+  }
+  localStorage.clear();
+  history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function TestWriter({ collection }: { collection: DemoWriterBackend }) {
+  const connection = useConnectionNotice(collection.fixture.mdbase);
+  return <ConnectionNoticeContext.Provider value={connection}>
+    <WriterShell><Manuscripts backend={collection} /></WriterShell>
+  </ConnectionNoticeContext.Provider>;
+}
+
+async function openWriter() {
+  const app = await createDemoApp({ name: "Writing", records: [
+    demoRecord(main, { type: "writer-manuscript", title: "First manuscript" }, "# First\n\n![[chapters/opening]]\n"),
+    demoRecord("second.md", { type: "writer-manuscript", title: "Second manuscript" }, "# Second\n\nOther text.\n"),
+    demoRecord(chapter, {}, originalChapter),
+    demoRecord("source.md", { type: "reader-source", csl: { id: "reference", type: "book", title: "Reference book" } }, ""),
+  ] });
+  const collection = new DemoWriterBackend(app, new Map(), "workspace-transitions");
+  backend = collection;
+  history.replaceState(null, "", "/?manuscript=first.md");
+  render(<TestWriter collection={collection} />);
+  await screen.findByRole("heading", { name: "First manuscript" });
+  const workspace = (window as unknown as { writer?: { workspace: ManuscriptWorkspace | null } }).writer?.workspace;
+  if (!workspace) throw new Error("Writer did not expose the open workspace.");
+  await waitFor(() => {
+    expect(workspace.getSnapshot().records.get(chapter)?.snapshot.state).toBe("saved");
+    expect(workspace.getSnapshot().libraryLoad.phase).toBe("ready");
+  });
+  return { collection, workspace };
+}
+
+function press(button: HTMLElement) {
+  button.focus();
+  fireEvent.click(button);
+}
+
+function setOnline(value: boolean) {
+  act(() => {
+    online = value;
+    window.dispatchEvent(new Event(value ? "online" : "offline"));
+  });
+}
+
+function seededOrder<T>(seed: number, items: readonly T[]): T[] {
+  const remaining = [...items];
+  const order: T[] = [];
+  while (remaining.length) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const [next] = remaining.splice(Math.floor(seed / 2 ** 32 * remaining.length), 1);
+    order.push(next!);
+  }
+  return order;
+}
+
+it.each([17, 291, 1301])("keeps pane, panel and chapter state coherent (seed %i)", async seed => {
+  const { workspace } = await openWriter();
+  const layout = within(screen.getByRole("group", { name: "Editor and preview" }));
+  const editor = screen.getByRole("region", { name: "Editor" });
+  const preview = screen.getByRole("region", { name: "Preview" });
+  for (const [name, editorHidden, previewHidden] of seededOrder(seed, [
+    ["Editor only", false, true],
+    ["Preview only", true, false],
+    ["Editor and preview", false, false],
+  ] as const)) {
+    press(layout.getByRole("button", { name }));
+    expect(layout.getByRole("button", { pressed: true }), name).toBe(layout.getByRole("button", { name }));
+    expect(editor.hasAttribute("inert"), name).toBe(editorHidden);
+    expect(preview.hasAttribute("inert"), name).toBe(previewHidden);
+  }
+  press(layout.getByRole("button", { name: "Editor and preview" }));
+
+  const sidebar = screen.getByRole("complementary", { name: "Manuscript sidebar" });
+  const sidebarToggle = within(screen.getByRole("group", { name: "Layout" })).getByRole("button", { name: "Sidebar" });
+  press(sidebarToggle);
+  expect(sidebarToggle.getAttribute("aria-pressed")).toBe("false");
+  expect(sidebar.hasAttribute("inert")).toBe(true);
+  expect(screen.queryByRole("complementary", { name: "Manuscript sidebar" })).toBeNull();
+  press(sidebarToggle);
+
+  const split = within(sidebar).getByRole("button", { name: "Split sidebar" });
+  press(split);
+  expect(within(sidebar).getByRole("tablist", { name: "Lower panel" })).toBeTruthy();
+  press(within(sidebar).getByRole("button", { name: "Close the lower panel" }));
+  expect(within(sidebar).queryByRole("tablist", { name: "Lower panel" })).toBeNull();
+  expect(document.activeElement).toBe(split);
+
+  const tabs = within(sidebar).getByRole("tablist", { name: "Sidebar" });
+  const outline = within(tabs).getByRole("tab", { name: "Outline" });
+  const sources = within(tabs).getByRole("tab", { name: /^Sources/ });
+  const chapterButton = within(sidebar).getByRole("button", { name: /Opening chapter/ });
+  press(chapterButton);
+  expect(chapterButton.getAttribute("aria-current")).toBe("true");
+
+  outline.focus();
+  fireEvent.keyDown(outline, { key: "ArrowRight" });
+  expect(sources.getAttribute("aria-selected")).toBe("true");
+  expect(sources.tabIndex).toBe(0);
+  expect(outline.tabIndex).toBe(-1);
+  expect(within(sidebar).getByRole("tabpanel").id).toBe(sources.getAttribute("aria-controls"));
+  await waitFor(() => expect(document.activeElement).toBe(sources));
+
+  // Perform the panel and chapter switches in the same turn as the edit,
+  // before the autosave debounce can expire.
+  const local = originalChapter + `\nDraft for seed ${seed}.\n`;
+  act(() => workspace.setBody(chapter, local));
+  expect(workspace.hasUnsavedChanges()).toBe(true);
+  const search = within(sidebar).getByRole("searchbox", { name: "Find a source" });
+  fireEvent.change(search, { target: { value: "Reference" } });
+  const reference = within(sidebar).getByRole("button", { name: /^Reference book/ });
+  press(reference);
+  expect(reference.getAttribute("aria-expanded")).toBe("true");
+  expect(within(sidebar).getByRole("textbox", { name: "Page or locator for Reference book" })).toBeTruthy();
+  press(outline);
+  press(within(sidebar).getByRole("button", { name: /^First manuscript/ }));
+  expect(within(sidebar).getByRole("button", { name: /^First manuscript/ }).getAttribute("aria-current")).toBe("true");
+  press(within(sidebar).getByRole("button", { name: /Opening chapter/ }));
+  expect(workspace.getSnapshot().records.get(chapter)?.snapshot.body).toBe(local);
+  expect(editor.querySelector(".cm-content")?.textContent).toContain(`Draft for seed ${seed}.`);
+  press(sources);
+  expect(within(sidebar).getByRole("searchbox", { name: "Find a source" })).toBe(search);
+  expect(search).toHaveProperty("value", "Reference");
+  expect(reference.getAttribute("aria-expanded")).toBe("true");
+  await act(async () => { expect((await workspace.retrySave()).ok).toBe(true); });
+});
+
+it("retries metadata, dismisses an export error and switches manuscripts through the save guard", async () => {
+  const { workspace, collection } = await openWriter();
+  const library = vi.spyOn(collection, "library").mockResolvedValue(fail("Library temporarily unavailable."));
+  await act(async () => { await expect(workspace.retryMetadata()).rejects.toThrow("Library temporarily unavailable."); });
+  const metadata = screen.getByText("Library temporarily unavailable.").closest('[role="alert"]') as HTMLElement;
+  library.mockRestore();
+  expect(within(metadata).getByText("Library temporarily unavailable.")).toBeTruthy();
+  press(within(metadata).getByRole("button", { name: "Retry loading" }));
+  await waitFor(() => {
+    expect(workspace.getSnapshot().libraryLoad.phase).toBe("ready");
+    expect(screen.queryByText("Library temporarily unavailable.")).toBeNull();
+  });
+  vi.spyOn(workspace, "exportPdf").mockResolvedValueOnce({ error: "Fixture export failed.", problems: [] });
+  press(screen.getByRole("button", { name: "Export PDF" }));
+  const exportError = (await screen.findByText("Fixture export failed.")).closest('[role="alert"]') as HTMLElement;
+  expect(within(exportError).getByRole("button", { name: "Retry export" })).toBeTruthy();
+
+  const local = originalChapter + "\nSaved before switching manuscripts.\n";
+  act(() => workspace.setBody(chapter, local));
+  press(within(exportError).getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText("Fixture export failed.")).toBeNull();
+  expect(workspace.hasUnsavedChanges()).toBe(true);
+  press(screen.getByRole("button", { name: "Manuscripts" }));
+  press(await screen.findByRole("button", { name: /Second manuscript/ }));
+  await screen.findByRole("heading", { name: "Second manuscript" });
+  expect(await collection.readBody(chapter)).toEqual({ ok: true, value: local });
+  expect(screen.queryByText("Fixture export failed.")).toBeNull();
+});
+
+it.each([17, 1301])("announces offline recovery and preserves both versions across dialog dismissal (seed %i)", async seed => {
+  const { workspace, collection } = await openWriter();
+  setOnline(false);
+  expect(screen.getByText("Offline").getAttribute("aria-live")).toBe("polite");
+  const offlineDraft = originalChapter + "\nOffline draft.\n";
+  act(() => workspace.setBody(chapter, offlineDraft));
+  expect(screen.getByText("Offline · waiting to sync")).toBeTruthy();
+  setOnline(true);
+  await act(async () => { expect((await workspace.retrySave()).ok).toBe(true); });
+  expect(screen.queryByText(/^Offline(?: · waiting to sync)?$/)).toBeNull();
+  expect(screen.getByText("Saved")).toBeTruthy();
+
+  const local = offlineDraft + "\nLocal edit.\n";
+  const remote = offlineDraft + "\nRemote edit.\n";
+  act(() => {
+    workspace.setBody(chapter, local);
+    collection.replica.editElsewhere(chapter, { body: remote });
+  });
+  await act(async () => { expect((await workspace.retrySave(chapter)).ok).toBe(false); });
+  press(screen.getByRole("button", { name: /Opening chapter/ }));
+  const compare = await screen.findByRole("button", { name: "Compare versions" });
+
+  for (const dismissal of seededOrder(seed, ["keyboard", "button"] as const)) {
+    press(compare);
+    const dialog = screen.getByRole("dialog", { name: "Compare conflicting versions" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(within(dialog).getByRole("region", { name: "Your local text" }).textContent).toContain("Local edit.");
+    expect(within(dialog).getByRole("region", { name: "Collection version" }).textContent).toContain("Remote edit.");
+    const merge = within(dialog).getByRole("textbox", { name: /^Merged Markdown/ });
+    expect(merge).toHaveProperty("value", local);
+    fireEvent.change(merge, { target: { value: "Unapplied merge" } });
+    if (dismissal === "keyboard") fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    else press(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(compare);
+    expect(workspace.getSnapshot().records.get(chapter)?.snapshot).toMatchObject({ state: "conflict", body: local });
+  }
+
+  const manuscripts = screen.getByRole("button", { name: "Manuscripts" });
+  press(manuscripts);
+  const guard = await screen.findByRole("dialog", { name: "Some changes are not saved" });
+  press(within(guard).getByRole("button", { name: "Keep writing" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(manuscripts);
+  expect(screen.getByRole("button", { name: "Compare versions" })).toBe(compare);
+  press(compare);
+  press(within(screen.getByRole("dialog")).getByRole("button", { name: "Use collection version" }));
+  await waitFor(() => expect(workspace.getSnapshot().records.get(chapter)?.snapshot).toMatchObject({ state: "saved", body: remote }));
+  expect(screen.queryByRole("button", { name: "Compare versions" })).toBeNull();
+});
