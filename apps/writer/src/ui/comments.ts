@@ -47,13 +47,20 @@ export class ThreadPlacement {
         threads.push(thread);
       }
     }
-    const rank = new Map(order.map((path, i) => [path, i]));
+    const rank = new Map<string, number>();
+    for (let i = 0; i < order.length; i++) {
+      const path = order[i]!;
+      if (this.threads.has(path)) rank.set(path, i);
+    }
+    let lastRank = -1;
+    let needsSort = false;
     const result: PlacedThread[] = [];
-    for (const record of rank.keys()) {
-      const threads = this.threads.get(record);
-      if (!threads) continue;
+    for (const [record, index] of rank) {
+      const threads = this.threads.get(record)!;
       const body = bodies(record);
       if (body === undefined) continue;
+      needsSort ||= index < lastRank;
+      lastRank = index;
       let known = this.placed.get(record);
       if (known?.body !== body) {
         const previous = new Map(known?.value.map((p) => [p.thread, p]));
@@ -67,7 +74,8 @@ export class ThreadPlacement {
       }
       result.push(...known.value);
     }
-    result.sort((a, b) => rank.get(a.record)! - rank.get(b.record)!);
+    // A duplicate path keeps its first visit but takes its last reading rank.
+    if (needsSort) result.sort((a, b) => rank.get(a.record)! - rank.get(b.record)!);
     if (result.length !== this.result.length || result.some((p, i) => p !== this.result[i])) this.result = result;
     return this.result;
   }

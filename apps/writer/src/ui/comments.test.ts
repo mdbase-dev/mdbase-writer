@@ -34,6 +34,19 @@ describe("placing threads", () => {
     expect(anchorsFor(placed, "manuscripts/paper.md")).toEqual([]);
   });
 
+  it("visits repeated records once and places their threads at the last reading rank", () => {
+    const main = "manuscripts/paper.md";
+    const chapter = "chapters/method.md";
+    const mainThread = comment("comments/main.md", { document: "[[manuscripts/paper]]" });
+    const visited: string[] = [];
+    const result = placeThreads([mainThread, onPassage], [main, chapter, main], (path) => {
+      visited.push(path);
+      return body;
+    }, recordPaths);
+    expect(visited).toEqual([main, chapter]);
+    expect(result.map((thread) => thread.record)).toEqual([chapter, main]);
+  });
+
   it("reuses placement on save-state changes and re-anchors only changed manuscript bodies", () => {
     const comments = [onPassage, comment("comments/main.md", { document: "[[manuscripts/paper]]", target: { quote: { exact: "main" } } }), elsewhere];
     const index = new PathIndex(recordPaths);
