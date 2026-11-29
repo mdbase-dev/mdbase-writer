@@ -49,18 +49,21 @@ try {
         assert.ok(targets.every(target => target.width >= 44 && target.height >= 44), JSON.stringify(targets));
       }
       await page.waitForFunction(() => [...window.writer.workspace.getSnapshot().records.values()].every(record => record.snapshot.state === "saved"));
-      await page.evaluate(() => window.nativeFixture.setSyncHealth("unreachable"));
+      await page.evaluate(() => window.nativeFixture.setSyncStatus({ connection: "reconnecting", health: "unreachable" }));
       await page.waitForFunction(() => document.querySelector('.bar .mdbase-save-notice')?.textContent.startsWith("Reconnecting"));
       await page.locator(".cm-content").focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.type("R");
       assert.match(await page.locator(".bar .mdbase-save-notice").innerText(), /Reconnecting/, "Typing hid the connection problem");
-      await page.evaluate(() => { window.nativeFixture.replica().setOnline(false); window.nativeFixture.setSyncHealth(null); });
-      await context.setOffline(true);
+      await page.evaluate(() => {
+        window.nativeFixture.replica().setOnline(false);
+        window.nativeFixture.setSyncStatus({ connection: "offline", health: null });
+      });
+      assert.equal(await page.evaluate(() => navigator.onLine), true);
       await page.locator(".cm-content").focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.type("L");
-      await page.waitForFunction(() => document.querySelector(".bar .mdbase-save-notice")?.textContent.includes("Offline"));
+      await page.waitForFunction(() => document.querySelector(".bar .mdbase-save-notice")?.textContent === "Offline · waiting to sync");
       const committed = await page.evaluate(() => {
         const workspace = window.writer.workspace;
         const record = workspace.getSnapshot().records.get(workspace.main);
@@ -69,6 +72,7 @@ try {
       assert.equal(committed.local, true);
       assert.equal(committed.stored, true);
       assert.equal(committed.notice, "Offline · waiting to sync");
+      await context.setOffline(true);
       await page.locator(".cm-content").fill("Offline draft retained on this device.\n");
       await page.waitForFunction(() => window.writer.workspace.getSnapshot().records.get(window.writer.workspace.main).snapshot.state === "saved_on_device");
       const notice = page.locator(".bar .mdbase-save-notice");
@@ -77,7 +81,11 @@ try {
       assert.equal(await page.locator(".bar .mdbase-save-notice.is-saved:visible").count(), 0);
       await page.screenshot({ path: `out/polish-r2/${name}-offline.png` });
       await context.setOffline(false);
-      await page.evaluate(() => { window.nativeFixture.replica().setOnline(true); window.nativeFixture.replica().confirmAll(); });
+      await page.evaluate(() => {
+        window.nativeFixture.setSyncStatus(null);
+        window.nativeFixture.replica().setOnline(true);
+        window.nativeFixture.replica().confirmAll();
+      });
       await page.waitForFunction(() => window.writer.workspace.getSnapshot().records.get(window.writer.workspace.main).snapshot.state === "saved");
       await page.evaluate(() => { window.nativeHold = window.nativeFixture.replica().hold("writing/main.md"); });
       await page.getByRole("alert").filter({ hasText: "not available for comparison" }).waitFor();

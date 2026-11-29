@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { connectionNotice } from "./connection-notice.js";
 import { workspaceSaveNotice } from "./records.js";
 
 it("does not label an unreviewed recovered draft as Saved", () => {
@@ -41,6 +42,14 @@ it("keeps connection trouble in the single notice while a local checkpoint settl
     expect(workspaceSaveNotice(state, false, "offline", true).label).toMatch(/^Offline · waiting to sync$/);
     expect(workspaceSaveNotice(state, false, "reconnecting", true).label).toMatch(/^Reconnecting…$/);
   }
+});
+
+it("uses the SDK offline state for a locally checkpointed edit in an online browser", () => {
+  const writes = { saveState: "saved_on_device", pending: [], rejected: [] };
+  const offline = connectionNotice({ sync: { connection: "offline", health: null, live: false, writes } } as never, true);
+  const unreachable = connectionNotice({ sync: { connection: "reconnecting", health: "unreachable", live: false, writes } } as never, true);
+  expect(workspaceSaveNotice("saved_on_device", false, offline, true).label).toBe("Offline · waiting to sync");
+  expect(workspaceSaveNotice("saved_on_device", false, unreachable, true).label).toBe("Waiting to sync");
 });
 
 it("does not infer a local checkpoint just because the workspace has no dirty records", () => {

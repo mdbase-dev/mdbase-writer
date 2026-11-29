@@ -1,6 +1,6 @@
 // Native browser fixtures never contact Connect or real accounts.
 import { createRoot } from "react-dom/client";
-import type { Mdbase } from "@mdbase-dev/sdk";
+import type { Mdbase, MdbaseSnapshot } from "@mdbase-dev/sdk";
 import { App } from "../src/App.js";
 import { AppI18nProvider } from "../src/i18n/provider.js";
 import { createTestApp } from "@mdbase-dev/sdk/testing";
@@ -67,10 +67,10 @@ export async function mountNative(body = "# Original manuscript\n\nConfirmed nat
     return () => { listeners.delete(listener); stop(); };
   } };
   root.render(<AppI18nProvider><App sdk={sdk} /></AppI18nProvider>);
-  return { ...fixture, setSyncHealth(health: "unreachable" | null) {
+  return { ...fixture, setSyncStatus(overrides: Partial<Pick<NonNullable<MdbaseSnapshot["sync"]>, "health" | "connection">> | null) {
     const snapshot = fixture.mdbase.getSnapshot();
     if (!snapshot.sync) throw new Error("Sync status requires a ready native fixture");
-    status = health ? { ...snapshot, sync: { ...snapshot.sync, health } } : null;
+    status = overrides ? { ...snapshot, sync: { ...snapshot.sync, ...overrides } } : null;
     listeners.forEach(listener => listener());
   }, close: async () => { root.unmount(); host.remove(); await fixture.close(); } };
 }
