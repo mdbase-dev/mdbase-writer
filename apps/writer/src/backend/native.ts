@@ -59,10 +59,10 @@ const CONTRACT_PAGE_SIZES: Partial<Record<Domain, number>> = {manuscript: 200, s
 const COLLECTION_DOMAINS = ["source", "comment", "person"] as const;
 /** Pauses before each further account check after a transient failure. */
 const PEOPLE_RETRY_MS = [250, 1_000, 3_000];
-/** A metadata load the collection changed under starts over at most this many times
- * in all; each further try first waits up to its pause for the change to arrive. */
-const METADATA_ATTEMPTS = 3;
-const METADATA_RESTART_MS = [200, 500];
+/** Wait for a quiet interval before restarting from page one. Bound both the
+ * number of restarts and the wait when watch events keep arriving. */
+const METADATA_RESTART_MS = [200, 500, 1_000, 1_500];
+const METADATA_SETTLE_MAX_MS = 2_000;
 /** A user-facing operation refusal with copy suitable for the interface. */
 class OperationMessage extends Error {}
 interface ContractPageProgress {
@@ -217,12 +217,13 @@ export class NativeWriterBackend implements WriterBackend {
     return result.ok ? result.value : result;
   }
   private onChanges(changes: readonly Change[]): void {
+    if (!changes.length) return;
     const paths = changes.map(change => change.path);
     const cached = this.cached;
     // An ordinary note edit leaves discovery intact. Require an explicit
     // identity and type witness for every change in the batch. The record
     // sessions follow content independently of this collection watch.
-    if (!cached || !changes.length || !changes.every(change => {
+    if (!cached || !changes.every(change => {
       const known = cached.identities.get(change.path);
       return change.kind === "put" && change.entity === "record" && change.types !== undefined
         && known?.id === change.id && known.noteTypes !== undefined && sameTypes(known.noteTypes, change.types);
@@ -309,14 +310,20 @@ export class NativeWriterBackend implements WriterBackend {
    * is a failure of the collection, so the load starts over from its first page under
    * a fresh generation, a bounded number of times. Other errors surface at once. */
   private async withRestarts<T>(load: () => Promise<T>): Promise<T> {
-    for (let attempt = 1; ; attempt++) {
-      const before = this.generation;
+    for (let attempt = 0; ; attempt++) {
       try {return await load();}
       catch (error) {
-        if (attempt >= METADATA_ATTEMPTS || this.signal.aborted || this.disposed || !(error instanceof SnapshotChanged || staleContinuation(error))) throw error;
+        if (attempt >= METADATA_RESTART_MS.length || this.signal.aborted || this.disposed || !(error instanceof SnapshotChanged || staleContinuation(error))) throw error;
       }
       this.cachedSchema = undefined;
-      await this.nextChange(before, METADATA_RESTART_MS[attempt - 1] ?? 0); this.check();
+      const quietMs = METADATA_RESTART_MS[attempt]!;
+      const deadline = performance.now() + METADATA_SETTLE_MAX_MS;
+      let generation: number;
+      do {
+        generation = this.generation;
+        await this.nextChange(generation, Math.min(quietMs, deadline - performance.now()));
+        this.check();
+      } while (generation !== this.generation && performance.now() < deadline);
     }
   }
   /** Resolves once the collection changes after `generation`, or after `ms`. */

@@ -530,13 +530,45 @@ describe("native Writer domain backend", () => {
     expect(await h.backend.index()).toMatchObject({ok: true, value: {recordPaths: expect.arrayContaining(["manuscripts/original.md"])}});
     expect(spy).toHaveBeenCalledTimes(2);
   });
+  it("settles watch bursts and reloads all discovery consumers from a fresh snapshot", async () => {
+    const watch = controlledWatch();
+    const h = await fixture(client => {vi.spyOn(client, "watchChanges").mockReturnValue(watch.watch);});
+    for (let index = 0; index < 1_001; index++) h.replica.seed({path: `notes/churn-${index}.md`});
+    const onChange = vi.mocked(h.client.watchChanges).mock.calls[0]?.[0];
+    if (!onChange) throw new Error("Missing watch callback");
+    const original = h.client.pages.bind(h.client);
+    let reads = 0;
+    vi.spyOn(h.client, "pages").mockImplementation(async function* (...args) {
+      const read = ++reads;
+      let pageIndex = 0;
+      for await (const page of original(...args)) {
+        if (++pageIndex === 2 && read <= 3) {
+          const change = {kind: "put", entity: "record", path: "notes/chapter.md", id: h.manuscript.id, version: read} as const;
+          onChange({changes: [change], cursor: `put-${read}`, reset: false});
+          setTimeout(() => onChange({changes: [], cursor: `reset-${read}`, reset: true}), 100);
+        }
+        yield page;
+      }
+    });
+
+    vi.useFakeTimers();
+    try {
+      const pending = Promise.all([h.backend.index(), h.backend.library(), h.backend.annotationPaths()]);
+      await vi.advanceTimersByTimeAsync(3_000);
+      const [index, library, annotations] = await pending;
+      expect(index.ok && index.value.recordPaths).toHaveLength(1_004);
+      expect(library.ok).toBe(true);
+      expect(annotations.ok).toBe(true);
+      expect(reads).toBe(4);
+    } finally {vi.useRealTimers();}
+  });
   it("surfaces persistent staleness after a bounded number of restarts", async () => {
     const h = await fixture();
     const describe = vi.mocked(h.client.describe); describe.mockClear();
     const query = vi.spyOn(h.client, "queryContract").mockRejectedValue(new MdbaseError({code: "invalid_request", recovery: "fix_request", message: "restart from the first query page", reason: "cursor_stale"}));
     expect(await h.backend.listManuscripts()).toEqual({ok: false, message: "The library changed while loading. Try again.", details: "invalid_request: cursor_stale"});
-    expect(query).toHaveBeenCalledTimes(3);
-    expect(describe).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(5);
+    expect(describe).toHaveBeenCalledTimes(5);
   });
   it("does not restart the load for other refusals", async () => {
     const h = await fixture();

@@ -63,7 +63,7 @@ export function gridFor(layout: Layout): { columns: string; areas: string } {
     layout.view === "both" ? "7px" : "0px",
     `minmax(0, ${layout.view === "write" ? 0 : layout.view === "both" ? 1 - layout.split : 1}fr)`,
   ];
-  return { columns: columns.join(" "), areas: '"outline write divider preview"' };
+  return { columns: columns.join(" "), areas: '"metadata metadata metadata metadata" "outline write divider preview"' };
 }
 
 export function nextZoom(scale: number, direction: 1 | -1): number {

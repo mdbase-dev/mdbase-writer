@@ -12,7 +12,7 @@ describe("quiet panel states and bounds", () => {
   it("distinguishes loading, failure, not set up and empty sources", () => {
     const show = (extra: object) => renderToStaticMarkup(createElement(SourcesPanel, { ...sources, ...extra }));
     expect(show({ loading: true })).toContain("Loading sources");
-    expect(show({ problem: "Denied", onRetry() {} })).toContain("Retry sources");
+    expect(show({ unavailable: true })).toBe("");
     expect(show({ notSetUp: true })).toContain("not set up");
     expect(show({})).toContain("No sources in this collection");
     expect(show({ loading: true })).not.toContain("No sources in this collection");

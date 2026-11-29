@@ -162,15 +162,6 @@ msgstr "{n, plural, other {경고 #개}}"
 msgid "{n, plural, one {# word} other {# words}}"
 msgstr "{n, plural, other {단어 #개}}"
 
-#: src/ui/WorkspaceView.tsx
-msgid "{name} loading; you can keep writing."
-msgstr "{name} 불러오는 중입니다. 계속 작성할 수 있습니다."
-
-#. placeholder {0}: state.problem ?? ""
-#: src/ui/WorkspaceView.tsx
-msgid "{name} unavailable: {0}"
-msgstr "{name}을(를) 사용할 수 없습니다: {0}"
-
 #: src/workspace/workspace.ts
 msgid "{path}: A recovered draft has not been reviewed; the collection version will be exported."
 msgstr "{path}: 복구된 초안을 검토하지 않았습니다. 컬렉션 버전을 내보냅니다."
@@ -287,10 +278,6 @@ msgstr "모든 원고"
 #: src/workspace/workspace.ts
 msgid "Annotation discovery unavailable: {0}. Quotation metadata may be incomplete."
 msgstr "주석 검색을 사용할 수 없습니다: {0}. 인용문 메타데이터가 불완전할 수 있습니다."
-
-#: src/ui/WorkspaceView.tsx
-msgid "Annotation index"
-msgstr "주석 색인"
 
 #. placeholder {0}: literal(problem.message)
 #: src/ui/SourcesPanel.tsx
@@ -524,14 +511,6 @@ msgstr "코드"
 msgid "Collection"
 msgstr "컬렉션"
 
-#: src/ui/WorkspaceView.tsx
-msgid "Collection dependencies have not been checked yet"
-msgstr "컬렉션 종속 항목을 아직 확인하지 않았습니다."
-
-#: src/ui/WorkspaceView.tsx
-msgid "Collection index"
-msgstr "컬렉션 색인"
-
 #: src/workspace/workspace.ts
 msgid "Collection metadata is still loading."
 msgstr "컬렉션 메타데이터를 불러오는 중입니다."
@@ -671,10 +650,6 @@ msgstr "데모 원고는 새로고침하면 초기화됩니다."
 #: src/ui/WorkspaceView.tsx
 msgid "Demo manuscripts reset on reload. Return to the demo manuscripts to start again."
 msgstr "데모 원고는 새로고침하면 초기화됩니다. 데모 원고 목록으로 돌아가 다시 시작하세요."
-
-#: src/ui/WorkspaceView.tsx
-msgid "Dependencies not checked"
-msgstr "종속 항목을 확인하지 않음"
 
 #: src/editor/chapter-cards.ts
 msgid "Detach"
@@ -1471,16 +1446,8 @@ msgid "Offline"
 msgstr "오프라인"
 
 #: src/ui/records.ts
-msgid "Offline · on device, pending sync"
-msgstr "오프라인 · 이 기기에 저장, 동기화 대기 중"
-
-#: src/ui/records.ts
-msgid "Offline · saved on this device; waiting for sync"
-msgstr "오프라인 · 이 기기에 저장됨, 동기화 대기 중"
-
-#: src/ui/records.ts
-msgid "On device · pending sync"
-msgstr "이 기기에 저장 · 동기화 대기 중"
+msgid "Offline · waiting to sync"
+msgstr "오프라인 · 동기화 대기 중"
 
 #: src/ui/Home.tsx
 msgid "On the formation of coral reefs"
@@ -1701,8 +1668,8 @@ msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "원고처럼 읽기<0>끄면 Markdown 원문을 표시합니다</0>"
 
 #: src/ui/connection-notice.ts
-msgid "Reconnecting"
-msgstr "다시 연결 중"
+msgid "Reconnecting…"
+msgstr "다시 연결하는 중…"
 
 #: src/ui/records.ts
 msgid "Recovering save…"
@@ -1789,7 +1756,7 @@ msgstr "내보내기 다시 시도"
 
 #: src/ui/DemoRoot.tsx
 #: src/ui/Home.tsx
-#: src/ui/WorkspaceView.tsx
+#: src/ui/MetadataNotice.tsx
 msgid "Retry loading"
 msgstr "불러오기 다시 시도"
 
@@ -1813,10 +1780,6 @@ msgstr "저장 다시 시도"
 #: src/ui/WorkspaceView.tsx
 msgid "Retry saving"
 msgstr "저장 다시 시도"
-
-#: src/ui/SourcesPanel.tsx
-msgid "Retry sources"
-msgstr "출처 다시 시도"
 
 #: src/ui/Home.tsx
 msgid "Review"
@@ -1862,15 +1825,6 @@ msgstr "지금 저장"
 #: src/ui/records.ts
 msgid "Saved"
 msgstr "저장됨"
-
-#: src/ui/records.ts
-msgid "Saved on this device"
-msgstr "이 기기에 저장됨"
-
-#: src/ui/connection-notice.ts
-#: src/ui/records.ts
-msgid "Saved on this device; waiting for sync"
-msgstr "이 기기에 저장됨; 동기화 대기 중"
 
 #: src/ui/records.ts
 msgid "Saving…"
@@ -2059,6 +2013,10 @@ msgstr "로그인되었습니다. {0} 여는 중…"
 msgid "Some changes are not saved"
 msgstr "저장되지 않은 변경 사항이 있습니다."
 
+#: src/ui/MetadataNotice.tsx
+msgid "Some collection data could not be loaded."
+msgstr "컬렉션 데이터의 일부를 불러오지 못했습니다."
+
 #: src/ui/WorkspaceView.tsx
 msgid "Some images or chapters could not be loaded. See Problems for their locations."
 msgstr "일부 이미지 또는 장을 불러오지 못했습니다. 위치는 문제 목록에서 확인하세요."
@@ -2092,15 +2050,6 @@ msgstr "출처를 불러오지 못했습니다: {0}"
 #: src/ui/Home.tsx
 msgid "Sources not set up"
 msgstr "출처가 설정되지 않음"
-
-#. placeholder {0}: literal(libraryProblem)
-#: src/ui/SourcesPanel.tsx
-msgid "Sources unavailable: {0} <0>Retry sources</0>"
-msgstr "출처를 사용할 수 없습니다: {0} <0>출처 다시 시도</0>"
-
-#: src/ui/SourcesPanel.tsx
-msgid "Sources unavailable: {libraryProblem}"
-msgstr "출처를 사용할 수 없습니다: {libraryProblem}"
 
 #: src/ui/Home.tsx
 msgid "Sources."
@@ -2446,6 +2395,10 @@ msgstr "mdbase 탭에서 승인 대기 중…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "승인 대기 중…"
+
+#: src/ui/connection-notice.ts
+msgid "Waiting to sync"
+msgstr "동기화 대기 중"
 
 #: src/editor/search-panel.ts
 msgid "Whole words"

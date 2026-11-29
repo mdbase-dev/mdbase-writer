@@ -16,8 +16,8 @@ export const SYNC_DELAY_MS = 30_000;
 
 export const connectionNoticeLabels: Record<ConnectionNotice, string> = {
   get offline() { return t`Offline`; },
-  get reconnecting() { return t`Reconnecting`; },
-  get saved_on_device() { return t`Saved on this device; waiting for sync`; },
+  get reconnecting() { return t`Reconnecting…`; },
+  get saved_on_device() { return t`Waiting to sync`; },
   get sync_delayed() { return t`Changes haven't reached the server`; },
 };
 
