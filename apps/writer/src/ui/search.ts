@@ -26,7 +26,8 @@ const BEFORE = 28;
 const AFTER = 80;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const collapse = (s: string) => s.replace(/\s+/g, " ");
+// A single ordinary space already has the desired form.
+const collapse = (s: string) => s.replace(/\s{2,}|[^\S ]/g, " ");
 
 export function searchManuscript(query: string, order: readonly string[], bodyOf: (record: string) => string | undefined, limit = SEARCH_LIMIT): SearchResult {
   const needle = query.trim();
@@ -38,10 +39,19 @@ export function searchManuscript(query: string, order: readonly string[], bodyOf
   for (const record of order) {
     const body = bodyOf(record);
     if (!body) continue;
+    // Once the snippets are full, count matches without allocating match arrays.
+    if (total + 1 > limit) {
+      while (pattern.test(body)) total++;
+      continue;
+    }
     const hits: SearchHit[] = [];
-    for (const m of body.matchAll(pattern)) {
+    // Each scan runs through the final failed match, which resets lastIndex.
+    for (let m = pattern.exec(body); m !== null; m = pattern.exec(body)) {
       total++;
-      if (total > limit) continue;
+      if (total > limit) {
+        while (pattern.test(body)) total++;
+        break;
+      }
       const from = m.index;
       const to = from + m[0].length;
       const lineStart = body.lastIndexOf("\n", from - 1) + 1;

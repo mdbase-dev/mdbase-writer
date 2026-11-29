@@ -35,4 +35,14 @@ describe("searching a manuscript", () => {
     expect(result.truncated).toBe(true);
     expect(result.groups.flatMap((g) => g.hits)).toHaveLength(2);
   });
+
+  it("keeps exact offsets and collapses mixed whitespace while counting later records", () => {
+    const text = "Before \t  Kelp\u00a0 bed\t  after";
+    const result = searchManuscript("kelp bed", ["one", "two"], () => text, 1);
+    expect(result).toEqual({
+      groups: [{ record: "one", hits: [{ record: "one", from: 10, to: 19, before: "Before ", match: "Kelp bed", after: " after" }] }],
+      total: 2,
+      truncated: true,
+    });
+  });
 });
