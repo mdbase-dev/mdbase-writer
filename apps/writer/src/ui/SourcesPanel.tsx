@@ -34,6 +34,9 @@ const HIGHLIGHT_SEARCH_AFTER_MS = 700;
 
 /** Highlights listed for one search. */
 const HIGHLIGHT_HITS = 60;
+/** A library with no more highlights than this has them all read when the panel shows. */
+const READ_ALL_HIGHLIGHTS_TO = 5_000;
+const NO_HIGHLIGHTS: SourceAnnotation[] = [];
 
 /** The text of a highlight to show for a search: its quotation, unless only its note holds the words. */
 function matched(annotation: SourceAnnotation, words: readonly string[]): string {
@@ -84,6 +87,7 @@ export const SourcesPanel = memo(function SourcesPanel({
   cited,
   atCursor,
   loadAnnotations,
+  loadAllAnnotations,
   onInsert,
   onStepCitation,
   sourceHref,
@@ -122,6 +126,8 @@ export const SourcesPanel = memo(function SourcesPanel({
   /** The source cited under the editor's cursor. */
   atCursor?: string | null;
   loadAnnotations(path: string): Promise<Result<SourceAnnotation[]>>;
+  /** Every source's highlights, by the source's path: what a search of them reads. */
+  loadAllAnnotations?(): Promise<Result<ReadonlyMap<string, SourceAnnotation[]>>>;
   onInsert(text: string): void;
   /** Moves the editor to the next (1) or previous (-1) citation of a source. */
   onStepCitation(key: string, direction: 1 | -1): void;
@@ -166,16 +172,24 @@ export const SourcesPanel = memo(function SourcesPanel({
     const t = setTimeout(() => setSettled(true), HIGHLIGHT_SEARCH_AFTER_MS);
     return () => clearTimeout(t);
   }, [highlightSearch, query]);
-  // Only sources with highlights are read, the manuscript's own first; until the counts are in, every source is.
+  // Hits come from the manuscript's own sources first.
   const annotated = useMemo(() => {
     const ordered = [...inManuscript, ...uncited];
     return counts ? ordered.filter((e) => counts.has(e.path)) : ordered;
   }, [inManuscript, uncited, counts]);
-  const highlightIndex = useHighlightIndex(annotated, loadAnnotations, annotationVersion, highlightSearch && settled && !annotationsNotSetUp);
+  // A library's highlights are read as soon as the panel shows, so a source opens
+  // with them and a search has them. A very large one waits for a search, and
+  // meanwhile reads ahead only the highlights of the manuscript's own sources.
+  const highlightTotal = useMemo(() => { let n = 0; for (const count of counts?.values() ?? []) n += count; return n; }, [counts]);
+  const readAhead = shown && counts !== null && highlightTotal > 0 && !annotationsNotSetUp;
+  const allHighlights = useAllHighlights(loadAllAnnotations, annotationVersion,
+    !annotationsNotSetUp && ((highlightSearch && settled) || (readAhead && highlightTotal <= READ_ALL_HIGHLIGHTS_TO)), settled ? query : "");
+  const citedAnnotated = useMemo(() => (counts ? inManuscript.filter((e) => counts.has(e.path)).map((e) => e.path) : []), [inManuscript, counts]);
+  useWarmHighlights(citedAnnotated, loadAnnotations, annotationVersion, readAhead && highlightTotal > READ_ALL_HIGHLIGHTS_TO && !allHighlights.loaded);
   const words = useMemo(() => queryWords(query), [query]);
   const inHighlights = useMemo(
-    () => (highlightSearch && highlightIndex.loaded.size > 0 ? searchHighlights(annotated, highlightIndex.loaded, query, HIGHLIGHT_HITS) : []),
-    [highlightSearch, query, annotated, highlightIndex.loaded],
+    () => (highlightSearch && allHighlights.loaded ? searchHighlights(annotated, allHighlights.loaded, query, HIGHLIGHT_HITS) : []),
+    [highlightSearch, query, annotated, allHighlights.loaded],
   );
 
   const rowFor = (key: string) => [...(panel.current?.querySelectorAll<HTMLElement>(".source-row") ?? [])].find((row) => row.dataset["key"] === key);
@@ -233,11 +247,15 @@ export const SourcesPanel = memo(function SourcesPanel({
 
   const sourcePath = open ? byKey.get(open)?.path : undefined;
   const currentHighlights = highlights && highlights.path === sourcePath && highlights.version === annotationVersion ? highlights : null;
-  const annotations = currentHighlights?.value ?? null;
-  const problem = currentHighlights?.problem ?? null;
-  // Only the expanded source needs bodies. A late response cannot replace another source.
+  // Highlights already read for every source need no read of their own. A source
+  // that read its own first keeps showing those, so the list is not replaced under the reader.
+  const readHighlights = useMemo(() => (allHighlights.loaded && sourcePath ? allHighlights.loaded.get(sourcePath) ?? NO_HIGHLIGHTS : null), [allHighlights.loaded, sourcePath]);
+  const annotations = currentHighlights?.value ?? readHighlights;
+  const problem = annotations ? null : currentHighlights?.problem ?? null;
+  const allRead = allHighlights.loaded !== null;
+  // Otherwise only the expanded source needs bodies. A late response cannot replace another source.
   useEffect(() => {
-    if (!sourcePath) return;
+    if (!sourcePath || allRead) return;
     let live = true;
     setHighlights(null);
     void loadAnnotations(sourcePath).then((r) => {
@@ -246,7 +264,7 @@ export const SourcesPanel = memo(function SourcesPanel({
       if (live) setHighlights({ path: sourcePath, version: annotationVersion, problem: indexProblem(error) });
     });
     return () => { live = false; };
-  }, [sourcePath, annotationVersion, retry, loadAnnotations]);
+  }, [sourcePath, allRead, annotationVersion, retry, loadAnnotations]);
 
   // Arrow keys (and j/k) move between sources; Enter cites; → and ← open and close.
   const onListKey = (e: KeyboardEvent<HTMLElement>) => {
@@ -333,16 +351,16 @@ export const SourcesPanel = memo(function SourcesPanel({
             <ul aria-label={t`Matching sources`}>{results.map(row)}</ul>
             {results.length === 0 && !inHighlights.length && (
               <p className="muted small">
-                {highlightSearch && (!settled || highlightIndex.pending > 0) && !annotationsNotSetUp ? t`No source matches “${query}”; searching highlights…` : t`Nothing matches “${query}”.`}
+                {highlightSearch && (!settled || allHighlights.pending) && Boolean(loadAllAnnotations) && !annotationsNotSetUp ? t`No source matches “${query}”; searching highlights…` : t`Nothing matches “${query}”.`}
                 {readerSourceHref() && <> <a href={readerSourceHref()} target="_blank" rel="noopener"><Trans>Open Reader to add a source</Trans></a>.</>}
               </p>
             )}
           </div>
-          {highlightSearch && (inHighlights.length > 0 || (results.length > 0 && highlightIndex.pending > 0)) && (
+          {highlightSearch && (inHighlights.length > 0 || (results.length > 0 && allHighlights.pending)) && (
             <div className="source-group">
               <h2 className="sidebar-heading" id="sources-highlights"><Trans>
                 In highlights <span className="heading-count">{inHighlights.length}</span>
-                {highlightIndex.pending > 0 && <span className="heading-count"><Trans>· searching {highlightIndex.pending} more</Trans></span>}
+                {allHighlights.pending && <span className="heading-count"><Trans>· searching…</Trans></span>}
               </Trans></h2>
               <ul aria-labelledby="sources-highlights">
                 {inHighlights.map(({ entry, annotation }) => (
@@ -612,34 +630,49 @@ function useHighlightCounts(load: (() => Promise<Result<ReadonlyMap<string, numb
 }
 
 /**
- * The highlights of every source, loaded a few at a time once a search is long
- * enough to want them, and kept until the annotations change.
+ * Every source's highlights, read together once they are wanted and kept until
+ * the annotations change. A read that has started finishes even if the panel
+ * is hidden meanwhile; a failed one is tried again the next time they are wanted
+ * or `anew` changes.
  */
-function useHighlightIndex(library: readonly LibraryEntry[], load: (path: string) => Promise<Result<SourceAnnotation[]>>, version: number, wanted: boolean): { loaded: ReadonlyMap<string, SourceAnnotation[]>; pending: number } {
-  const [state, setState] = useState<{ version: number; loaded: Map<string, SourceAnnotation[]> }>({ version, loaded: new Map() });
-  const running = useRef(false);
+function useAllHighlights(load: (() => Promise<Result<ReadonlyMap<string, SourceAnnotation[]>>>) | undefined, version: number, wanted: boolean, anew: unknown): { loaded: ReadonlyMap<string, SourceAnnotation[]> | null; pending: boolean } {
+  const [state, setState] = useState<{ version: number; value?: ReadonlyMap<string, SourceAnnotation[]>; failed?: boolean } | null>(null);
+  const reading = useRef<number | null>(null);
+  const current = state?.version === version ? state : null;
   useEffect(() => {
-    if (!wanted || running.current) return;
-    const loaded = state.version === version ? state.loaded : new Map<string, SourceAnnotation[]>();
-    const todo = library.filter((e) => !loaded.has(e.path)).map((e) => e.path);
-    if (!todo.length) { if (state.version !== version) setState({ version, loaded }); return; }
-    running.current = true;
+    if (!wanted || !load || current?.value || reading.current === version) return;
+    reading.current = version;
+    void load().then((result) => (result.ok ? result.value : null), () => null).then((value) => {
+      if (reading.current !== version) return;
+      reading.current = null;
+      setState(value ? { version, value } : { version, failed: true });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a read runs once per annotation version, and again after a failure when wanted anew
+  }, [wanted, anew, version, load]);
+  return { loaded: current?.value ?? null, pending: wanted && Boolean(load) && !current };
+}
+
+/**
+ * Reads these sources' highlights ahead of their being opened, two at a time,
+ * so the backend has them when they are. Used where reading every source's
+ * together would be too much.
+ */
+function useWarmHighlights(paths: readonly string[], load: (path: string) => Promise<Result<SourceAnnotation[]>>, version: number, wanted: boolean): void {
+  const warmed = useRef<{ version: number; paths: Set<string> }>({ version, paths: new Set() });
+  useEffect(() => {
+    if (!wanted) return;
+    if (warmed.current.version !== version) warmed.current = { version, paths: new Set() };
+    const done = warmed.current.paths;
+    const todo = paths.filter((path) => !done.has(path));
     let live = true;
-    let index = 0;
-    const found = new Map(loaded);
     const worker = async () => {
-      while (live && index < todo.length) {
-        const path = todo[index++] as string;
+      for (let path = todo.shift(); live && path !== undefined; path = todo.shift()) {
+        done.add(path);
         const result = await load(path).catch(() => null);
-        if (!live) return;
-        found.set(path, result?.ok ? result.value : []);
-        if (found.size % 8 === 0 || index >= todo.length) setState({ version, loaded: new Map(found) });
+        if (!result?.ok) done.delete(path);
       }
     };
-    void Promise.all([worker(), worker(), worker(), worker()]).finally(() => { running.current = false; if (live) setState({ version, loaded: new Map(found) }); });
-    return () => { live = false; running.current = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a load runs once per library and annotation version
-  }, [wanted, library, version, load]);
-  const loaded = state.version === version ? state.loaded : new Map<string, SourceAnnotation[]>();
-  return { loaded, pending: wanted ? library.filter((e) => !loaded.has(e.path)).length : 0 };
+    void Promise.all([worker(), worker()]);
+    return () => { live = false; };
+  }, [wanted, paths, version, load]);
 }

@@ -25,18 +25,19 @@ export function annotationSourceLink(link: string): string | null {
   return target ? /\.md$/i.test(target) ? target : `${target}.md` : null;
 }
 
-/**
- * A Reader annotation record as the writer uses it. Reader links the source
- * as `[[path|title]]`; the first blockquote of the body is the quotation and
- * the rest is the note (as Reader's annotationBodyText splits it).
- */
-export function sourceAnnotation(path: string, frontmatter: Frontmatter | undefined, body: string): SourceAnnotation | null {
-  const link = typeof frontmatter?.["source"] === "string" ? frontmatter["source"] : "";
-  const source = annotationSourceLink(link);
-  if (!source) return null;
+/** Reader's locator label ("p. 12") from an annotation's fields, when it has one. */
+export function annotationLocator(frontmatter: Frontmatter | undefined): string | undefined {
   const locator = frontmatter?.["locator"];
-  const rawLabel = locator && typeof locator === "object" && !Array.isArray(locator) ? (locator as Frontmatter)["label"] : undefined;
-  const label = typeof rawLabel === "string" && rawLabel.trim() ? rawLabel.trim() : undefined;
+  const label = locator && typeof locator === "object" && !Array.isArray(locator) ? (locator as Frontmatter)["label"] : undefined;
+  return typeof label === "string" && label.trim() ? label.trim() : undefined;
+}
+
+/**
+ * A Reader annotation from its body, for a source link and locator already read
+ * from its fields. The first blockquote of the body is the quotation and the
+ * rest is the note (as Reader's annotationBodyText splits it).
+ */
+export function annotationFromBody(path: string, source: string, locator: string | undefined, body: string): SourceAnnotation | null {
   const lines = body.replace(/\r\n?/g, "\n").split("\n");
   const start = lines.findIndex((l) => /^ {0,3}>/.test(l));
   let end = start;
@@ -44,7 +45,15 @@ export function sourceAnnotation(path: string, frontmatter: Frontmatter | undefi
   const quote = start >= 0 ? lines.slice(start, end).map((l) => l.replace(/^ {0,3}> ?/, "")).join("\n").trim() || null : null;
   const note = (start >= 0 ? [...lines.slice(0, start), ...lines.slice(end)] : lines).join("\n").trim();
   if (!quote && !note) return null;
-  return { path, source, quote, note, ...(label ? { locator: label } : {}) };
+  return { path, source, quote, note, ...(locator ? { locator } : {}) };
+}
+
+/** A Reader annotation record as the writer uses it. Reader links the source as `[[path|title]]`. */
+export function sourceAnnotation(path: string, frontmatter: Frontmatter | undefined, body: string): SourceAnnotation | null {
+  const link = typeof frontmatter?.["source"] === "string" ? frontmatter["source"] : "";
+  const source = annotationSourceLink(link);
+  if (!source) return null;
+  return annotationFromBody(path, source, annotationLocator(frontmatter), body);
 }
 
 /** Whether a record is a Reader annotation: listed as one by the collection, or of Reader's starter type. */

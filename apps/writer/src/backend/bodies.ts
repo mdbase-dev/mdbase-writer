@@ -1,51 +1,75 @@
 // Lazy hydration on top of classified metadata. No discovery or watch ownership.
 import type { JsonObject } from "@mdbase-dev/sdk";
+import { annotationFromBody } from "@mdbase-writer/core/annotations";
 import { commentFromRecord, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { CollectionCache } from "./cache.js";
-import type { CollectionStore, StoreDelta } from "./collection.js";
-import { ok, sourceAnnotation, type Result, type SourceAnnotation } from "./types.js";
+import type { AnnotationMetadata, CollectionStore } from "./collection.js";
+import { ok, type Result, type SourceAnnotation } from "./types.js";
 
 export interface WriterBodyRow { readonly path: string; readonly types: readonly string[]; readonly contractFields: JsonObject; readonly body?: string }
 type ReadSelected = (metadata: ReadonlyMap<string, { readonly type: string }>) => Promise<Result<WriterBodyRow[]>>;
-export class CollectionBodies {
-  private readonly comments = new Map<string, CommentRecord>();
-  private readonly sources = new Map<string, CollectionCache<SourceAnnotation[]>>();
-  constructor(private readonly store: () => CollectionStore, private readonly read: ReadSelected) {}
+/** The bodies of these annotations, by path. `everything` says the request is
+ * for the whole collection's annotations, which a reader may fetch in pages. */
+export type ReadAnnotationBodies = (wanted: ReadonlyMap<string, AnnotationMetadata>, everything: boolean) => Promise<Result<ReadonlyMap<string, string>>>;
 
-  changed(delta: StoreDelta): void {
-    for (const path of delta.paths) this.comments.delete(path);
-    if (delta.annotationSources === null) this.sources.clear();
-    else for (const source of delta.annotationSources ?? []) this.sources.delete(source);
+/**
+ * Bodies for one loaded snapshot of the collection. Its owner replaces it when
+ * the collection changes, so what it has read stays good for as long as it lives.
+ */
+export class CollectionBodies {
+  /** Parsed annotations by path; null for one with neither a quotation nor a note. */
+  private readonly highlights = new Map<string, SourceAnnotation | null>();
+  private readonly sources = new Map<string, CollectionCache<SourceAnnotation[]>>();
+  private readonly everything = new CollectionCache<ReadonlyMap<string, SourceAnnotation[]>>();
+  constructor(private readonly store: () => CollectionStore, private readonly read: ReadSelected, private readonly readAnnotations: ReadAnnotationBodies) {}
+
+  /** Reads the bodies still missing, and nothing when there are none. */
+  private async hydrate(wanted: ReadonlyMap<string, AnnotationMetadata>, everything: boolean): Promise<Result<void>> {
+    const missing = new Map([...wanted].filter(([path]) => !this.highlights.has(path)));
+    if (!missing.size) return ok(undefined);
+    const bodies = await this.readAnnotations(missing, everything);
+    if (!bodies.ok) return bodies;
+    for (const [path, entry] of missing) {
+      const body = bodies.value.get(path);
+      if (body !== undefined) this.highlights.set(path, annotationFromBody(path, entry.source, entry.locator, body));
+    }
+    return ok(undefined);
   }
-  clear(): void { this.comments.clear(); this.sources.clear(); }
+  private loaded(group: ReadonlyMap<string, AnnotationMetadata>): SourceAnnotation[] {
+    return [...group.keys()].flatMap((path) => { const a = this.highlights.get(path); return a ? [a] : []; });
+  }
 
   annotationsForSource(path: string): Promise<Result<SourceAnnotation[]>> {
     let cache = this.sources.get(path);
     if (!cache) this.sources.set(path, cache = new CollectionCache());
     return cache.load(async () => {
-      const selected = new Map(this.store().annotationsForSource(path));
-      const loaded = await this.read(selected);
-      if (!loaded.ok) return loaded;
-      return ok(loaded.value.flatMap((row) => {
-        const entry = selected.get(row.path);
-        const a = entry && sourceAnnotation(row.path, row.contractFields, row.body ?? "");
-        return a ? [a] : [];
-      }));
+      const group = new Map(this.store().annotationsForSource(path));
+      const read = await this.hydrate(group, false);
+      return read.ok ? ok(this.loaded(group)) : read;
+    });
+  }
+  /** Every annotated source's annotations, by the source's path. */
+  allAnnotations(): Promise<Result<ReadonlyMap<string, SourceAnnotation[]>>> {
+    return this.everything.load(async () => {
+      const groups = [...this.store().annotationsBySource].map(([source, group]) => [source, new Map(group)] as const);
+      const read = await this.hydrate(new Map(groups.flatMap(([, group]) => [...group])), true);
+      if (!read.ok) return read;
+      const all = new Map<string, SourceAnnotation[]>();
+      for (const [source, group] of groups) {
+        const annotations = this.loaded(group);
+        if (annotations.length) all.set(source, annotations);
+      }
+      return ok(all);
     });
   }
   async commentsForScope(scope?: readonly string[]): Promise<Result<CommentRecord[]>> {
     const store = this.store();
     const wanted = new Map([...store.commentScope(scope)].map((p) => [p, store.comments.get(p)!]));
-    const missing = new Map([...wanted].filter(([p]) => !this.comments.has(p)));
-    const bodies = await this.read(missing);
+    const bodies = await this.read(wanted);
     if (!bodies.ok) return bodies;
-    for (const row of bodies.value) {
-      const entry = wanted.get(row.path);
-      // Reset or a path update during a read must not cache an old body.
-      if (!entry || entry !== this.store().comments.get(row.path)) continue;
-      const comment = commentFromRecord(row.path, row.contractFields, row.body ?? "");
-      if (comment) this.comments.set(row.path, comment);
-    }
-    return ok([...wanted.keys()].flatMap((p) => { const c = this.comments.get(p); return c ? [c] : []; }));
+    return ok(bodies.value.flatMap((row) => {
+      const comment = wanted.has(row.path) ? commentFromRecord(row.path, row.contractFields, row.body ?? "") : null;
+      return comment ? [comment] : [];
+    }));
   }
 }

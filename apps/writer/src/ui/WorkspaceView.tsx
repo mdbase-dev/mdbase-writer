@@ -961,6 +961,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       cited={stats.cited}
       atCursor={citedAtCursor}
       loadAnnotations={workspace.annotationsForSource}
+      loadAllAnnotations={workspace.allAnnotations}
       annotationVersion={snap.annotationVersion}
       loading={snap.libraryLoad.phase === "loading"}
       unavailable={snap.libraryLoad.phase === "failed"}

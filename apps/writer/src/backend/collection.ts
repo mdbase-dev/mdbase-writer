@@ -1,6 +1,6 @@
 // Collection semantics, independent of queries, watches and record sessions.
 import type { JsonObject } from "@mdbase-dev/sdk";
-import { annotationSourceLink } from "@mdbase-writer/core/annotations";
+import { annotationLocator, annotationSourceLink } from "@mdbase-writer/core/annotations";
 import { commentFromRecord, linkPath, personKey, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { PathIndex, pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
 import { fail, libraryEntry, ok, type CollectionDelta, type CollectionIndex, type LibraryEntry, type ManuscriptSummary, type UnavailableType } from "./types.js";
@@ -58,7 +58,11 @@ export interface CollectionRow {
   readonly contractFields?: Partial<Record<Domain, JsonObject>>;
   readonly modified?: string;
 }
-export interface AnnotationMetadata { readonly path: string; readonly type: string; readonly source: string; readonly fields: Readonly<Record<string, string>> }
+export interface AnnotationMetadata {
+  readonly path: string; readonly type: string; readonly source: string; readonly fields: Readonly<Record<string, string>>;
+  /** Reader's locator label ("p. 12"), when the annotation has one. */
+  readonly locator?: string;
+}
 export interface CommentMetadata { readonly type: string; readonly fields: Readonly<Record<string, string>>; readonly comment: Pick<CommentRecord, "document" | "inReplyTo"> }
 export interface StoreDelta extends CollectionDelta {
   /** Null means source membership changed: previously ambiguous links may now resolve. */
@@ -205,7 +209,8 @@ export class CollectionStore {
         }
         case "annotation": {
           const target = fields["source"];
-          next.annotation = { path: row.path, type: binding.name, fields: binding.fields, source: typeof target === "string" ? annotationSourceLink(target) ?? "" : "" };
+          const locator = annotationLocator(fields);
+          next.annotation = { path: row.path, type: binding.name, fields: binding.fields, source: typeof target === "string" ? annotationSourceLink(target) ?? "" : "", ...(locator ? { locator } : {}) };
           break;
         }
         case "comment": {
@@ -298,7 +303,8 @@ export class CollectionStore {
   private set<T>(map: Map<string, T>, path: string, value: T | undefined): void {
     if (value === undefined) map.delete(path); else if (!equal(map.get(path), value)) map.set(path, value);
   }
-  annotationsForSource(path: string): ReadonlyMap<string, AnnotationMetadata> {
+  /** Every annotated source's annotations, by the source's path. */
+  get annotationsBySource(): ReadonlyMap<string, ReadonlyMap<string, AnnotationMetadata>> {
     if (!this.annotationGroups) {
       this.annotationGroups = new Map();
       for (const a of this.annotations.values()) {
@@ -308,13 +314,15 @@ export class CollectionStore {
         this.annotationGroups.get(target)!.set(a.path, a);
       }
     }
-    return this.annotationGroups.get(path) ?? new Map();
+    return this.annotationGroups;
+  }
+  annotationsForSource(path: string): ReadonlyMap<string, AnnotationMetadata> {
+    return this.annotationsBySource.get(path) ?? new Map();
   }
   /** How many annotations each annotated source has, by the source's path. */
   annotationCounts(): ReadonlyMap<string, number> {
-    this.annotationsForSource("");
     const counts = new Map<string, number>();
-    for (const [source, group] of this.annotationGroups ?? []) if (group.size) counts.set(source, group.size);
+    for (const [source, group] of this.annotationsBySource) if (group.size) counts.set(source, group.size);
     return counts;
   }
   commentScope(scope?: readonly string[]): ReadonlySet<string> {
