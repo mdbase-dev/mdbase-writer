@@ -1133,6 +1133,8 @@ export class ManuscriptWorkspace {
   }
 
   annotationsForSource = (path: string): ReturnType<WriterBackend["annotationsForSource"]> => this.backend.annotationsForSource(path);
+  /** How many annotations each source has; a backend that cannot count them reports none. */
+  annotationCounts = (): NonNullable<ReturnType<NonNullable<WriterBackend["annotationCounts"]>>> => this.backend.annotationCounts?.() ?? Promise.resolve(ok(new Map<string, number>()));
 
   /** Independent of preview timing: discover and await all embeds, styles and images. */
   private async preflight<T extends AssemblyInspection>(inspect: (input: AssemblyInput) => T, signal?: AbortSignal) {

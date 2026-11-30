@@ -665,6 +665,15 @@ export class NativeWriterBackend implements WriterBackend {
       return result;
     });
   }
+  annotationCounts(): Promise<Result<ReadonlyMap<string, number>>> {
+    return this.safelyReadResult(async () => {
+      const metadata = await this.metadata();
+      const links = await metadata.loadAnnotationSources();
+      if (!links.ok) return links;
+      const counts = metadata.store.annotationCounts(); this.check(metadata.generation);
+      return ok(counts);
+    });
+  }
   annotationsForSource(path: string): Promise<Result<SourceAnnotation[]>> {
     return this.safelyReadResult(async () => {
       const metadata = await this.metadata();

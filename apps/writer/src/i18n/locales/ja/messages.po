@@ -122,6 +122,10 @@ msgstr "{at}: この章は削除されました。離れる前にローカルの
 msgid "{commentsTitle} ({0})"
 msgstr "{commentsTitle}（{0}）"
 
+#: src/ui/SourcesPanel.tsx
+msgid "{highlights, plural, one {# highlight} other {# highlights}}"
+msgstr "{highlights, plural, other {ハイライト # 件}}"
+
 #: src/editor/insight.ts
 msgid "{MOD_LABEL}-click to show in Sources"
 msgstr "{MOD_LABEL}-クリックで資料に表示"
@@ -269,6 +273,11 @@ msgstr "タイプのないノートに原稿タイプを追加します。本文
 #: src/ui/Settings.tsx
 msgid "Affiliation"
 msgstr "所属"
+
+#. Filter: list every source in the library
+#: src/ui/SourcesPanel.tsx
+msgid "All"
+msgstr "すべて"
 
 #: src/ui/WorkspaceView.tsx
 msgid "All manuscripts"
@@ -1042,6 +1051,10 @@ msgid "Insert a citation, footnote, cross-reference, figure, table or equation (
 msgstr "引用、脚注、相互参照、図、表、数式を挿入（または本文で / を入力）"
 
 #: src/ui/SourcesPanel.tsx
+msgid "Insert note"
+msgstr "メモを挿入"
+
+#: src/ui/SourcesPanel.tsx
 msgid "Insert quotation"
 msgstr "引用文を挿入"
 
@@ -1499,6 +1512,10 @@ msgstr "サインインを開く"
 msgid "Open the mdbase tab again"
 msgstr "mdbaseのタブをもう一度開いてください"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Open this highlight in Reader"
+msgstr "このハイライトを Reader で開く"
+
 #: src/editor/chapter-cards.ts
 msgid "Open this passage in Reader"
 msgstr "この箇所をReaderで開く"
@@ -1654,6 +1671,15 @@ msgstr "問題"
 #: src/ui/Home.tsx
 msgid "Progress to the word goal"
 msgstr "単語数目標への進捗"
+
+#. Button: insert this highlighted passage as a quotation
+#: src/ui/SourcesPanel.tsx
+msgid "Quote"
+msgstr "引用文"
+
+#: src/ui/SourcesPanel.tsx
+msgid "Quoted in "
+msgstr "引用文の箇所："
 
 #: src/i18n/diagnostics.ts
 msgid "Raw HTML is not rendered in PDF output."
@@ -2051,6 +2077,10 @@ msgstr "出典を読み込めませんでした：{0}"
 msgid "Sources not set up"
 msgstr "出典未設定"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Sources to list"
+msgstr "表示する資料"
+
 #: src/ui/Home.tsx
 msgid "Sources."
 msgstr "出典。"
@@ -2251,6 +2281,10 @@ msgstr "このコレクションに問題があります。mdbase で開いて�
 msgid "This collection view could not be opened. Choose another collection from the bar above, or reload to retry."
 msgstr "このコレクションビューを開けませんでした。上のバーから別のコレクションを選択するか、再読み込みして再試行してください。"
 
+#: src/ui/SourcesPanel.tsx
+msgid "This collection's highlights were saved by a newer mdbase Reader than this Writer can read. Reload Writer to update it."
+msgstr "このコレクションのハイライトは、この Writer が読み取れるものより新しい mdbase Reader で保存されています。Writer を再読み込みして更新してください。"
+
 #. placeholder {0}: current.path
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "This deletes {0} from this collection. This cannot be undone here."
@@ -2403,6 +2437,10 @@ msgstr "同期待ち"
 #: src/editor/search-panel.ts
 msgid "Whole words"
 msgstr "単語全体"
+
+#: src/ui/SourcesPanel.tsx
+msgid "With highlights"
+msgstr "ハイライトあり"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Word (DOCX)"

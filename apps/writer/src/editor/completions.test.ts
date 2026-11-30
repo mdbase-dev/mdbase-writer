@@ -26,7 +26,8 @@ describe("citation completion", () => {
   it("offers sources first in brackets, cited ones first, with their titles", () => {
     const options = complete("As argued [@ag").options;
     expect(options.map((o) => o.label)).toEqual(["agambenPotentialities99", "agambenBartleby99", "sec-agamben"]);
-    expect(options[1]?.detail).toBe("Agamben, 1999 · Bartleby, or On Contingency");
+    expect(options[1]?.displayLabel).toBe("Agamben, 1999");
+    expect(options[1]?.detail).toBe("Bartleby, or On Contingency · @agambenBartleby99");
   });
 
   it("offers cross-references first after a bare @", () => {

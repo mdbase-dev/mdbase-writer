@@ -116,8 +116,29 @@ describe("native Writer domain backend", () => {
     const backend = new NativeWriterBackend(connection, {collectionName: "Highlights", signal: new AbortController().signal});
     try {
       expect(await backend.annotationPaths()).toEqual({ok: true, value: [highlight]});
+      const counts = await backend.annotationCounts();
+      expect(counts.ok && [...counts.value]).toEqual([[source, 1]]);
+      expect(backend.setupStatus).toMatchObject({annotations: true, annotationsUnread: false});
       expect(await backend.annotationsForSource(source)).toMatchObject({ok: true, value: [{path: highlight, quote: "A passage", locator: "p. 6"}]});
       expect(queried.mock.calls.filter(([contract]) => contract.id === annotationContracts[0].id).map(([contract]) => contract.version)).toEqual([implemented]);
+    } finally {
+      backend.dispose();
+      await app.close();
+    }
+  });
+
+  it("says when a collection keeps its highlights in a version of Reader's format it does not read", async () => {
+    const source = "sources/paper.md";
+    const app = await createDemoApp({name: "Highlights", contracts: demoContracts.map(contract => contract.id === annotationContracts[0].id ? {...contract, version: "9.0.0"} : contract), records: [
+      demoRecord(source, {type: "reader-source", title: "Paper", csl: {id: "paper", type: "book"}}, ""),
+      demoRecord("annotations/one.md", {type: "reader-annotation", source: "[[sources/paper]]"}, "> A passage"),
+    ]});
+    const connection = app.mdbase.connection(app.client().collection)!;
+    const backend = new NativeWriterBackend(connection, {collectionName: "Highlights", signal: new AbortController().signal});
+    try {
+      expect(await backend.annotationPaths()).toEqual({ok: true, value: []});
+      expect(await backend.annotationsForSource(source)).toEqual({ok: true, value: []});
+      expect(backend.setupStatus).toMatchObject({annotations: false, annotationsUnread: true});
     } finally {
       backend.dispose();
       await app.close();
@@ -185,7 +206,7 @@ describe("native Writer domain backend", () => {
       {path: "manuscripts/second.md", title: "Second", template: "thesis", style: "chicago-author-date", modified: "2026-02-01T00:00:00.000Z"},
     ]});
     expect(byRecentlyEdited(manuscripts.ok ? manuscripts.value : []).map(m => m.path)).toEqual(["manuscripts/second.md", "manuscripts/original.md"]);
-    expect(h.backend.setupStatus).toEqual({sources: true, annotations: false, comments: true});
+    expect(h.backend.setupStatus).toEqual({sources: true, annotations: false, comments: true, annotationsUnread: false});
     expect(describeSpy).toHaveBeenCalledTimes(1);
     expect(queryContract).toHaveBeenCalledTimes(1);
     expect(queryContract).toHaveBeenCalledWith({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2"}, expect.objectContaining({pageSize: 200, signal: expect.any(AbortSignal)}));
