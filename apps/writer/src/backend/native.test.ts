@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MdbaseError, MdbasePeopleClient, type Change, type ChangesWatch, type DescribeResult, type MdbaseApplicationConnection, type MdbaseClient } from "@mdbase-dev/sdk";
 import { MemoryReplica, type MemoryContract } from "@mdbase-dev/sdk/testing";
 import manifest from "../generated/mdbase-app.json";
-import { createDemoApp, demoRecord } from "./demo-fixture.js";
+import { annotationContracts } from "./collection.js";
+import { createDemoApp, demoContracts, demoRecord } from "./demo-fixture.js";
 import { NativeWriterBackend } from "./native.js";
 import { nativeObject, nativeWriterSchema } from "./native-schema.js";
 import { byRecentlyEdited } from "../ui/names.js";
@@ -84,6 +85,39 @@ describe("native Writer domain backend", () => {
       const results = await Promise.all([backend.annotationsForSource(source), backend.annotationsForSource(source)]);
       for (const result of results) expect(result).toMatchObject({ok: true, value: [{path: highlight, quote: "A passage"}]});
       expect(attempts).toBe(2);
+    } finally {
+      backend.dispose();
+      await app.close();
+    }
+  });
+
+  // Reader moves its annotation type to the newest contract version and leaves
+  // the older contract file declared; a collection Reader has not opened since
+  // still implements the older one. Highlights load in both.
+  it.each([
+    {name: "the newest annotation contract beside an older one no type implements", implemented: annotationContracts[0].version, declaredOnly: annotationContracts[1].version},
+    {name: "only an older annotation contract", implemented: annotationContracts[1].version, declaredOnly: undefined},
+  ])("reads highlights from a collection with $name", async ({implemented, declaredOnly}) => {
+    const source = "sources/paper.md";
+    const highlight = "annotations/one.md";
+    const app = await createDemoApp({name: "Highlights", contracts: demoContracts.map(contract => contract.id === annotationContracts[0].id ? {...contract, version: implemented} : contract), records: [
+      demoRecord(source, {type: "reader-source", title: "Paper", csl: {id: "paper", type: "book"}}, ""),
+      demoRecord(highlight, {type: "reader-annotation", source: "[[sources/paper|Paper]]", locator: {label: "p. 6"}}, "> A passage"),
+    ]});
+    const connection = app.mdbase.connection(app.client().collection)!;
+    const describe = connection.records.describe.bind(connection.records);
+    vi.spyOn(connection.records, "describe").mockImplementation(async (...args) => {
+      const catalog = await describe(...args);
+      const annotation = catalog.contracts.find(contract => contract.id === annotationContracts[0].id)!;
+      expect(annotation.version).toBe(implemented);
+      return declaredOnly ? {...catalog, contracts: [{...annotation, version: declaredOnly, implementedBy: []}, ...catalog.contracts]} : catalog;
+    });
+    const queried = vi.spyOn(connection.records, "queryContract");
+    const backend = new NativeWriterBackend(connection, {collectionName: "Highlights", signal: new AbortController().signal});
+    try {
+      expect(await backend.annotationPaths()).toEqual({ok: true, value: [highlight]});
+      expect(await backend.annotationsForSource(source)).toMatchObject({ok: true, value: [{path: highlight, quote: "A passage", locator: "p. 6"}]});
+      expect(queried.mock.calls.filter(([contract]) => contract.id === annotationContracts[0].id).map(([contract]) => contract.version)).toEqual([implemented]);
     } finally {
       backend.dispose();
       await app.close();

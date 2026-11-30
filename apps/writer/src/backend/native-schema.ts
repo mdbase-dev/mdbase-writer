@@ -1,6 +1,6 @@
 import type { DescribeResult, JsonValue, JsonObject } from "@mdbase-dev/sdk";
 import manifest from "../generated/mdbase-app.json";
-import { annotationContract, CollectionSchema, domainContract, unavailableTypeMessage, type Domain, type WriterSchemaDescription } from "./collection.js";
+import { annotationContracts, CollectionSchema, domainContract, unavailableTypeMessage, type Domain, type WriterSchemaDescription } from "./collection.js";
 import type { UnavailableType } from "./types.js";
 
 const DOMAINS: readonly Domain[] = ["manuscript", "source", "annotation", "comment", "person"];
@@ -57,15 +57,16 @@ export function nativeWriterSchema(catalog: DescribeResult): CollectionSchema {
       throw new Error("This collection does not have Writer's exact native contracts.");
     }
   }
-  const supported = new Map([...required.map(contract => [contract.id, contract.version] as const),
-    [annotationContract.id, annotationContract.version], ["mdbase.person", "2.0.0"]]);
+  // Versions Writer reads for each contract, newest first.
+  const supported = new Map<string, readonly string[]>([...required.map(contract => [contract.id, [contract.version]] as const),
+    [annotationContracts[0].id, annotationContracts.map(contract => contract.version)], ["mdbase.person", ["2.0.0"]]]);
   // An error-level issue on one of Writer's own type definitions makes only
   // that type unavailable. Issues elsewhere never hide Writer's records.
   const broken = new Set(catalog.issues.filter(issue => issue.severity === "error").map(issue => issuePath(issue.details)).filter(path => path !== null));
   const unavailableTypes: (UnavailableType & {domain: Domain})[] = [];
-  const contracts: WriterSchemaDescription["contracts"] = catalog.contracts
-    .filter(contract => supported.get(contract.id) === contract.version && contract.contractType === "record")
-    .map(contract => ({id: contract.id, implementations: contract.implementedBy.flatMap(name => {
+  const declared = catalog.contracts
+    .filter(contract => supported.get(contract.id)?.includes(contract.version) && contract.contractType === "record")
+    .map(contract => ({id: contract.id, version: contract.version, implementations: contract.implementedBy.flatMap(name => {
       const type = catalog.types.find(candidate => candidate.name === name);
       const bindings = type?.implements.filter(binding => binding.contract === contract.id && binding.version === contract.version) ?? [];
       const binding = bindings[0];
@@ -77,6 +78,11 @@ export function nativeWriterSchema(catalog: DescribeResult): CollectionSchema {
       }
       return [{typeName: type.name, fields: binding.fields}];
     })}));
+  // A collection can declare several versions of a contract while its types
+  // implement one. Read the version that has a usable type, newest first.
+  const rank = (contract: (typeof declared)[number]) => (contract.implementations.length ? 0 : supported.get(contract.id)!.length) + supported.get(contract.id)!.indexOf(contract.version);
+  const contracts: WriterSchemaDescription["contracts"] = [...new Set(declared.map(contract => contract.id))]
+    .map(id => declared.filter(contract => contract.id === id).sort((a, b) => rank(a) - rank(b))[0]!);
   const schema = new CollectionSchema({contracts, unavailableTypes});
   const manuscripts = schema.bindings("manuscript", true);
   if (!manuscripts.ok && !schema.unavailableMessage("manuscript")) throw new Error(manuscripts.message);

@@ -65,7 +65,7 @@ export class DemoWriterBackend extends NativeWriterBackend {
 export async function createDemoApp(collection: TestAppCollection) {
   return createTestApp({
     declaration: { id: "writer.demo", name: "Writer demo", origin: "https://lab.mdbase-writer.pages.dev", environment: "lab", manifest },
-    collections: [{ ...collection, contracts: demoContracts }],
+    collections: [{ ...collection, contracts: collection.contracts ?? demoContracts }],
     people: [{ name: "Jordan Ellis", role: "owner" }],
   });
 }
