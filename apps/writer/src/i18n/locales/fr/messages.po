@@ -25,10 +25,9 @@ msgstr " · réinitialisée au rechargement"
 msgid " via mdbase Connect"
 msgstr " via mdbase Connect"
 
-#. placeholder {0}: highlightIndex.pending
 #: src/ui/SourcesPanel.tsx
-msgid "· searching {0} more"
-msgstr "· recherche de {0} autres en cours"
+msgid "· searching…"
+msgstr "· recherche en cours…"
 
 #: src/ui/CompareDialog.tsx
 msgid "(passage removed)"
@@ -1006,7 +1005,7 @@ msgid "In {0}{1}{2}{3}{4}{5}"
 msgstr "Dans {0}{1}{2}{3}{4}{5}"
 
 #. placeholder {0}: inHighlights.length
-#. placeholder {1}: highlightIndex.pending > 0 && <span className="heading-count"><Trans>· searching {highlightIndex.pending} more</Trans></span>
+#. placeholder {1}: allHighlights.pending && <span className="heading-count"><Trans>· searching…</Trans></span>
 #: src/ui/SourcesPanel.tsx
 msgid "In highlights <0>{0}</0>{1}"
 msgstr "Dans les surlignages <0>{0}</0>{1}"

@@ -22,11 +22,12 @@ const notes: Record<string, SourceAnnotation[]> = {
   [reefs.path]: [{ path: "annotations/3.md", source: reefs.path, quote: null, note: "Compare the worms of the mould.", locator: "chap. 5" }],
 };
 const loadAnnotations = async (path: string) => ok(notes[path] ?? []);
+const loadAllAnnotations = async () => ok(new Map(Object.entries(notes)));
 const loadCounts = async () => ok(new Map([[worms.path, 2], [reefs.path, 1]]));
 
 function show(props: Partial<Parameters<typeof SourcesPanel>[0]> = {}) {
   const onInsert = vi.fn();
-  render(<SourcesPanel library={[worms, reefs, earth]} cited={new Map([["reefs", 2]])} loadAnnotations={loadAnnotations} loadCounts={loadCounts} canInsert onInsert={onInsert} onStepCitation={vi.fn()} {...props} />);
+  render(<SourcesPanel library={[worms, reefs, earth]} cited={new Map([["reefs", 2]])} loadAnnotations={loadAnnotations} loadAllAnnotations={loadAllAnnotations} loadCounts={loadCounts} canInsert onInsert={onInsert} onStepCitation={vi.fn()} {...props} />);
   return onInsert;
 }
 
@@ -107,4 +108,39 @@ it("says when the highlights are in a newer format than it reads, and points to 
   expect(await screen.findByText(/saved by a newer mdbase Reader/)).toBeTruthy();
   fireEvent.change(screen.getByRole("searchbox", { name: "Find a source" }), { target: { value: "nothing like this" } });
   expect(screen.getByText(/Nothing matches “nothing like this”/)).toBeTruthy();
+});
+
+it("reads a library's highlights once the panel shows, and opens its sources from them", async () => {
+  const one = vi.fn(loadAnnotations), all = vi.fn(loadAllAnnotations);
+  show({ loadAnnotations: one, loadAllAnnotations: all });
+  await vi.waitFor(() => expect(all).toHaveBeenCalledTimes(1));
+  fireEvent.click(await screen.findByRole("button", { name: /^Darwin, 1881/ }));
+  expect(within(await screen.findByRole("list", { name: "Highlights from Reader" })).getAllByRole("listitem")).toHaveLength(2);
+  // A source with no highlights says so without a read of its own.
+  fireEvent.click(screen.getByRole("button", { name: /^Stewart, 2004/ }));
+  expect(await screen.findByText("No annotations on this source.")).toBeTruthy();
+  expect(one).not.toHaveBeenCalled();
+  expect(all).toHaveBeenCalledTimes(1);
+});
+
+it("reads a source's own highlights when the library's cannot be read together", async () => {
+  const one = vi.fn(loadAnnotations);
+  show({ loadAnnotations: one, loadAllAnnotations: async () => ({ ok: false, message: "offline" }) });
+  fireEvent.click(await screen.findByRole("button", { name: /^Darwin, 1881/ }));
+  expect(within(await screen.findByRole("list", { name: "Highlights from Reader" })).getAllByRole("listitem")).toHaveLength(2);
+  expect(one).toHaveBeenCalledWith(worms.path);
+});
+
+it("reads ahead only the manuscript's sources in a very large library, and the rest for a search", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const one = vi.fn(loadAnnotations), all = vi.fn(loadAllAnnotations);
+  show({ loadAnnotations: one, loadAllAnnotations: all, loadCounts: async () => ok(new Map([[worms.path, 6_000], [reefs.path, 1]])) });
+  await vi.waitFor(() => expect(one).toHaveBeenCalledWith(reefs.path));
+  expect(one).toHaveBeenCalledTimes(1);
+  expect(all).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("searchbox", { name: "Find a source" }), { target: { value: "plough" } });
+  await vi.advanceTimersByTimeAsync(800);
+  expect(await within(await screen.findByRole("list", { name: /In highlights/ })).findAllByRole("listitem")).toHaveLength(1);
+  expect(all).toHaveBeenCalledTimes(1);
+  expect(one).toHaveBeenCalledTimes(1);
 });

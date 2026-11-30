@@ -127,6 +127,106 @@ describe("native Writer domain backend", () => {
     }
   });
 
+  it("reads each highlight of a source once, and again only after that highlight changes", async () => {
+    const paper = "sources/paper.md", other = "sources/other.md";
+    const app = await createDemoApp({name: "Highlights", records: [
+      demoRecord(paper, {type: "reader-source", title: "Paper", csl: {id: "paper", type: "book"}}, ""),
+      demoRecord(other, {type: "reader-source", title: "Other", csl: {id: "other", type: "book"}}, ""),
+      demoRecord("annotations/h1.md", {type: "reader-annotation", source: "[[sources/paper|Paper]]", locator: {label: "p. 6"}}, "> First passage\n\nA note"),
+      demoRecord("annotations/h2.md", {type: "reader-annotation", source: "[[sources/paper]]"}, "> Second passage"),
+      demoRecord("annotations/h3.md", {type: "reader-annotation", source: "[[sources/paper]]"}, "> Third passage"),
+      demoRecord("annotations/h4.md", {type: "reader-annotation", source: "[[sources/other]]"}, "> Elsewhere"),
+    ]});
+    const connection = app.mdbase.connection(app.client().collection)!;
+    const backend = new NativeWriterBackend(connection, {collectionName: "Highlights", signal: new AbortController().signal});
+    const get = vi.spyOn(connection.records, "get"), getContract = vi.spyOn(connection.records, "getContract");
+    const quotes = async (source: string) => {
+      const result = await backend.annotationsForSource(source);
+      if (!result.ok) throw new Error(result.message);
+      return result.value.map(annotation => annotation.quote);
+    };
+    try {
+      expect(await backend.annotationsForSource(paper)).toEqual({ok: true, value: [
+        {path: "annotations/h1.md", source: "sources/paper.md", quote: "First passage", note: "A note", locator: "p. 6"},
+        {path: "annotations/h2.md", source: "sources/paper.md", quote: "Second passage", note: ""},
+        {path: "annotations/h3.md", source: "sources/paper.md", quote: "Third passage", note: ""},
+      ]});
+      // One read per highlight; its fields came with the query that grouped them.
+      expect(get).toHaveBeenCalledTimes(3);
+      expect(getContract).not.toHaveBeenCalled();
+      expect(await quotes(paper)).toHaveLength(3);
+      expect(get).toHaveBeenCalledTimes(3);
+
+      // Another record changing reloads the collection, and no highlight is read again.
+      const changed = vi.fn(); backend.onCollectionChange(changed);
+      app.replica().editElsewhere(other, {body: "A new abstract\n"});
+      await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+      get.mockClear();
+      expect(await quotes(paper)).toEqual(["First passage", "Second passage", "Third passage"]);
+      expect(get).not.toHaveBeenCalled();
+
+      // A highlight that changed is the only one read again.
+      changed.mockClear();
+      app.replica().editElsewhere("annotations/h2.md", {body: "> Second passage, corrected"});
+      await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+      await vi.waitFor(async () => expect(await quotes(paper)).toEqual(["First passage", "Second passage, corrected", "Third passage"]));
+      expect(get.mock.calls.length).toBeGreaterThanOrEqual(1);
+      get.mockClear();
+      expect(await quotes(paper)).toHaveLength(3);
+      expect(await quotes(other)).toEqual(["Elsewhere"]);
+      expect(get).toHaveBeenCalledTimes(1);
+    } finally {
+      backend.dispose();
+      await app.close();
+    }
+  });
+
+  it("reads every source's highlights in pages, and one by one when the pages stop early", async () => {
+    const sources = ["a", "b", "c"].map(key => `sources/${key}.md`);
+    const records = [
+      ...sources.map((path, index) => demoRecord(path, {type: "reader-source", title: `Source ${index}`, csl: {id: `s${index}`, type: "book"}}, "")),
+      ...Array.from({length: 150}, (_, index) => demoRecord(`annotations/${String(index).padStart(3, "0")}.md`, {type: "reader-annotation", source: `[[${sources[index % 2]!.replace(/\.md$/, "")}]]`}, `> Passage ${index}`)),
+      // A highlight on no known source is in no group, and its body is not kept.
+      demoRecord("annotations/stray.md", {type: "reader-annotation", source: "[[sources/missing]]"}, "> Stray"),
+    ];
+    for (const stale of [false, true]) {
+      const app = await createDemoApp({name: "Highlights", records});
+      const connection = app.mdbase.connection(app.client().collection)!;
+      const backend = new NativeWriterBackend(connection, {collectionName: "Highlights", signal: new AbortController().signal});
+      try {
+        expect((await backend.annotationCounts()).ok).toBe(true);
+        const get = vi.spyOn(connection.records, "get");
+        const pages = connection.records.pages.bind(connection.records);
+        const paged = vi.spyOn(connection.records, "pages").mockImplementation(async function* (query, options) {
+          // A changing collection ends each attempt's continuation after its first page.
+          let served = 0;
+          for await (const page of pages({...query, limit: 50}, options)) {
+            if (stale && served++ === 1) throw new MdbaseError({code: "invalid_request", reason: "cursor_stale", message: "The collection changed.", recovery: "retry"});
+            yield page;
+          }
+        });
+        const all = await backend.allAnnotations();
+        if (!all.ok) throw new Error(all.message);
+        expect([...all.value.keys()]).toEqual(sources.slice(0, 2));
+        expect(all.value.get(sources[0]!)!.map(annotation => annotation.quote)).toEqual(Array.from({length: 75}, (_, index) => `Passage ${index * 2}`));
+        expect(all.value.get(sources[1]!)).toHaveLength(75);
+        // Pages that stop are started again once; then the first page's fifty are in hand and the other hundred are read singly.
+        expect(paged).toHaveBeenCalledTimes(stale ? 2 : 1);
+        expect(paged.mock.calls[0]![0]).toMatchObject({types: ["reader-annotation"]});
+        expect(get).toHaveBeenCalledTimes(stale ? 100 : 0);
+        get.mockClear(); paged.mockClear();
+        expect(await backend.annotationsForSource(sources[0]!)).toMatchObject({ok: true, value: {length: 75}});
+        expect(await backend.allAnnotations()).toBe(all);
+        expect(get).not.toHaveBeenCalled();
+        expect(paged).not.toHaveBeenCalled();
+      } finally {
+        backend.dispose();
+        await app.close();
+        vi.restoreAllMocks();
+      }
+    }
+  });
+
   it("says when a collection keeps its highlights in a version of Reader's format it does not read", async () => {
     const source = "sources/paper.md";
     const app = await createDemoApp({name: "Highlights", contracts: demoContracts.map(contract => contract.id === annotationContracts[0].id ? {...contract, version: "9.0.0"} : contract), records: [

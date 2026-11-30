@@ -25,10 +25,9 @@ msgstr " · 重新加载时重置"
 msgid " via mdbase Connect"
 msgstr "，通过 mdbase Connect"
 
-#. placeholder {0}: highlightIndex.pending
 #: src/ui/SourcesPanel.tsx
-msgid "· searching {0} more"
-msgstr "· 另有 {0} 条正在搜索"
+msgid "· searching…"
+msgstr "· 正在搜索…"
 
 #: src/ui/CompareDialog.tsx
 msgid "(passage removed)"
@@ -1006,7 +1005,7 @@ msgid "In {0}{1}{2}{3}{4}{5}"
 msgstr "在 {0}{1}{2}{3}{4}{5} 中"
 
 #. placeholder {0}: inHighlights.length
-#. placeholder {1}: highlightIndex.pending > 0 && <span className="heading-count"><Trans>· searching {highlightIndex.pending} more</Trans></span>
+#. placeholder {1}: allHighlights.pending && <span className="heading-count"><Trans>· searching…</Trans></span>
 #: src/ui/SourcesPanel.tsx
 msgid "In highlights <0>{0}</0>{1}"
 msgstr "在高亮内容 <0>{0}</0>{1}"

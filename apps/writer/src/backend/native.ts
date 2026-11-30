@@ -4,7 +4,7 @@ import { isMdbaseError, type Change, type JsonObject, type MdbaseApplicationConn
 import { t } from "@lingui/core/macro";
 import { changeFields, commentFromRecord, commentPath, newCommentFields, type CommentChange, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { CollectionCache } from "./cache.js";
-import { CollectionBodies, type WriterBodyRow } from "./bodies.js";
+import { CollectionBodies, type ReadAnnotationBodies, type WriterBodyRow } from "./bodies.js";
 import { IndexDiagnostic, indexProblem, problemDetails, recordProblem, SnapshotChanged, staleContinuation } from "./index-problem.js";
 import { CollectionStore, commentContract, manuscriptContract, type Binding, type CollectionRow, type CollectionSchema, type Domain } from "./collection.js";
 import { NO_PEOPLE, peopleFromDirectory, type NewComment, type People } from "./comments.js";
@@ -36,6 +36,8 @@ interface RecordIdentity {
 }
 interface NativeMetadata {
   readonly loadAnnotationSources: () => Promise<Result<void>>;
+  /** What this snapshot has read of its annotations and comments. */
+  readonly bodies: CollectionBodies;
   readonly schema: CollectionSchema;
   readonly store: CollectionStore;
   readonly identities: ReadonlyMap<string, RecordIdentity>;
@@ -57,6 +59,12 @@ const RECORD_PAGE_SIZE = 1_000, RECORD_PAGE_FALLBACK = 500;
  * to show progress on Home. All domains halve the size if it exceeds budget. */
 const CONTRACT_PAGE_SIZES: Partial<Record<Domain, number>> = {manuscript: 200, source: 1_000, annotation: 1_000, comment: 1_000};
 const COLLECTION_DOMAINS = ["source", "comment", "person"] as const;
+/** Annotations read with their bodies per page when the whole collection's are
+ * wanted. The producer bounds a page by its records' source bytes, so this is
+ * smaller than a metadata page; a refused page is asked for again at half. */
+const ANNOTATION_BODY_PAGE = 250;
+/** Below this page size, or with this few bodies missing, each is read by itself. */
+const ANNOTATION_BODY_PAGE_MIN = 16, ANNOTATION_BODY_PAGED_FROM = 64;
 /** Pauses before each further account check after a transient failure. */
 const PEOPLE_RETRY_MS = [250, 1_000, 3_000];
 /** A load the collection changed under starts again from its first page once the
@@ -131,6 +139,11 @@ export class NativeWriterBackend implements WriterBackend {
   /** The page size each domain's contract metadata last loaded at, so a reload
    * does not repeat the refused sizes. */
   private readonly contractPageSizes = new Map<Domain, number>();
+  private annotationBodyPage = ANNOTATION_BODY_PAGE;
+  /** Annotation bodies by record ID, each good for the revision it was read at.
+   * They outlive a reload of the collection, which most often follows a change
+   * to some other record, so only annotations that changed are read again. */
+  private readonly annotationBodies = new Map<string, {readonly revision: string; readonly body: string}>();
   /** Metadata restarts waiting for the next collection change. */
   private readonly changeWaiters = new Set<() => void>();
   /** Counts every change the watch delivers, so a restart can wait for a pause. */
@@ -426,6 +439,8 @@ export class NativeWriterBackend implements WriterBackend {
     // Saves during the load did not restart it. Each must be to a record the load
     // read, with the same identity and types; anything else was not quiet after all.
     const noteChanges = new Map<string, number>();
+    const current = new Map<string, string>();
+    for (const path of store.annotations.keys()) { const identity = identities.get(path); if (identity) current.set(identity.id, identity.revision); }
     for (const change of this.deferred) {
       const known = identities.get(change.path);
       if (known?.id !== change.id || known.noteTypes === undefined || !change.types || !sameTypes(known.noteTypes, change.types)) {
@@ -435,7 +450,9 @@ export class NativeWriterBackend implements WriterBackend {
       noteChanges.set(change.path, change.version);
     }
     this.deferred = [];
-    return this.cached = {schema, store, loadAnnotationSources, identities, files, generation, noteChanges};
+    for (const [id, held] of this.annotationBodies) if (current.get(id) !== held.revision) this.annotationBodies.delete(id);
+    const bodies = new CollectionBodies(() => store, selected => this.readBodies(selected, schema, store, identities, generation), this.annotationBodyReader(identities, generation));
+    return this.cached = {schema, store, loadAnnotationSources, bodies, identities, files, generation, noteChanges};
   }
   private async loadFileInventory(generation: number): Promise<Map<string, FileView>> {
     const files = new Map<string, FileView>();
@@ -642,26 +659,82 @@ export class NativeWriterBackend implements WriterBackend {
   annotationFields(path: string, types: readonly string[] = []): Readonly<Record<string, string>> {
     return this.cached?.store.annotations.get(path)?.fields ?? this.cachedSchema?.schema.annotationFields(types) ?? {};
   }
-  private bodies(metadata: NativeMetadata): CollectionBodies {
-    return new CollectionBodies(() => metadata.store, selected => this.safely(async () => {
+  private readBodies(selected: ReadonlyMap<string, {readonly type: string}>, schema: CollectionSchema, store: CollectionStore, identities: ReadonlyMap<string, RecordIdentity>, generation: number): Promise<Result<WriterBodyRow[]>> {
+    return this.safely(async () => {
       const rows: WriterBodyRow[] = [];
       for (const [path, entry] of selected) {
-        const identity = metadata.identities.get(path);
+        const identity = identities.get(path);
         if (!identity) throw new Error("Writer lost the original record identity.");
-        const record = await this.client.get(identity.id, {include: {body: true}, signal: this.signal}); this.check(metadata.generation);
+        const record = await this.client.get(identity.id, {include: {body: true}, signal: this.signal}); this.check(generation);
         if (record.id !== identity.id || record.path !== path || record.revision !== identity.revision || !record.types.includes(entry.type) || !readable(record)) throw new OperationMessage("Writer's selected record changed or is protected.");
-        const contract = metadata.store.comments.has(path) ? commentContract : metadata.schema.contract("annotation");
-        const projected = await this.contractRecord(record, {...contract, type: entry.type}, readable); this.check(metadata.generation);
+        const contract = store.comments.has(path) ? commentContract : schema.contract("annotation");
+        const projected = await this.contractRecord(record, {...contract, type: entry.type}, readable); this.check(generation);
         rows.push({path: record.path, types: record.types, contractFields: nativeObject(projected.fields), body: record.body ?? ""});
       }
       return rows;
-    }, "index"));
+    }, "index");
+  }
+  /** An annotation's fields were projected with the collection at the revision
+   * its identity records, so a body read at that revision completes it: one
+   * request each, several at a time, or whole pages when every annotation is wanted. */
+  private annotationBodyReader(identities: ReadonlyMap<string, RecordIdentity>, generation: number): ReadAnnotationBodies {
+    return (wanted, everything) => this.safely(async () => {
+      const bodies = new Map<string, string>();
+      const missing = new Map<string, string>();
+      for (const path of wanted.keys()) {
+        const identity = identities.get(path);
+        if (!identity) throw new Error("Writer lost the original record identity.");
+        const held = this.annotationBodies.get(identity.id);
+        if (held?.revision === identity.revision) bodies.set(path, held.body); else missing.set(path, identity.id);
+      }
+      const accept = (record: RecordView) => {
+        const identity = identities.get(record.path); const entry = wanted.get(record.path);
+        if (!entry || !missing.has(record.path)) return;
+        if (!identity || record.id !== identity.id || record.revision !== identity.revision || !record.types.includes(entry.type) || !readable(record)) throw new OperationMessage("Writer's selected record changed or is protected.");
+        const body = record.body ?? "";
+        this.annotationBodies.set(record.id, {revision: record.revision, body});
+        bodies.set(record.path, body); missing.delete(record.path);
+      };
+      if (everything && missing.size >= ANNOTATION_BODY_PAGED_FROM) await this.pageAnnotationBodies([...new Set([...wanted.values()].map(entry => entry.type))], generation, accept);
+      const rest = [...missing];
+      if (rest.length) {
+        const records = await this.client.readMany(rest.map(([, id]) => id), {include: {body: true}, signal: this.signal}); this.check(generation);
+        records.forEach((record, index) => {
+          if (record.path !== rest[index]![0]) throw new OperationMessage("Writer's selected record changed or is protected.");
+          accept(record);
+        });
+      }
+      return bodies;
+    }, "index");
+  }
+  /** Reads annotations of these types with their bodies, a page at a time. A
+   * continuation that ends early (the collection changed, as on any save) is
+   * started again once; after that, or from a producer that will not serve
+   * these pages, what is still missing is left to single reads. */
+  private async pageAnnotationBodies(types: string[], generation: number, accept: (record: RecordView) => void): Promise<void> {
+    let limit = this.annotationBodyPage, restarted = false;
+    for (;;) {
+      try {
+        for await (const page of this.client.pages({types, limit}, {include: {body: true}, signal: this.signal})) {
+          this.check(generation);
+          for (const record of page.records) accept(record);
+        }
+        this.annotationBodyPage = limit;
+        return;
+      } catch (error) {
+        if (!isMdbaseError(error)) throw error;
+        this.check(generation);
+        if (staleContinuation(error) && !restarted) restarted = true;
+        else if (error.code === "too_large" && limit > ANNOTATION_BODY_PAGE_MIN) limit = Math.ceil(limit / 2);
+        else return;
+      }
+    }
   }
   comments(scope?: readonly string[]): Promise<Result<CommentRecord[]>> {
     return this.safelyReadResult(async () => {
       const metadata = await this.metadata();
       this.available(metadata.schema, "comment");
-      const result = await this.bodies(metadata).commentsForScope(scope); this.check(metadata.generation);
+      const result = await metadata.bodies.commentsForScope(scope); this.check(metadata.generation);
       return result;
     });
   }
@@ -679,7 +752,16 @@ export class NativeWriterBackend implements WriterBackend {
       const metadata = await this.metadata();
       const links = await metadata.loadAnnotationSources();
       if (!links.ok) return links;
-      const result = await this.bodies(metadata).annotationsForSource(path); this.check(metadata.generation);
+      const result = await metadata.bodies.annotationsForSource(path); this.check(metadata.generation);
+      return result;
+    });
+  }
+  allAnnotations(): Promise<Result<ReadonlyMap<string, SourceAnnotation[]>>> {
+    return this.safelyReadResult(async () => {
+      const metadata = await this.metadata();
+      const links = await metadata.loadAnnotationSources();
+      if (!links.ok) return links;
+      const result = await metadata.bodies.allAnnotations(); this.check(metadata.generation);
       return result;
     });
   }
@@ -984,6 +1066,6 @@ export class NativeWriterBackend implements WriterBackend {
     this.signal.removeEventListener("abort", this.abort); this.stopWatchState(); this.watch();
     this.lifetime.abort(); if (this.ownedRecords) this.records.dispose();
     this.external.clear(); this.collection.clear(); this.manuscriptProgress.clear();
-    this.cachedSchema = undefined; this.cachedManuscripts = undefined; this.cached = undefined;
+    this.cachedSchema = undefined; this.cachedManuscripts = undefined; this.cached = undefined; this.annotationBodies.clear();
   }
 }

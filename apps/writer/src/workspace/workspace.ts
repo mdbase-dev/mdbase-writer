@@ -17,7 +17,7 @@ import { STYLES } from "@mdbase-writer/core/styles";
 
 import { NO_PEOPLE, type NewComment, type People } from "../backend/comments.js";
 import { indexProblem, recordProblem } from "../backend/index-problem.js";
-import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type WriterBackend } from "../backend/types.js";
+import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type SourceAnnotation, type WriterBackend } from "../backend/types.js";
 import { toLocal } from "../backend/comments.js";
 import { UserFacingError, errorMessage, fetchChecked, mapConcurrent } from "../async.js";
 import { DraftStore, draftPatch, type LocalDraft } from "./drafts.js";
@@ -1135,6 +1135,19 @@ export class ManuscriptWorkspace {
   annotationsForSource = (path: string): ReturnType<WriterBackend["annotationsForSource"]> => this.backend.annotationsForSource(path);
   /** How many annotations each source has; a backend that cannot count them reports none. */
   annotationCounts = (): NonNullable<ReturnType<NonNullable<WriterBackend["annotationCounts"]>>> => this.backend.annotationCounts?.() ?? Promise.resolve(ok(new Map<string, number>()));
+  /** Every source's annotations; a backend that cannot read them together is asked for each counted source's. */
+  allAnnotations = async (): Promise<Result<ReadonlyMap<string, SourceAnnotation[]>>> => {
+    if (this.backend.allAnnotations) return this.backend.allAnnotations();
+    const counts = await this.annotationCounts();
+    if (!counts.ok) return counts;
+    const all = new Map<string, SourceAnnotation[]>();
+    for (const source of counts.value.keys()) {
+      const annotations = await this.backend.annotationsForSource(source);
+      if (!annotations.ok) return annotations;
+      if (annotations.value.length) all.set(source, annotations.value);
+    }
+    return ok(all);
+  };
 
   /** Independent of preview timing: discover and await all embeds, styles and images. */
   private async preflight<T extends AssemblyInspection>(inspect: (input: AssemblyInput) => T, signal?: AbortSignal) {

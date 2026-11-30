@@ -161,6 +161,8 @@ export interface WriterBackend {
   annotationCounts?(): Promise<Result<ReadonlyMap<string, number>>>;
   /** Only this source's Reader annotations (including relative and bare source links). */
   annotationsForSource(path: string): Promise<Result<SourceAnnotation[]>>;
+  /** Every annotated source's Reader annotations, by the source's path, read together. */
+  allAnnotations?(): Promise<Result<ReadonlyMap<string, SourceAnnotation[]>>>;
   readFile(path: string): Promise<Result<Uint8Array>>;
   /** Stores a file (an image for a figure) at `path`, or at `path` numbered when that is taken; resolves to its path. */
   writeFile?(path: string, bytes: Uint8Array, mediaType?: string): Promise<Result<string>>;

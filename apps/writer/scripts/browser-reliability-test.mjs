@@ -221,11 +221,16 @@ try {
   await scenario("source annotations reject visibly, retry and invalidate while expanded", async (page) => {
     await open(page); await painted(page);
     await page.evaluate(() => {
-      const backend = window.writer.backend, original = backend.annotationsForSource.bind(backend);
+      const backend = window.writer.backend, original = backend.annotationsForSource.bind(backend), all = backend.allAnnotations.bind(backend);
       let attempts = 0;
       backend.annotationsForSource = async (path) => {
         if (attempts++ === 0) throw new Error("Temporary highlight read failure");
         return original(path);
+      };
+      // The panel reads every source's highlights when it shows; while that fails, a source reads its own.
+      backend.allAnnotations = async () => {
+        if (attempts < 2) throw new Error("Temporary highlight read failure");
+        return all();
       };
     });
     await page.getByRole("tab", { name: /Sources/ }).click();
