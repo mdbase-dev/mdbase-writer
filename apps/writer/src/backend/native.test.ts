@@ -867,9 +867,15 @@ describe("native Writer domain backend", () => {
   it("refuses unsupported contract projection without using raw comment fields as a fallback", async () => {
     const h = await fixture();
     const row = h.replica.seed({path: "comments/unsupported.md", types: ["native-comment"], frontmatter: {type: "native-comment", document: "manuscripts/original.md", motivation: "commenting", status: "open", created_at: "2026-06-10T12:00:00Z"}, body: "Unconfirmed contract text\n"});
-    const read = vi.spyOn(h.client, "getContract").mockRejectedValue(new MdbaseError({code: "upgrade_required", recovery: "upgrade", message: "Contract records unsupported", reason: "contract_records_unsupported"}));
-    expect(await h.backend.comments()).toEqual({ok: false, message: "Update mdbase Connect, then try again.", details: "upgrade_required: contract_records_unsupported"});
-    expect(read).toHaveBeenCalledWith(row.id, {id: "mdbase.comment", version: "1.0.0", type: "native-comment"}, {signal: expect.any(AbortSignal)});
+    // A comment's fields come only from the contract query that loads the collection.
+    const query = h.client.queryContract.bind(h.client);
+    const read = vi.spyOn(h.client, "queryContract").mockImplementation((contract, options) => contract.id === "mdbase.comment"
+      ? Promise.reject(new MdbaseError({code: "upgrade_required", recovery: "upgrade", message: "Contract records unsupported", reason: "contract_records_unsupported"}))
+      : query(contract, options));
+    const body = vi.spyOn(h.client, "get");
+    expect(await h.backend.comments()).toMatchObject({ok: false, message: "Update mdbase Connect, then try again.", details: "upgrade_required: contract_records_unsupported"});
+    expect(read).toHaveBeenCalledWith({id: "mdbase.comment", version: "1.0.0"}, expect.anything());
+    expect(body.mock.calls.some(([selector]) => selector === row.id)).toBe(false);
   });
   it("creates a mapped manuscript and chapter only after confirmed current native readback", async () => {
     const h = await fixture();
@@ -994,6 +1000,48 @@ describe("native Writer domain backend", () => {
     if (!created.ok) throw new Error(created.message);
     expect(created.value.createdBy).toBe("[[people/me]]");
     expect(await h.backend.people()).toMatchObject({signing: {kind: "linked"}});
+  });
+  it("reads each comment's body once, and again only after that comment changes", async () => {
+    const h = await fixture();
+    const scope = ["manuscripts/original.md"];
+    const comment = (name: string, text: string, extra: Record<string, string> = {}) => h.replica.seed({path: `comments/${name}.md`, types: ["native-comment"],
+      frontmatter: {type: "native-comment", document: "[[manuscripts/original]]", motivation: "commenting", status: "open", created_at: `2026-06-10T12:0${name.length}:00Z`, ...extra}, body: `${text}\n`});
+    comment("a", "First");
+    const second = comment("bb", "Second");
+    comment("ccc", "A reply", {in_reply_to: "[[comments/a]]"});
+    const get = vi.spyOn(h.client, "get"), getContract = vi.spyOn(h.client, "getContract");
+    const texts = async () => {
+      const result = await h.backend.comments(scope);
+      if (!result.ok) throw new Error(result.message);
+      return result.value.map(entry => entry.text);
+    };
+    // One read per comment; its fields came with the query that loaded the collection.
+    const [once, twice] = await Promise.all([texts(), texts()]);
+    expect(once).toEqual(["First", "Second", "A reply"]);
+    expect(twice).toEqual(once);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(getContract).not.toHaveBeenCalled();
+    expect(await texts()).toHaveLength(3);
+    expect(get).toHaveBeenCalledTimes(3);
+
+    // Another record changing reloads the collection, and no comment is read again.
+    const changed = vi.fn(); h.backend.onCollectionChange(changed);
+    h.replica.editElsewhere("manuscripts/original.md", {body: "Changed elsewhere\n"});
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    get.mockClear();
+    expect(await texts()).toEqual(["First", "Second", "A reply"]);
+    expect(get).not.toHaveBeenCalled();
+
+    // A comment that changed is the only one read again.
+    changed.mockClear();
+    h.replica.editElsewhere(second.path, {body: "Second, reworded\n"});
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    await vi.waitFor(async () => expect(await texts()).toEqual(["First", "Second, reworded", "A reply"]));
+    expect(get.mock.calls.map(([selector]) => selector)).toEqual([second.id]);
+    get.mockClear();
+    expect(await texts()).toHaveLength(3);
+    expect(get).not.toHaveBeenCalled();
+    expect(getContract).not.toHaveBeenCalled();
   });
   it("still refuses a held or conflicted comment body on a display read", async () => {
     const h = await fixture();

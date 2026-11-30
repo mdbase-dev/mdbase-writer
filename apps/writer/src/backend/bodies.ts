@@ -1,16 +1,14 @@
 // Lazy hydration on top of classified metadata. No discovery or watch ownership.
-import type { JsonObject } from "@mdbase-dev/sdk";
 import { annotationFromBody } from "@mdbase-writer/core/annotations";
 import { commentFromRecord, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { CollectionCache } from "./cache.js";
-import type { AnnotationMetadata, CollectionStore } from "./collection.js";
+import type { AnnotationMetadata, CollectionStore, CommentMetadata } from "./collection.js";
 import { ok, type Result, type SourceAnnotation } from "./types.js";
 
-export interface WriterBodyRow { readonly path: string; readonly types: readonly string[]; readonly contractFields: JsonObject; readonly body?: string }
-type ReadSelected = (metadata: ReadonlyMap<string, { readonly type: string }>) => Promise<Result<WriterBodyRow[]>>;
-/** The bodies of these annotations, by path. `everything` says the request is
- * for the whole collection's annotations, which a reader may fetch in pages. */
-export type ReadAnnotationBodies = (wanted: ReadonlyMap<string, AnnotationMetadata>, everything: boolean) => Promise<Result<ReadonlyMap<string, string>>>;
+/** The bodies of these annotations or comments, by path, each read as the
+ * type its metadata names. `everything` says the request is for all of the
+ * collection's records of the kind, which a reader may fetch in pages. */
+export type ReadBodies = (wanted: ReadonlyMap<string, { readonly type: string }>, everything: boolean) => Promise<Result<ReadonlyMap<string, string>>>;
 
 /**
  * Bodies for one loaded snapshot of the collection. Its owner replaces it when
@@ -21,13 +19,17 @@ export class CollectionBodies {
   private readonly highlights = new Map<string, SourceAnnotation | null>();
   private readonly sources = new Map<string, CollectionCache<SourceAnnotation[]>>();
   private readonly everything = new CollectionCache<ReadonlyMap<string, SourceAnnotation[]>>();
-  constructor(private readonly store: () => CollectionStore, private readonly read: ReadSelected, private readonly readAnnotations: ReadAnnotationBodies) {}
+  /** Parsed comments by path; null for a record that is not a usable comment. */
+  private readonly comments = new Map<string, CommentRecord | null>();
+  /** Comment reads take turns, so two that overlap read each body once. */
+  private commentReads: Promise<unknown> = Promise.resolve();
+  constructor(private readonly store: () => CollectionStore, private readonly read: ReadBodies) {}
 
   /** Reads the bodies still missing, and nothing when there are none. */
   private async hydrate(wanted: ReadonlyMap<string, AnnotationMetadata>, everything: boolean): Promise<Result<void>> {
     const missing = new Map([...wanted].filter(([path]) => !this.highlights.has(path)));
     if (!missing.size) return ok(undefined);
-    const bodies = await this.readAnnotations(missing, everything);
+    const bodies = await this.read(missing, everything);
     if (!bodies.ok) return bodies;
     for (const [path, entry] of missing) {
       const body = bodies.value.get(path);
@@ -62,14 +64,28 @@ export class CollectionBodies {
       return ok(all);
     });
   }
-  async commentsForScope(scope?: readonly string[]): Promise<Result<CommentRecord[]>> {
+  /**
+   * A comment's fields were projected with the collection, so its body is all
+   * that is read here, and only for a comment this snapshot has not read yet.
+   */
+  commentsForScope(scope?: readonly string[]): Promise<Result<CommentRecord[]>> {
     const store = this.store();
     const wanted = new Map([...store.commentScope(scope)].map((p) => [p, store.comments.get(p)!]));
-    const bodies = await this.read(wanted);
+    const read = this.commentReads.then(() => this.hydrateComments(wanted, !scope));
+    this.commentReads = read.catch(() => undefined);
+    return read.then((result) => result.ok
+      ? ok([...wanted.keys()].flatMap((path) => { const comment = this.comments.get(path); return comment ? [comment] : []; }))
+      : result);
+  }
+  private async hydrateComments(wanted: ReadonlyMap<string, CommentMetadata>, everything: boolean): Promise<Result<void>> {
+    const missing = new Map([...wanted].filter(([path]) => !this.comments.has(path)));
+    if (!missing.size) return ok(undefined);
+    const bodies = await this.read(missing, everything);
     if (!bodies.ok) return bodies;
-    return ok(bodies.value.flatMap((row) => {
-      const comment = wanted.has(row.path) ? commentFromRecord(row.path, row.contractFields, row.body ?? "") : null;
-      return comment ? [comment] : [];
-    }));
+    for (const [path, entry] of missing) {
+      const body = bodies.value.get(path);
+      if (body !== undefined) this.comments.set(path, commentFromRecord(path, entry.projected, body));
+    }
+    return ok(undefined);
   }
 }
