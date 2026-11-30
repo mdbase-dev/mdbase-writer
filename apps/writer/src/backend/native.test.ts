@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MdbaseError, MdbasePeopleClient, type ChangesWatch, type DescribeResult, type MdbaseApplicationConnection, type MdbaseClient } from "@mdbase-dev/sdk";
+import { MdbaseError, MdbasePeopleClient, type Change, type ChangesWatch, type DescribeResult, type MdbaseApplicationConnection, type MdbaseClient } from "@mdbase-dev/sdk";
 import { MemoryReplica, type MemoryContract } from "@mdbase-dev/sdk/testing";
 import manifest from "../generated/mdbase-app.json";
 import { createDemoApp, demoRecord } from "./demo-fixture.js";
@@ -562,13 +562,117 @@ describe("native Writer domain backend", () => {
       expect(reads).toBe(4);
     } finally {vi.useRealTimers();}
   });
-  it("surfaces persistent staleness after a bounded number of restarts", async () => {
-    const h = await fixture();
+  it("surfaces staleness with no change behind it after a bounded number of restarts", async () => {
+    const watch = controlledWatch();
+    const h = await fixture(client => {vi.spyOn(client, "watchChanges").mockReturnValue(watch.watch);});
     const describe = vi.mocked(h.client.describe); describe.mockClear();
     const query = vi.spyOn(h.client, "queryContract").mockRejectedValue(new MdbaseError({code: "invalid_request", recovery: "fix_request", message: "restart from the first query page", reason: "cursor_stale"}));
-    expect(await h.backend.listManuscripts()).toEqual({ok: false, message: "The library changed while loading. Try again.", details: "invalid_request: cursor_stale"});
+    vi.useFakeTimers();
+    try {
+      const pending = h.backend.listManuscripts();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await pending).toEqual({ok: false, message: "The library changed while loading. Try again.", details: "invalid_request: cursor_stale"});
+    } finally {vi.useRealTimers();}
     expect(query).toHaveBeenCalledTimes(5);
     expect(describe).toHaveBeenCalledTimes(5);
+  });
+  // A large library takes long enough to load that someone writing saves again
+  // before it finishes. Each save ends the continuation; the load keeps waiting for
+  // a pause instead of giving up after a fixed number of tries.
+  it("keeps restarting a load that goes stale while saves keep arriving, then loads", async () => {
+    const watch = controlledWatch();
+    const h = await fixture(client => {vi.spyOn(client, "watchChanges").mockReturnValue(watch.watch);});
+    const onChange = vi.mocked(h.client.watchChanges).mock.calls[0]?.[0];
+    if (!onChange) throw new Error("Missing watch callback");
+    const original = h.client.queryContract.bind(h.client);
+    let saves = 0;
+    const query = vi.spyOn(h.client, "queryContract").mockImplementation(async (contract, options) => {
+      if (saves < 8) {
+        const version = ++saves;
+        onChange({changes: [{kind: "put", entity: "record", path: h.manuscript.path, id: h.manuscript.id, types: ["native-manuscript"], version}], cursor: `save-${version}`, reset: false});
+        throw new MdbaseError({code: "invalid_request", recovery: "fix_request", message: "restart from the first query page", reason: "cursor_stale"});
+      }
+      return original(contract, options);
+    });
+    vi.useFakeTimers();
+    try {
+      const pending = h.backend.listManuscripts();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await pending).toMatchObject({ok: true, value: [{path: h.manuscript.path}]});
+    } finally {vi.useRealTimers();}
+    expect(query).toHaveBeenCalledTimes(9);
+  });
+  it("keeps discovery when a manuscript is saved, and lists the saved manuscript", async () => {
+    const h = await fixture();
+    const pages = vi.spyOn(h.client, "pages");
+    const index = await h.backend.index();
+    const library = await h.backend.library();
+    if (!index.ok || !library.ok) throw new Error("Missing fixture metadata");
+    expect(await h.backend.listManuscripts()).toMatchObject({ok: true, value: [{title: "Original"}]});
+    const changed = vi.fn(); h.backend.onCollectionChange(changed);
+    h.replica.editElsewhere(h.manuscript.id, {frontmatter: {type: "native-manuscript", meta: new Map([["heading", "Renamed"]]), layout: "article", style: "apa"}, body: "Saved manuscript\n"});
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith({paths: [h.manuscript.path]}));
+    const currentIndex = await h.backend.index();
+    const currentLibrary = await h.backend.library();
+    expect(currentIndex.ok && currentIndex.value).toBe(index.value);
+    expect(currentLibrary.ok && currentLibrary.value).toBe(library.value);
+    expect(pages).toHaveBeenCalledOnce();
+    expect(await h.backend.listManuscripts()).toMatchObject({ok: true, value: [{title: "Renamed"}]});
+    expect(await h.backend.readBody(h.manuscript.path)).toEqual({ok: true, value: "Saved manuscript\n"});
+  });
+  it.each([
+    ["a manuscript save", false],
+    ["a record it did not read", true],
+  ] as const)("checks %s delivered during the load against what the load read", async (_, restarts) => {
+    const watch = controlledWatch();
+    const h = await fixture(client => {vi.spyOn(client, "watchChanges").mockReturnValue(watch.watch);});
+    for (let index = 0; index < 1_001; index++) h.replica.seed({path: `notes/page-${index}.md`});
+    const onChange = vi.mocked(h.client.watchChanges).mock.calls[0]?.[0];
+    if (!onChange) throw new Error("Missing watch callback");
+    const original = h.client.pages.bind(h.client);
+    let reads = 0;
+    vi.spyOn(h.client, "pages").mockImplementation(async function* (...args) {
+      const read = ++reads; let pageIndex = 0;
+      for await (const page of original(...args)) {
+        if (++pageIndex === 2 && read === 1) {
+          const change: Change = restarts
+            ? {kind: "put", entity: "record", path: "notes/new.md", id: crypto.randomUUID(), types: [], version: 1}
+            : {kind: "put", entity: "record", path: h.manuscript.path, id: h.manuscript.id, types: ["native-manuscript"], version: 1};
+          onChange({changes: [change], cursor: "during-load", reset: false});
+        }
+        yield page;
+      }
+    });
+    const index = await h.backend.index();
+    expect(index.ok && index.value.recordPaths).toHaveLength(1_004);
+    expect(reads).toBe(restarts ? 2 : 1);
+  });
+  it("accepts sources read at a newer snapshot than the record inventory when they are unchanged", async () => {
+    const h = await fixture();
+    const pages = vi.spyOn(h.client, "pages");
+    const original = h.client.queryContract.bind(h.client);
+    vi.spyOn(h.client, "queryContract").mockImplementation(async (contract, options) => {
+      const result = await original(contract, options);
+      // A manuscript save landed after the inventory: the snapshot moved on.
+      return {...result, page: {...result.page, asOf: result.page.asOf + 1}};
+    });
+    expect(await h.backend.library()).toMatchObject({ok: true, value: [{path: "sources/paper.md"}]});
+    expect(pages).toHaveBeenCalledOnce();
+  });
+  it("starts over when a source changed between the record inventory and its projection", async () => {
+    const h = await fixture();
+    const pages = vi.spyOn(h.client, "pages");
+    const original = h.client.queryContract.bind(h.client);
+    let edited = false;
+    vi.spyOn(h.client, "queryContract").mockImplementation(async (contract, options) => {
+      if (!edited && contract.id !== "dev.mdbase.writer.manuscript") {
+        edited = true;
+        h.replica.editElsewhere("sources/paper.md", {frontmatter: {type: "native-source", heading: "Edited source", citation: new Map([["id", "paper"], ["type", "article-journal"], ["title", "Edited source"]])}});
+      }
+      return original(contract, options);
+    });
+    expect(await h.backend.library()).toMatchObject({ok: true, value: [{path: "sources/paper.md", title: "Edited source"}]});
+    expect(pages).toHaveBeenCalledTimes(2);
   });
   it("does not restart the load for other refusals", async () => {
     const h = await fixture();

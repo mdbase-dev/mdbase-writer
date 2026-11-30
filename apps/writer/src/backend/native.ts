@@ -31,7 +31,7 @@ interface NativeManuscripts {
 interface RecordIdentity {
   readonly id: string;
   readonly revision: string;
-  /** Ordinary Markdown whose types contribute no Writer contract metadata. */
+  /** Markdown whose edits leave discovery as it is (see `quiet`). */
   readonly noteTypes?: readonly string[];
 }
 interface NativeMetadata {
@@ -59,10 +59,17 @@ const CONTRACT_PAGE_SIZES: Partial<Record<Domain, number>> = {manuscript: 200, s
 const COLLECTION_DOMAINS = ["source", "comment", "person"] as const;
 /** Pauses before each further account check after a transient failure. */
 const PEOPLE_RETRY_MS = [250, 1_000, 3_000];
-/** Wait for a quiet interval before restarting from page one. Bound both the
- * number of restarts and the wait when watch events keep arriving. */
-const METADATA_RESTART_MS = [200, 500, 1_000, 1_500];
-const METADATA_SETTLE_MAX_MS = 2_000;
+/** A load the collection changed under starts again from its first page once the
+ * collection has been quiet for a moment (longer after each restart). While changes
+ * keep arriving, as when someone is writing or a sync is running, it keeps waiting
+ * and restarting. If it keeps going stale with no change behind it, waiting will not
+ * help, so it gives up after a few restarts. */
+const METADATA_QUIET_MS = [200, 500, 1_000, 1_500, 2_000];
+const METADATA_SETTLE_MAX_MS = 5_000;
+const METADATA_IDLE_RESTARTS = 4;
+const METADATA_MAX_RESTARTS = 50;
+/** Quiet changes held for the load in progress to check; beyond this it starts over. */
+const DEFERRED_CHANGES_MAX = 1_000;
 /** A user-facing operation refusal with copy suitable for the interface. */
 class OperationMessage extends Error {}
 interface ContractPageProgress {
@@ -77,6 +84,14 @@ function unprotected(record: RecordView): boolean {
  * rejected write is rolled back and arrives as another change. Writes need `unprotected`. */
 function readable(record: RecordView): boolean {
   return !record.state.hold && !(record.state.unresolved ?? 0);
+}
+/** Edits to these records leave discovery (index, library, annotations, comments,
+ * people) unchanged: ordinary Markdown with no Writer role, or with only the
+ * manuscript role, whose list is loaded and cached separately. */
+function quiet(schema: CollectionSchema, path: string, types: readonly string[]): boolean {
+  if (!/\.md$/i.test(path) || types.some(type => schema.isUnavailableType(type))) return false;
+  for (const domain of schema.roles(types).keys()) if (domain !== "manuscript") return false;
+  return true;
 }
 function sameTypes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((type, i) => type === b[i]);
@@ -118,6 +133,14 @@ export class NativeWriterBackend implements WriterBackend {
   private readonly contractPageSizes = new Map<Domain, number>();
   /** Metadata restarts waiting for the next collection change. */
   private readonly changeWaiters = new Set<() => void>();
+  /** Counts every change the watch delivers, so a restart can wait for a pause. */
+  private activity = 0;
+  /** Quiet changes that arrived while no metadata was cached. The load in progress
+   * checks them against what it read; see `onChanges`. */
+  private deferred: Change[] = [];
+  /** Advances when a manuscript changes without a new generation, so a manuscript
+   * list read before the change is not cached. */
+  private manuscriptEpoch = 0;
   private peopleJob: Promise<People> | undefined;
   private peopleFailed = false;
   private writing = false;
@@ -220,18 +243,28 @@ export class NativeWriterBackend implements WriterBackend {
     if (!changes.length) return;
     const paths = changes.map(change => change.path);
     const cached = this.cached;
-    // An ordinary note edit leaves discovery intact. Require an explicit
+    const schema = cached?.schema ?? (this.cachedSchema?.generation === this.generation ? this.cachedSchema.schema : undefined);
+    // Saving a note or a manuscript leaves discovery intact. Require an explicit
     // identity and type witness for every change in the batch. The record
     // sessions follow content independently of this collection watch.
-    if (!cached || !changes.every(change => {
-      const known = cached.identities.get(change.path);
-      return change.kind === "put" && change.entity === "record" && change.types !== undefined
-        && known?.id === change.id && known.noteTypes !== undefined && sameTypes(known.noteTypes, change.types);
-    })) {
-      this.invalidate(paths);
-      return;
+    const quietPut = (change: Change): change is Change & {types: string[]} =>
+      change.kind === "put" && change.entity === "record" && change.types !== undefined && !!schema && quiet(schema, change.path, change.types);
+    if (!changes.every(quietPut)) {this.invalidate(paths); return;}
+    if (cached) {
+      if (!changes.every(change => {
+        const known = cached.identities.get(change.path);
+        return known?.id === change.id && known.noteTypes !== undefined && sameTypes(known.noteTypes, change.types!);
+      })) {this.invalidate(paths); return;}
+      for (const change of changes) cached.noteChanges.set(change.path, change.version);
+    } else {
+      // No witness yet: a load may be reading the collection right now. Restarting it
+      // for every save would keep it from ever finishing while someone writes, so the
+      // load checks these changes against the identities it read instead.
+      if (this.deferred.length + changes.length > DEFERRED_CHANGES_MAX) {this.invalidate(paths); return;}
+      this.deferred.push(...changes);
     }
-    for (const change of changes) cached.noteChanges.set(change.path, change.version);
+    this.active();
+    if (changes.some(change => schema!.roles(change.types!).has("manuscript"))) {this.cachedManuscripts = undefined; this.manuscriptEpoch++;}
     for (const listener of this.external) listener(paths);
     for (const listener of this.collection) listener({paths});
   }
@@ -243,7 +276,8 @@ export class NativeWriterBackend implements WriterBackend {
     this.cachedManuscripts = undefined;
     this.cached = undefined;
     this.peopleJob = undefined;
-    for (const waiter of [...this.changeWaiters]) waiter();
+    this.deferred = [];
+    this.active();
     for (const listener of this.external) listener(paths);
     for (const listener of this.collection) listener({paths, reset: true});
   }
@@ -305,30 +339,38 @@ export class NativeWriterBackend implements WriterBackend {
     this.cached = undefined;
     return this.runShared(() => this.metadataJob, job => {this.metadataJob = job;}, () => this.loadMetadataOnce());
   }
-  /** A save's acknowledgement changes the view: the replica then ends a continuation
-   * (`cursor_stale`/`cursor_expired`), or a later page reports another snapshot. Neither
-   * is a failure of the collection, so the load starts over from its first page under
-   * a fresh generation, a bounded number of times. Other errors surface at once. */
+  private active(): void {
+    this.activity++;
+    for (const waiter of [...this.changeWaiters]) waiter();
+  }
+  /** Any change to the collection, a save's acknowledgement included, ends a
+   * continuation (`cursor_stale`/`cursor_expired`), or a later page reports another
+   * snapshot. Neither is a failure of the collection, so the load starts over from its
+   * first page once changes pause. Other errors surface at once. */
   private async withRestarts<T>(load: () => Promise<T>): Promise<T> {
+    let idle = 0;
     for (let attempt = 0; ; attempt++) {
+      const activity = this.activity;
       try {return await load();}
       catch (error) {
-        if (attempt >= METADATA_RESTART_MS.length || this.signal.aborted || this.disposed || !(error instanceof SnapshotChanged || staleContinuation(error))) throw error;
+        if (this.signal.aborted || this.disposed || !(error instanceof SnapshotChanged || staleContinuation(error))) throw error;
+        idle = this.activity === activity ? idle + 1 : 0;
+        if (idle > METADATA_IDLE_RESTARTS || attempt >= METADATA_MAX_RESTARTS) throw error;
       }
       this.cachedSchema = undefined;
-      const quietMs = METADATA_RESTART_MS[attempt]!;
+      const quietMs = METADATA_QUIET_MS[Math.min(attempt, METADATA_QUIET_MS.length - 1)]!;
       const deadline = performance.now() + METADATA_SETTLE_MAX_MS;
-      let generation: number;
+      let seen: number;
       do {
-        generation = this.generation;
-        await this.nextChange(generation, Math.min(quietMs, deadline - performance.now()));
+        seen = this.activity;
+        await this.nextChange(seen, Math.min(quietMs, deadline - performance.now()));
         this.check();
-      } while (generation !== this.generation && performance.now() < deadline);
+      } while (seen !== this.activity && performance.now() < deadline);
     }
   }
-  /** Resolves once the collection changes after `generation`, or after `ms`. */
-  private nextChange(generation: number, ms: number): Promise<void> {
-    if (generation !== this.generation) return Promise.resolve();
+  /** Resolves once the collection changes after `activity`, or after `ms`. */
+  private nextChange(activity: number, ms: number): Promise<void> {
+    if (activity !== this.activity) return Promise.resolve();
     return new Promise(resolve => {
       const done = () => {clearTimeout(timer); this.changeWaiters.delete(done); this.signal.removeEventListener("abort", done); resolve();};
       const timer = setTimeout(done, ms);
@@ -337,6 +379,7 @@ export class NativeWriterBackend implements WriterBackend {
   }
   private async loadManuscriptsOnce(): Promise<NativeManuscripts> {
     const {watch, generation} = await this.readyWatch();
+    const epoch = this.manuscriptEpoch;
     const {catalog, schema} = await this.loadSchemaAt(watch, generation);
     this.available(schema, "manuscript");
     let store = new CollectionStore(schema);
@@ -354,10 +397,16 @@ export class NativeWriterBackend implements WriterBackend {
     store.upsert([...rows.values()], true);
     this.check(generation);
     if (watch !== this.watch || watch.state !== "active") throw new Error("Writer's collection watch needs reconnection.");
-    return this.cachedManuscripts = {manuscripts: store.manuscripts, generation};
+    const loaded = {manuscripts: store.manuscripts, generation};
+    // A manuscript saved during the read may be listed as it was: answer this
+    // caller, and let the change notification's reload read the new version.
+    if (epoch === this.manuscriptEpoch) this.cachedManuscripts = loaded;
+    return loaded;
   }
   private async loadMetadataOnce(): Promise<NativeMetadata> {
     const {watch, generation} = await this.readyWatch();
+    // Every read below sees changes delivered before now.
+    this.deferred = [];
     const {catalog, schema} = await this.loadSchemaAt(watch, generation);
     const store = new CollectionStore(schema);
     const {rows, identities, asOf} = await this.loadRecordInventory(schema, generation);
@@ -374,7 +423,19 @@ export class NativeWriterBackend implements WriterBackend {
     store.files([...files.keys()]);
     this.check(generation);
     if (watch !== this.watch || watch.state !== "active") throw new Error("Writer's collection watch needs reconnection.");
-    return this.cached = {schema, store, loadAnnotationSources, identities, files, generation, noteChanges: new Map()};
+    // Saves during the load did not restart it. Each must be to a record the load
+    // read, with the same identity and types; anything else was not quiet after all.
+    const noteChanges = new Map<string, number>();
+    for (const change of this.deferred) {
+      const known = identities.get(change.path);
+      if (known?.id !== change.id || known.noteTypes === undefined || !change.types || !sameTypes(known.noteTypes, change.types)) {
+        this.invalidate([change.path]);
+        throw new SnapshotChanged("A record changed while Writer was loading the collection.");
+      }
+      noteChanges.set(change.path, change.version);
+    }
+    this.deferred = [];
+    return this.cached = {schema, store, loadAnnotationSources, identities, files, generation, noteChanges};
   }
   private async loadFileInventory(generation: number): Promise<Map<string, FileView>> {
     const files = new Map<string, FileView>();
@@ -424,8 +485,7 @@ export class NativeWriterBackend implements WriterBackend {
       for (const record of page.records) {
         if (identities.has(record.path) || rows.has(record.id)) throw new IndexDiagnostic("Writer's native query repeated a record identity.");
         const roles = schema.roles(record.types);
-        const note = /\.md$/i.test(record.path) && roles.size === 0
-          && !record.types.some(type => schema.isUnavailableType(type));
+        const note = quiet(schema, record.path, record.types);
         identities.set(record.path, {id: record.id, revision: record.revision, ...(note ? {noteTypes: record.types} : {})});
         rows.set(record.id, {path: record.path, types: record.types,
           ...(record.mtime !== undefined && (roles.has("source") || roles.has("manuscript")) ? {modified: new Date(record.mtime).toISOString()} : {})});
@@ -497,12 +557,19 @@ export class NativeWriterBackend implements WriterBackend {
     const seen = new Set<string>();
     const seenPaths = new Set<string>();
     const cursors = new Set<string>();
-    let asOf = scope?.asOf;
+    let asOf: number | undefined;
     let cursor: string | undefined;
+    // A quiet save (see `quiet`) may land between the record inventory and this
+    // domain, so the domain's snapshot can be newer than the inventory's. Every
+    // projected record must still match the identity and revision the inventory
+    // read; when the snapshots differ, a mismatch means the collection changed.
+    let moved = false;
+    const mismatch = (message: string) => moved ? new SnapshotChanged("Writer's contract metadata changed after the record inventory.") : new IndexDiagnostic(message);
     do {
       const result = await this.client.queryContract(contract, {pageSize, ...(cursor ? {cursor} : {}), signal: this.signal}); this.check(generation);
       if (!sameDigest(result.contractDigest, digest) || (asOf !== undefined && result.page.asOf !== asOf)) throw new SnapshotChanged("Writer's contract metadata snapshot or digest changed.");
       asOf = result.page.asOf;
+      moved = scope?.asOf !== undefined && asOf !== scope.asOf;
       const witnesses = new Map(result.page.records.map(record => [record.id, record]));
       if (witnesses.size !== result.page.records.length) throw new Error("Writer's contract query repeated a record identity.");
       const pageRows: CollectionRow[] = [];
@@ -513,7 +580,7 @@ export class NativeWriterBackend implements WriterBackend {
         if (scope) {
           const existing = scope.selected.get(projected.id);
           const identity = existing && scope.identities.get(existing.path);
-          if (!existing || !identity || witness.path !== existing.path || witness.revision !== identity.revision) throw new IndexDiagnostic("Writer's contract metadata identity changed or repeated.");
+          if (!existing || !identity || witness.path !== existing.path || witness.revision !== identity.revision) throw mismatch("Writer's contract metadata identity changed or repeated.");
           row = existing;
         } else {
           row = {path: witness.path, types: witness.types,
@@ -543,7 +610,7 @@ export class NativeWriterBackend implements WriterBackend {
       } else if (!result.page.complete) throw new IndexDiagnostic("Writer's contract metadata query is incomplete.");
       progress?.onPage(pageRows, Boolean(cursor));
     } while (cursor);
-    if (scope && seen.size !== scope.selected.size) throw new IndexDiagnostic("Writer's contract metadata omitted an original record.");
+    if (scope && seen.size !== scope.selected.size) throw mismatch("Writer's contract metadata omitted an original record.");
     return rows;
   }
   manuscriptBindings(): Promise<Result<readonly Binding[]>> {return this.safely(async () => this.bindingList((await this.schema()).schema, "manuscript"));}
