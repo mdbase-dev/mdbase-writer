@@ -197,6 +197,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const slowCompile = useSustained(snap.compiling, 600);
   const [active, setActive] = useState(workspace.main);
   const openedChapter = useRef(false);
+  /** The chapter the manuscript opened on while its text was still arriving. */
+  const awaitedChapter = useRef<string | null>(null);
   const [pane, setPane] = useState<Pane>("write");
   const [layout, setLayoutState] = useState<Layout>(loadLayout);
   const lower = useOverlay<HTMLDivElement>(layout.lowerTab !== null);
@@ -335,10 +337,25 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     const chapters = workspace.chapterPaths();
     const last = recentManuscripts(workspace.namespace).find(entry => entry.path === workspace.main)?.chapter;
     const initialChapter = last && (last === workspace.main || chapters.includes(last)) ? last : chapters.find(chapter => chapter !== null) ?? workspace.main;
-    const availableChapter = snap.records.has(initialChapter) ? initialChapter : workspace.main;
+    // A chapter the manuscript lists is opening or open unless it has a problem.
+    // The index that names it can arrive just before its text does: go to it
+    // now, and the editor says "Opening…" until the text is here.
+    const availableChapter = snap.records.has(initialChapter) || !snap.recordProblems.has(initialChapter) ? initialChapter : workspace.main;
+    awaitedChapter.current = snap.records.has(availableChapter) ? null : availableChapter;
     motionLayout.current.active = availableChapter;
     setActive(availableChapter);
   }, [workspace, snap.phase, snap.indexLoad.phase]);
+  useLayoutEffect(() => {
+    const awaited = awaitedChapter.current;
+    if (!awaited) return;
+    if (awaited !== active || snap.records.has(awaited)) awaitedChapter.current = null;
+    // It could not be opened after all: the manuscript itself is the place to be.
+    else if (snap.recordProblems.has(awaited)) {
+      awaitedChapter.current = null;
+      motionLayout.current.active = workspace.main;
+      setActive(workspace.main);
+    }
+  }, [workspace, active, snap.records, snap.recordProblems]);
   useLayoutEffect(() => {
     if (narrow && pane === "write") editor.current?.focus();
   }, [pane, narrow]);
