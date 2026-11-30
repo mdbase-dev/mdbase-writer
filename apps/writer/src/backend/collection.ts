@@ -63,7 +63,13 @@ export interface AnnotationMetadata {
   /** Reader's locator label ("p. 12"), when the annotation has one. */
   readonly locator?: string;
 }
-export interface CommentMetadata { readonly type: string; readonly fields: Readonly<Record<string, string>>; readonly comment: Pick<CommentRecord, "document" | "inReplyTo"> }
+export interface CommentMetadata {
+  readonly type: string;
+  readonly fields: Readonly<Record<string, string>>;
+  readonly comment: Pick<CommentRecord, "document" | "inReplyTo">;
+  /** The comment contract's fields as projected, which with the body make the whole comment. */
+  readonly projected: JsonObject;
+}
 export interface StoreDelta extends CollectionDelta {
   /** Null means source membership changed: previously ambiguous links may now resolve. */
   readonly annotationSources?: readonly string[] | null;
@@ -216,7 +222,7 @@ export class CollectionStore {
         case "comment": {
           const comment = commentFromRecord(row.path, fields, "");
           if (comment) {
-            const metadata = { type: binding.name, fields: binding.fields,
+            const metadata = { type: binding.name, fields: binding.fields, projected: fields,
               comment: { document: comment.document, ...(comment.inReplyTo ? { inReplyTo: comment.inReplyTo } : {}) } };
             next.comment = previous?.comment && equal(previous.comment, metadata) ? previous.comment : metadata;
           }
