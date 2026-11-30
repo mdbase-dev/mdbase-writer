@@ -101,6 +101,18 @@ export interface NewManuscript {
 }
 
 /** A result problem may also describe a Writer view that has closed. */
+/** A manuscript brought in from elsewhere (a Quarto project), with its settings under Quarto's names. */
+/** The outcome of asking to add files: allowed, refused, or the request closed unanswered. */
+export type FileWriteAccess = "allowed" | "declined" | "cancelled";
+
+export interface ImportedManuscript {
+  readonly path: string;
+  readonly body: string;
+  readonly frontmatter: JsonObject;
+  /** Names this one import; a retry with the same `intent` lands once. */
+  readonly intent?: string;
+}
+
 export interface SessionProblem {
   readonly reason?: string | undefined;
   readonly code: string;
@@ -146,6 +158,8 @@ export interface WriterBackend {
   createManuscript(input: NewManuscript): Promise<Result<string>>;
   /** Deletes a document record from the collection after explicit user confirmation. */
   deleteDocument(path: string): Promise<Result<void>>;
+  /** Creates a manuscript with the given text and settings at `path`, or at `path` numbered when that is taken; resolves to its path. */
+  importManuscript?(input: ImportedManuscript): Promise<Result<string>>;
   /** Promotes an untyped note to a manuscript, preserving its text, metadata and location. */
   adoptManuscript(path: string): Promise<Result<string>>;
   /** Creates a plain Markdown record at `path`, or at `path` numbered when that is taken; resolves to its path.
@@ -166,6 +180,13 @@ export interface WriterBackend {
   readFile(path: string): Promise<Result<Uint8Array>>;
   /** Stores a file (an image for a figure) at `path`, or at `path` numbered when that is taken; resolves to its path. */
   writeFile?(path: string, bytes: Uint8Array, mediaType?: string): Promise<Result<string>>;
+  /**
+   * Call synchronously from the user's gesture, before choosing or writing
+   * files: asks the person to let Writer add files to the collection when it
+   * may not yet (it may open Connect). Without it, writes need no permission.
+   * `reason` is one line, at most 140 characters, shown when asking.
+   */
+  allowFileWrites?(reason: string): Promise<Result<FileWriteAccess>>;
   /** A Markdown record's body, read once (no record session). */
   readBody(path: string): Promise<Result<string>>;
   /** Metadata selects threads for these manuscript records; only their bodies are read. No scope means all. */
@@ -199,7 +220,7 @@ export function manuscriptFrontmatter(frontmatter: JsonObject, fields: Readonly<
 }
 
 export const manuscriptBody = (starter = false, citekey?: string): string => starter
-  ? `# Introduction {#sec-intro}\n\nStart writing here. This manuscript stays ordinary Markdown in your collection.\n\n${citekey ? `A cited claim [@${citekey}, p. 12].` : "Add a source in Reader, then type [@ to find it by author or title."}\n\n## A labelled figure\n\nReplace the path below with an image in your collection. Until then, Writer will report a missing image.\n\n![An example figure](figures/example.png){#fig-example}\n\nRefer to it with @fig-example, and to this section with @sec-intro.\n\n## Chapters\n\nUse **Add chapter** in the Outline to create and embed a chapter. Existing records can be embedded on a line of their own with \`![[chapters/one]]\`.\n\n## Finishing\n\nUse Settings to choose a layout and citation style. Export PDF, Word, or a Pandoc bundle.\n`
+  ? `# Introduction {#sec-intro}\n\nStart writing here. This manuscript stays ordinary Markdown in your collection.\n\n${citekey ? `A cited claim [@${citekey}, p. 12].` : "Add a source in Reader, then type [@ to find it by author or title."}\n\n## A labelled figure\n\nReplace the path below with an image in your collection. Until then, Writer will report a missing image.\n\n![An example figure](figures/example.png){#fig-example}\n\nRefer to it with @fig-example, and to this section with @sec-intro.\n\n## Chapters\n\nUse **Add chapter** in the Outline to create and embed a chapter. Existing records can be embedded on a line of their own with \`![[chapters/one]]\`.\n\n## Finishing\n\nUse Settings to choose a layout and citation style. Export PDF, Word, or a Quarto project.\n`
   : "";
 
 /** The citekey of a CSL-JSON item in a Reader source's `csl` field. */

@@ -9,3 +9,4 @@ out/
 apps/writer/public/.well-known/
 apps/writer/out/
 apps/writer/src/generated/
+packages/core/test/.quarto-parity/

@@ -5,6 +5,8 @@ import type { Completion, CompletionContext, CompletionResult, CompletionSource 
 
 import type { LibraryEntry } from "../backend/types.js";
 import { authorYear, searchLibrary, shortTitle } from "./library-search.js";
+import { labelKind } from "./insight.js";
+import { refKindOf } from "@mdbase-writer/core/quarto";
 
 export interface CompletionData {
   library: readonly LibraryEntry[];
@@ -22,8 +24,6 @@ export function matchingPaths(paths: readonly string[], query: string, limit = 1
   for (const entry of index) { if (entry.folded.includes(q)) found.push(entry.path); if (found.length >= limit) break; }
   return found;
 }
-
-const LABEL_KINDS: Record<string, string> = { get sec() { return t`Section`; }, get fig() { return t`Figure`; }, get tbl() { return t`Table`; }, get eq() { return t`Equation`; } };
 
 export function writerCompletions(data: () => CompletionData): CompletionSource {
   const citekeyOption = (entry: LibraryEntry): Completion => {
@@ -61,10 +61,10 @@ export function writerCompletions(data: () => CompletionData): CompletionSource 
     const lowered = typed.toLowerCase();
     const labelOptions: Completion[] = labels
       .filter((l) => l.toLowerCase().includes(lowered)).slice(0, 100)
-      .map((l) => ({ label: l, detail: LABEL_KINDS[l.split("-")[0] ?? ""] ?? t`Label`, type: "keyword" }));
+      .map((l) => ({ label: l, detail: labelKind(l), type: "keyword" }));
     // Sources are matched here, not by CodeMirror's label filter, so typing an
     // author or a word of the title finds them too.
-    const sources = /^(sec|fig|tbl|eq)-/.test(typed) ? [] : searchLibrary(library, typed, 200, cited).map(citekeyOption);
+    const sources = refKindOf(typed.toLowerCase()) ? [] : searchLibrary(library, typed, 200, cited).map(citekeyOption);
     // Options keep this order (filter: false), so boosts do not apply.
     return { from, options: inBrackets ? [...sources, ...labelOptions] : [...labelOptions, ...sources], filter: false };
   };

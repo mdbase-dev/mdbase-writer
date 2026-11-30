@@ -44,8 +44,8 @@ describe("translateRecord", () => {
       "sec-intro", "sec-agamben", "sec-sources", "sec-badiou", "eq-cantor", "eq-matheme", "tbl-contrast", "fig-site", "sec-politics", "sec-conclusion",
     ]);
     expect(tr.typst).toMatch(/#heading\(level: 1\)\[#metadata\(\(md-file, \d+\)\)<md-src>Introduction\] <sec-intro>/);
-    expect(tr.typst).toContain('#mitex("\\\\lvert \\\\mathcal{P}(S)\\\\rvert  > \\\\lvert S\\\\rvert  \\\\quad \\\\text{for every set } S", numbering: "(1)") <eq-cantor>');
-    expect(tr.typst).toMatch(/#figure\(kind: table, table\(columns: 3/);
+    expect(tr.typst).toContain('#mitex("\\\\lvert \\\\mathcal{P}(S)\\\\rvert  > \\\\lvert S\\\\rvert  \\\\quad \\\\text{for every set } S", numbering: writer-equation-number) <eq-cantor>');
+    expect(tr.typst).toMatch(/#figure\(kind: "quarto-float-tbl", table\(columns: 3/);
     expect(tr.typst).toContain("#footnote[The modal picture");
     expect(tr.clusters).toHaveLength(27);
     expect(tr.images).toEqual([expect.objectContaining({ target: "figures/site.svg", width: "60%", wikilink: false })]);
@@ -58,7 +58,7 @@ describe("translateRecord", () => {
     "![[missing.png]]{#fig-missing}",
   ])("keeps image figures typed as images even when their body is a missing-image fallback: %s", (body) => {
     const translated = translateRecord(body);
-    expect(translated.typst).toContain("#figure(kind: image, ");
+    expect(translated.typst).toContain('#figure(kind: "quarto-float-fig", ');
     expect(translated.images).toEqual([expect.objectContaining({ target: "missing.png" })]);
     expect(translated.labels).toEqual(["fig-missing"]);
   });

@@ -177,7 +177,15 @@ function tip(kind: string, body: (el: HTMLElement) => void, hint?: string): HTML
   return dom;
 }
 
-export const LABEL_KINDS: Record<string, string> = { get sec() { return t`Section`; }, get fig() { return t`Figure`; }, get tbl() { return t`Table`; }, get eq() { return t`Equation`; }, get lst() { return t`Listing`; } };
+/** What each Quarto label prefix labels, in the interface language. */
+export const LABEL_KINDS: Record<string, string> = {
+  get sec() { return t`Section`; }, get fig() { return t`Figure`; }, get tbl() { return t`Table`; }, get eq() { return t`Equation`; }, get lst() { return t`Listing`; },
+  get thm() { return t`Theorem`; }, get lem() { return t`Lemma`; }, get cor() { return t`Corollary`; }, get prp() { return t`Proposition`; }, get cnj() { return t`Conjecture`; },
+  get def() { return t`Definition`; }, get exm() { return t`Example`; }, get exr() { return t`Exercise`; }, get sol() { return t`Solution`; }, get rem() { return t`Remark`; },
+  get nte() { return t`Note`; }, get tip() { return t`Tip`; }, get wrn() { return t`Warning`; }, get imp() { return t`Important`; }, get cau() { return t`Caution`; },
+};
+/** The kind a label or reference names (`@Fig-x` names a figure too). */
+export const labelKind = (key: string) => LABEL_KINDS[(key.split("-")[0] ?? "").toLowerCase()] ?? t`Label`;
 
 function resolve(insight: EditorInsight, key: string): FollowTarget | null {
   const label = insight.labels.get(key);
@@ -198,7 +206,7 @@ export function referenceTooltip(view: EditorView, pos: number, data: EditorInsi
       above: true,
       create: () => {
         if (target?.kind === "label") {
-          const kind = LABEL_KINDS[ref.key.split("-")[0] ?? ""] ?? t`Label`;
+          const kind = labelKind(ref.key);
           return {
             dom: tip(
               kind,

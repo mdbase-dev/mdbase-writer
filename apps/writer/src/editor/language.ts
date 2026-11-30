@@ -14,6 +14,8 @@ export const writerTags = {
   math: Tag.define(),
   footnote: Tag.define(),
   embed: Tag.define(),
+  /** Quarto's structure: `:::` div fences, span attributes, `{{< shortcodes >}}`. */
+  structure: Tag.define(),
 };
 
 const highlightNodes: MarkdownConfig = {
@@ -27,6 +29,9 @@ const highlightNodes: MarkdownConfig = {
       FootnoteDefinition: writerTags.footnote,
       Wikilink: writerTags.embed,
       EmbedBlock: writerTags.embed,
+      DivFence: writerTags.structure,
+      "SpanMark SpanAttributes": writerTags.structure,
+      Shortcode: writerTags.structure,
     }),
   ],
 };
@@ -47,6 +52,7 @@ const style = HighlightStyle.define([
   { tag: writerTags.math, fontFamily: "var(--mono)", fontSize: "0.9em", color: "var(--ink-soft)" },
   { tag: writerTags.footnote, color: "var(--ink-soft)" },
   { tag: writerTags.embed, color: "var(--connected)", fontFamily: "var(--mono)", fontSize: "0.9em" },
+  { tag: writerTags.structure, color: "var(--muted)", fontFamily: "var(--mono)", fontSize: "0.9em" },
 ]);
 
 // Provenance for a fresh machine-inserted list marker. It lasts only while the

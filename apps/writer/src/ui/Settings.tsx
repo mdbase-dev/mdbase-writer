@@ -11,6 +11,7 @@ import type { JsonObject } from "@mdbase-dev/sdk";
 import { Select, type SelectItems } from "@mdbase-dev/ui/select";
 import { LOCALES, STYLES } from "@mdbase-writer/core/styles";
 import { TEMPLATES, type MetaField } from "@mdbase-writer/core/meta";
+import { collectionLayouts, formatLayoutName } from "@mdbase-writer/core/layouts";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { WriterDiagnostic } from "../compile/protocol.js";
@@ -91,9 +92,12 @@ export function Settings({
     onDraft: (draft: string) => workspace.stageFrontmatter(workspace.main, field === "authors" ? { [authorsKey]: parseAuthors(draft) } : { [field]: field === "title" ? draft : field === "lang" ? draft.trim() || null : draft || null }),
   });
   const cslFiles = filePaths.filter((p) => /\.csl$/i.test(p)).sort();
-  const typFiles = filePaths.filter((p) => /\.typ$/i.test(p)).sort();
+  const typFiles = filePaths.filter((p) => /\.typ$/i.test(p) && !/(^|\/)_extensions\//.test(p)).sort();
+  const extensions = collectionLayouts(workspace.main, filePaths);
+  const bibFiles = filePaths.filter((p) => /\.(bib|bibtex|json|ya?ml)$/i.test(p) && !/(^|\/)_/.test(p)).sort();
   const style = str("csl") || "chicago-notes-bibliography";
-  const template = str("template") || "article";
+  const template = str("template") || formatLayoutName(fm["format"]) || "article";
+  const bibliography = (Array.isArray(fm["bibliography"]) ? fm["bibliography"] : [fm["bibliography"]]).filter((b): b is string => typeof b === "string" && b.trim() !== "");
   // Pandoc writes `author`, the manuscript type `authors`: edit the one the record has.
   const authorsKey = !("authors" in fm) && "author" in fm ? "author" : "authors";
 
@@ -160,10 +164,30 @@ export function Settings({
           onCommit={(v) => patch({ template: v })}
           options={[
             ...TEMPLATES.map((t) => ({ value: t as string, label: templateName(t) })),
-            ...fileOptions(t`Typst templates in the collection`, typFiles, template, TEMPLATES),
+            ...(extensions.length ? [{ label: t`Quarto extensions in the collection`, options: extensions.map((e) => ({ value: e, label: e })) }] : []),
+            ...fileOptions(t`Typst templates in the collection`, typFiles, template, [...TEMPLATES, ...extensions]),
           ]}
           {...props("template")}
         />
+        <label className="pref-row">
+          <input type="checkbox" checked={fm["number-sections"] !== false} onChange={(e) => patch({ "number-sections": e.target.checked })} />
+          <span><Trans>Number sections</Trans></span>
+        </label>
+        <label className="pref-row">
+          <input type="checkbox" checked={fm["toc"] === true} onChange={(e) => patch({ toc: e.target.checked || null })} />
+          <span><Trans>Table of contents</Trans></span>
+        </label>
+        <div className="span-2">
+          <TextField
+            label={t`Bibliography files`}
+            hint={t`.bib or CSL-JSON in the collection, besides Reader’s sources; separate several with commas`}
+            list={bibFiles.map((f) => [f, f])}
+            value={bibliography.join(", ")}
+            onCommit={(v) => patch({ bibliography: bibliographyValue(v) })}
+            {...props("bibliography")}
+            onDraft={(draft) => workspace.stageFrontmatter(workspace.main, { bibliography: bibliographyValue(draft) })}
+          />
+        </div>
         <TextField
           label={t`Language`}
           hint={t`for citation terms and hyphenation`}
@@ -202,6 +226,12 @@ export function Settings({
       )}
     </dialog></div>
   );
+}
+
+/** One file as a string, several as a list (as Quarto writes them). */
+function bibliographyValue(text: string): string | string[] | null {
+  const files = text.split(",").map((f) => f.trim()).filter(Boolean);
+  return files.length > 1 ? files : files[0] ?? null;
 }
 
 function fileOptions(label: string, files: readonly string[], current: string, bundled: readonly string[]): SelectItems {

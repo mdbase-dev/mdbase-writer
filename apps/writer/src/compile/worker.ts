@@ -288,10 +288,11 @@ function mapTypstDiagnostic(d: TypstDiagnostic, assembly: Assembly): WriterDiagn
   const m = /^(\d+):(\d+)/.exec(d.range);
   const severity = d.severity === "warning" ? "warning" : "error";
   if (!map || src === undefined || !m) {
-    // Problems in the generated main file or a template belong to the
-    // manuscript's settings: the line of the main file says which one.
+    // Problems in the generated main file (which holds the layout's
+    // partials) or a .typ layout belong to the manuscript's settings: the
+    // line of the main file says which one.
     const line = m ? Number(m[1]) - 1 : -1;
-    const field = d.path === MAIN ? assembly.mainFields.get(line) : d.path.startsWith("/templates/") || d.path === `/${assembly.meta.template}` ? "template" : undefined;
+    const field = d.path === MAIN ? assembly.mainFields.get(line) : d.path === `/${assembly.meta.template}` ? "template" : undefined;
     return [{ record: main, from: 0, to: 0, severity, message: `Typst: ${d.message}`, origin: "typst", ...(field ? { field } : {}) }];
   }
   const from = mapToRecord(map, typstPositionToOffset(src, Number(m[1]), Number(m[2])));

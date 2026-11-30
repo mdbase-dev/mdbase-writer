@@ -37,6 +37,35 @@ export function equationSnippet(taken: { has(key: string): boolean }): Snippet {
   return selecting("$$\n", "y = mx + b", `\n$$ {#${label}}`);
 }
 
+/** A numbered theorem (Quarto's `{#thm-…}` div) with its statement selected to write. */
+export function theoremSnippet(taken: { has(key: string): boolean }): Snippet {
+  const label = uniqueLabel("thm-theorem", taken);
+  return selecting(`::: {#${label}}\n`, "Statement.", "\n:::");
+}
+
+/** A proof, which ends with a QED mark. */
+export function proofSnippet(): Snippet {
+  return selecting("::: {.proof}\n", "Proof.", "\n:::");
+}
+
+/** A numbered note callout with its text selected to write. */
+export function calloutSnippet(taken: { has(key: string): boolean }): Snippet {
+  const label = uniqueLabel("nte-note", taken);
+  return selecting(`::: {.callout-note #${label}}\n`, "Text of the note.", "\n:::");
+}
+
+/** Two images side by side as one figure with subfigures; the first caption is selected. */
+export function subfiguresSnippet(taken: { has(key: string): boolean }): Snippet {
+  const label = uniqueLabel("fig-panels", taken);
+  return selecting(`::: {#${label} layout-ncol=2}\n![`, "Left", `](figures/left.png){#${label}-a}\n\n![Right](figures/right.png){#${label}-b}\n\nCaption\n:::`);
+}
+
+/** A page break (Quarto's shortcode). */
+export function pagebreakSnippet(): Snippet {
+  const text = "{{< pagebreak >}}";
+  return { text, select: [text.length, text.length] };
+}
+
 /** The next free footnote id in a text: `1`, `2`… past any numbered note it has. */
 export function nextFootnoteId(text: string): string {
   let max = 0;

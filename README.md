@@ -34,9 +34,12 @@ These recordings use sample data, not a real collection.
 - Build a longer manuscript from separate chapter records.
 - Add headings, figures, footnotes, labels, and cross-references.
 - Leave comments and suggested edits alongside the text.
-- Choose an article or thesis layout and a citation style.
-- Export PDF, Word (DOCX), or a Pandoc/Quarto bundle for use outside Writer. Exports check
-  embedded chapters and images first and tell you before downloading anything incomplete.
+- Choose an article or thesis layout, or a Quarto Typst extension in the collection, and a
+  citation style.
+- Export PDF, Word (DOCX), or a Quarto project that `quarto render` builds to the same document.
+  Exports check embedded chapters and images first and tell you before downloading anything
+  incomplete.
+- Import a Quarto project as a new manuscript.
 - Keep writing when the preview fails. Unsaved text is backed up in your browser and offered
   back after reopening, and conflicting edits can be compared side by side and merged.
 
@@ -53,14 +56,19 @@ These recordings use sample data, not a real collection.
 
 You can also choose **Use a note you already have…** when creating a manuscript. **Use as
 manuscript** adds the manuscript type to that note while retaining its other types, text, and location.
+To bring in a Quarto project, choose **Choose a zip file…** or **Choose a folder…** under
+**or import a Quarto project**; its documents become records and its settings the manuscript's.
 
 Collections can be hosted through Connect or registered from your computer. For a
 computer-backed collection, keep the Connect desktop app running and the computer available.
 
 ## Write and cite
 
-Writer uses familiar Markdown plus Pandoc citation and Quarto cross-reference syntax. You do
-not need to write Typst or LaTeX to use the bundled layouts.
+Writer uses familiar Markdown plus Pandoc citation and Quarto cross-reference syntax, and reads
+the parts of Quarto's Markdown a typeset manuscript needs: fenced divs for figures, theorems and
+callouts, spans, shortcodes, and Quarto's settings in the frontmatter. You do not need to write
+Typst or LaTeX to use the bundled layouts. [Writer's Markdown and Quarto](docs/quarto-compatibility.md)
+lists what is supported and what Writer does differently.
 
 ```markdown
 # Introduction {#sec-introduction}
@@ -86,8 +94,9 @@ this off under **Editor** at the end of **Settings** to see the Markdown everywh
 ### Figures, tables and equations
 
 Type `/` in the text, or use **Insert** in the top bar (or the command palette, **Ctrl/⌘+K**),
-to add a **Footnote** (also **Ctrl/⌘+Alt+F**), a **Figure from an image**, a **Table**, an
-**Equation**, a **Cross-reference** or a **Citation**; each shows the Markdown it stands for. A figure's image is stored in the
+to add a **Footnote** (also **Ctrl/⌘+Alt+F**), a **Figure from an image**, **Figures side by side**, a
+**Table**, an **Equation**, a **Theorem**, a **Proof**, a **Callout**, a **Page break**, a
+**Cross-reference** or a **Citation**; each shows the Markdown it stands for. A figure's image is stored in the
 collection (in a `figures` folder beside the manuscript's other images) and written with a
 label to refer to; its caption is selected to type. Pasting or dropping an image into the text
 does the same.
@@ -109,6 +118,9 @@ stands: type a page for each source it cites, add another source, or take one ou
 writes straight into the Markdown and keeps anything it does not offer, such as a prefix. With
 the cursor on a citation, **Alt+Enter** opens the same form. Choose the manuscript's citation style in
 **Settings**; bundled styles are available, or you can choose a `.csl` file stored in the collection.
+To cite from BibTeX or CSL-JSON files as well, list them under **Bibliography files** in
+**Settings** (Quarto's `bibliography:`); an entry in a file wins over a Reader source with the
+same citekey.
 
 ### Chapters and longer manuscripts
 
@@ -173,8 +185,10 @@ used last in this browser.
 - **Word (DOCX):** an editable document with formatted citations and resolved cross-references.
   Word uses its own document styles, not the exact PDF layout. A custom Typst layout affects
   PDF only; Word uses article styles for those layouts.
-- **Pandoc bundle (ZIP):** a materialised Markdown manuscript, references, citation style, and
-  supporting files for building with Pandoc or Quarto outside Writer.
+- **Quarto project (ZIP):** a project that `quarto render` builds: the manuscript as `.qmd`,
+  the layout as a Quarto extension, references, citation style, bibliography files and images.
+  A thesis becomes a Quarto book with a file per chapter. **Export Quarto project with a file
+  per chapter** in the command palette keeps an article's chapters as separate files too.
 
 Exports are generated in your browser. The first Word export downloads about 16 MB of additional
 software, so it may take longer. Review export warnings and check the downloaded document before
@@ -183,8 +197,9 @@ sharing or submitting it; missing inputs can result in incomplete output.
 ## Your writing and saving
 
 Manuscripts and chapters remain Markdown records in your collection. Settings are stored in
-the manuscript's frontmatter, and citations refer to your Reader sources. Writer does not delete
-or rename records.
+the manuscript's frontmatter, under Quarto's names, and citations refer to your Reader sources
+and any bibliography files the manuscript names. Writer deletes or renames a record only when
+you ask it to (**Delete document…**, or renaming a chapter in **Outline**).
 
 Edits autosave through Connect. If a record changes elsewhere while you are editing, Writer
 shows a conflict: **Keep mine** retains your version, while **Use theirs** adopts the other version.

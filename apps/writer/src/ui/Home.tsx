@@ -14,7 +14,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { bodySummary, fail, type ManuscriptSummary, type ReadProblem, type Result, type UnavailableType, type WriterBackend } from "../backend/types.js";
 import { indexProblem } from "../backend/index-problem.js";
 import { TechnicalDetails } from "./TechnicalDetails.js";
-import { limitConcurrency, mapConcurrent } from "../async.js";
+import { limitConcurrency, mapConcurrent, UserFacingError } from "../async.js";
 import { readerSourceHref } from "../apps.js";
 import { CommandPalette } from "@mdbase-dev/ui/command-palette";
 import { Dialog } from "@mdbase-dev/ui/dialog";
@@ -25,6 +25,8 @@ import { wordCount } from "../words.js";
 import { PlusIcon, SearchIcon, MoreIcon } from "./icons.js";
 import { byRecentlyEdited, noteName, relativeTime, styleName, templateName } from "./names.js";
 import { DraftStore } from "../workspace/drafts.js";
+import { folderProject, importQuarto, zipProject, type QuartoImportResult } from "../workspace/import-quarto.js";
+import { hasUserActivation } from "../workspace/file-access.js";
 import { hasUsedCollection, localNamespace, recentManuscripts, rememberUsedCollection, removeRecent, setWordGoal, wordGoal } from "./recent.js";
 import { ChevronRight, PenIcon } from "./icons.js";
 import { DeleteDocumentDialog, type DeleteTarget } from "./DeleteDocumentDialog.js";
@@ -484,6 +486,13 @@ function NewManuscriptDialog({ backend, open, onClose, onOpen, candidates }: {
   const titleField = useRef<HTMLInputElement>(null);
   // One name per new manuscript: a retry re-sends it, so the manuscript lands once.
   const intent = useRef(crypto.randomUUID());
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<QuartoImportResult | null>(null);
+  const zipInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const [importNote, setImportNote] = useState<string | null>(null);
+  // React has no prop for the directory picker.
+  useEffect(() => { folderInput.current?.setAttribute("webkitdirectory", ""); });
 
   useEffect(() => {
     if (open) titleField.current?.focus();
@@ -517,6 +526,45 @@ function NewManuscriptDialog({ backend, open, onClose, onOpen, candidates }: {
     }
   };
 
+  /** Asks, in the click, to add the project's files, then opens the picker. */
+  const chooseProject = (input: React.RefObject<HTMLInputElement | null>) => {
+    if (creating || adopting || importing) return;
+    setProblem(null);
+    setImportNote(null);
+    const asking = backend.allowFileWrites?.(t`Writer adds a Quarto project's images, bibliographies and extensions to this collection.`);
+    if (!asking) { input.current?.click(); return; }
+    void asking.then((access) => {
+      if (!access.ok) { setProblem(access.message); return; }
+      if (access.value === "cancelled") return;
+      // Refused: the import goes ahead and lists the files to copy in.
+      if (access.value === "declined") setImportNote(t`Writer was not allowed to add files, so it will list the project's files for you to copy in.`);
+      if (hasUserActivation()) input.current?.click();
+      else setImportNote((note) => note ?? t`Writer can now add the project's files. Choose the project again.`);
+    });
+  };
+
+  const importProject = async (files: FileList | null, kind: "zip" | "folder") => {
+    const list = [...(files ?? [])];
+    const first = list[0];
+    if (!first || creating || adopting || importing) return;
+    setImporting(true);
+    setProblem(null);
+    try {
+      const project = kind === "zip" ? await zipProject(first) : await folderProject(list);
+      const result = await importQuarto(backend, project, kind === "zip" ? first.name : (first.webkitRelativePath.split("/")[0] ?? ""), intent.current);
+      intent.current = crypto.randomUUID();
+      if (result.problems.length) setImported(result);
+      else onOpen(result.path);
+    } catch (error) {
+      setProblem(error instanceof UserFacingError ? error.message : t`Could not import the project. Please try again.`);
+      signalMdbaseMark("error");
+    } finally {
+      setImporting(false);
+      if (zipInput.current) zipInput.current.value = "";
+      if (folderInput.current) folderInput.current.value = "";
+    }
+  };
+
   const adopt = async (event: React.FormEvent) => {
     event.preventDefault();
     const path = notePath.trim();
@@ -546,6 +594,8 @@ function NewManuscriptDialog({ backend, open, onClose, onOpen, candidates }: {
           setAdoptOpen(false);
           setUntitled(false);
           setProblem(null);
+          setImported(null);
+          setImportNote(null);
         }}
         title={t`New manuscript`}
         className="new-dialog"
@@ -600,6 +650,27 @@ function NewManuscriptDialog({ backend, open, onClose, onOpen, candidates }: {
             </p>
           )
         )}
+        {backend.importManuscript && (imported ? (
+          <div className="import-result" role="status">
+            <p><Trans>The project was imported. Writer could not carry over everything:</Trans></p>
+            <ul>{imported.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+            <button type="button" className="mdbase-button is-primary" onClick={() => onOpen(imported.path)}><Trans>Open the manuscript</Trans></button>
+          </div>
+        ) : (
+          <>
+            <div className="or-divider" role="separator"><span><Trans>or import a Quarto project</Trans></span></div>
+            <div className="import-quarto">
+              <button type="button" className="mdbase-button" disabled={creating || adopting || importing} onClick={() => chooseProject(zipInput)}>
+                {importing ? t`Importing…` : t`Choose a zip file…`}
+              </button>
+              <button type="button" className="mdbase-button" disabled={creating || adopting || importing} onClick={() => chooseProject(folderInput)}><Trans>Choose a folder…</Trans></button>
+              <input ref={zipInput} type="file" accept=".zip,application/zip" hidden aria-label={t`Quarto project zip file`} onChange={(e) => void importProject(e.target.files, "zip")} />
+              <input ref={folderInput} type="file" hidden aria-label={t`Quarto project folder`} onChange={(e) => void importProject(e.target.files, "folder")} />
+            </div>
+            <p className="muted small"><Trans>The document and each .qmd file it includes become records; a book becomes a thesis that embeds its chapters. Writer does not run code cells.</Trans></p>
+            {importNote && <p className="muted small" role="status">{importNote}</p>}
+          </>
+        ))}
         {problem && <p className="problem" role="alert">{problem}</p>}
       </Dialog>
   );

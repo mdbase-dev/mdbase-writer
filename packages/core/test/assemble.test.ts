@@ -25,12 +25,13 @@ describe("ManuscriptAssembler", () => {
     expect(a.citations.clusters).toBe(20);
     const paper = a.sources.get("/paper.typ") ?? "";
     expect(paper).toContain(`#let md-file = "paper.md"`);
-    expect(paper).toContain("#ref(<sec-agamben>); reconstructs");
+    expect(paper).toContain("#writer-sec-ref(<sec-agamben>, supplement: [Section]); reconstructs");
     expect(paper).toContain('image("/figures/site.svg", width: 60%)');
     // Notes move after punctuation and lose the space before them.
     expect(paper).toMatch(/potentiality not to\.#footnote\[/);
     const main = a.sources.get(MAIN) ?? "";
-    expect(main).toContain('#import "/templates/article.typ": *');
+    expect(main).toContain("#let article(");
+    expect(main).toContain("#show: doc => article(");
     expect(main).toContain("title: [Potentiality and the Event");
     expect(main).toContain("#metadata(none)<ref-badiouBeing07>");
   });
@@ -73,7 +74,7 @@ describe("ManuscriptAssembler", () => {
     expect(a.sources.get("/book.typ")).toContain('#include "/chapters/two.typ"');
     // The second citation of the same work is a short note, across records.
     expect(a.debug.citations[1]).toContain("#emph[Being and Event];, 12");
-    expect(a.sources.get(typstPathFor("chapters/two.md"))).toContain("#ref(<sec-one>);");
+    expect(a.sources.get(typstPathFor("chapters/two.md"))).toContain("#writer-sec-ref(<sec-one>, supplement: [Section]);");
   });
 
   it("shares each narrative author form between debug and Typst, including empty forms", () => {
@@ -146,7 +147,7 @@ describe("ManuscriptAssembler", () => {
     expect(a.meta.style).toBe("chicago-notes-bibliography");
     expect(a.meta.template).toBe("article");
     expect(a.diagnostics.map((d) => d.severity)).toEqual(["warning", "warning"]);
-    expect(a.diagnostics.map((d) => d.field)).toEqual(["csl", "template"]);
+    expect(a.diagnostics.map((d) => d.field)).toEqual(["template", "csl"]);
   });
 
   it("formats citations in the manuscript's language, and sets it for Typst", () => {
@@ -169,7 +170,7 @@ describe("ManuscriptAssembler", () => {
     const assembler = new ManuscriptAssembler();
     const loading = assembler.assemble(input(records, "papers/m.md", files));
     expect(loading.diagnostics).toEqual([]);
-    expect(loading.assets).toEqual(["styles/house.csl", "templates/house.typ"]);
+    expect(loading.assets).toEqual(["templates/house.typ", "styles/house.csl"]);
     expect(loading.meta.style).toBe("chicago-notes-bibliography");
     const texts = new Map([
       ["styles/house.csl", styles.get("apa") ?? ""],
@@ -193,8 +194,10 @@ describe("ManuscriptAssembler", () => {
     const lines = (a.sources.get(MAIN) ?? "").split("\n");
     const fieldOf = (needle: string) => a.mainFields.get(lines.findIndex((l) => l.includes(needle)));
     expect(fieldOf("title: [T]")).toBe("title");
-    expect(fieldOf('date: "2026"')).toBe("date");
-    expect(fieldOf("#show:")).toBe("template");
+    expect(fieldOf("date: [2026]")).toBe("date");
+    expect(fieldOf("#show: doc => article(")).toBe("template");
+    expect(fieldOf("#let article(")).toBe("template");
+    expect(fieldOf("#set page(")).toBe("template");
   });
 
   it("maps every generated bibliography line to csl, through the closing line", () => {
@@ -221,13 +224,14 @@ describe("ManuscriptAssembler", () => {
     const doc = record("m.md", "---\ntitle: [\n---\n");
     const result = new ManuscriptAssembler().assemble(input(new Map([[doc.path, doc]]), doc.path));
     const lines = result.sources.get(MAIN)!.split("\n");
-    expect([...result.mainFields].map(([line, field]) => [lines[line], field])).toEqual([
-      ['#import "/templates/article.typ": *', "template"],
-      ['#set text(lang: "en", region: "us")', "lang"],
-      ["#show: article.with(", "template"],
-      ["  authors: (),", "authors"],
-      [")", "template"],
-    ]);
+    const fields = [...result.mainFields].map(([line, field]) => [lines[line], field]);
+    expect(fields).toContainEqual(['#set text(lang: "en", region: "us")', "lang"]);
+    expect(fields).toContainEqual(["#show: doc => article(", "template"]);
+    expect(fields).toContainEqual(['  lang: "en",', "lang"]);
+    expect(fields.filter(([, field]) => field !== "template" && field !== "lang")).toEqual([]);
+    // Every line of the layout belongs to the template, up to Writer's own rules.
+    const rules = lines.indexOf("#show: writer-document.with(");
+    expect([...result.mainFields.keys()].every((line) => line < rules)).toBe(true);
   });
 
   it("updates the generated main file as metadata, citations and the main path change", () => {

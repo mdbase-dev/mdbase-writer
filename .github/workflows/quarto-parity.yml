@@ -1,0 +1,75 @@
+name: Quarto parity
+
+# Writer and Quarto must typeset a manuscript alike: this renders the parity
+# fixture with Writer (through the Typst CLI) and with `quarto render`, and
+# compares heading numbers, cross-reference text and citations
+# (packages/core/test/quarto-parity.test.ts). It runs only when the
+# translator, the layouts or Writer's Typst library change.
+on:
+  pull_request:
+    paths:
+      - packages/core/**
+      - apps/writer/typst/**
+      - .github/workflows/quarto-parity.yml
+  push:
+    branches: [main]
+    paths:
+      - packages/core/**
+      - apps/writer/typst/**
+      - .github/workflows/quarto-parity.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quarto-parity-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Typst 0.14.2 is the version Writer's in-browser compiler (typst.ts 0.7) runs.
+  QUARTO_VERSION: 1.11.9
+  QUARTO_SHA256: 9d037baa3b38ffac7217edca1d2e53760b0fab4d5749220740a32056e03a1530
+  TYPST_VERSION: 0.14.2
+  TYPST_SHA256: a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
+
+jobs:
+  parity:
+    name: Writer and Quarto typeset alike
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 11.15.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Quarto, Typst and pdftotext
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends poppler-utils
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/quarto.tar.gz" "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-amd64.tar.gz"
+          echo "${QUARTO_SHA256}  $tools/quarto.tar.gz" | sha256sum --check
+          tar -xzf "$tools/quarto.tar.gz" -C "$tools"
+          curl -fsSL -o "$tools/typst.tar.xz" "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz"
+          echo "${TYPST_SHA256}  $tools/typst.tar.xz" | sha256sum --check
+          tar -xJf "$tools/typst.tar.xz" -C "$tools"
+          echo "QUARTO=$tools/quarto-${QUARTO_VERSION}/bin/quarto" >> "$GITHUB_ENV"
+          echo "TYPST=$tools/typst-x86_64-unknown-linux-musl/typst" >> "$GITHUB_ENV"
+      - name: Compare Writer with Quarto
+        env:
+          QUARTO_PARITY: required
+        run: pnpm --filter @mdbase-writer/core run test test/quarto-parity.test.ts
+      - name: Upload both PDFs on failure
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: quarto-parity
+          path: packages/core/test/.quarto-parity/
+          if-no-files-found: ignore
+          retention-days: 7

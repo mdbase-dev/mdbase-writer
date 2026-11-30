@@ -634,17 +634,18 @@ await step("Export Word downloads a DOCX made by Pandoc in the browser", async (
   assert.doesNotMatch(text, /\((sec|fig|tbl|eq)-[\w-]+\?\)/);
 });
 
-await step("the Pandoc bundle downloads a zip", async () => {
+await step("the Quarto project downloads a zip", async () => {
   const [file] = await Promise.all([
     page.waitForEvent("download", { timeout: 30_000 }),
-    exportAs("Pandoc bundle (zip)"),
+    exportAs("Quarto project (zip)"),
   ]);
   const path = `out/${file.suggestedFilename()}`;
   await file.saveAs(path);
   const { execFileSync } = await import("node:child_process");
   const listing = execFileSync("unzip", ["-l", path], { encoding: "utf8" });
-  for (const name of ["manuscript.md", "references.json", "style.csl", "README.md"]) assert.match(listing, new RegExp(name.replace(".", "\\.")));
-  const md = execFileSync("unzip", ["-p", path, "manuscript.md"], { encoding: "utf8" });
+  for (const name of ["_quarto.yml", "manuscript.qmd", "references.json", "style.csl", "README.md", "_extensions/writer-article/_extension.yml"]) assert.match(listing, new RegExp(name.replaceAll(".", "\\.")));
+  const md = execFileSync("unzip", ["-p", path, "manuscript.qmd"], { encoding: "utf8" });
+  assert.match(md, /format:\n  writer-article-typst/);
   assert.match(md, /# Coral reefs \{#sec-reefs\}/);
   assert.match(md, /# Earthworms \(theirs\)|# Earthworms/);
 });

@@ -1,0 +1,16 @@
+title: Writer article
+author: mdbase Writer
+version: 1.0.0
+quarto-required: ">=1.9.0"
+contributes:
+  formats:
+    typst:
+      papersize: a4
+      margin:
+        x: 2.7cm
+        top: 2.8cm
+        bottom: 3cm
+      template-partials:
+        - typst-template.typ
+        - page.typ
+        - typst-show.typ

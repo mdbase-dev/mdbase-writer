@@ -20,6 +20,7 @@ export function NativeWriterView({scope}: {scope: WriterNativeScope}) {
       backend = new NativeWriterBackend(scope.connection, {
         collectionName: scope.connection.displayName, signal: scope.signal, records: scope.records,
         authorize: () => scope.mdbase.reauthorize({signal: scope.signal}),
+        requestAccess: (request, options) => scope.mdbase.requestAccess(request, options),
       });
       const owned = backend;
       queueMicrotask(() => {if (active) setView({scope, backend: owned});});

@@ -429,12 +429,12 @@ try {
     await open(page); await painted(page);
     let downloads = 0; page.on("download", () => downloads++);
     await page.evaluate(() => window.writer.workspace.setBody(window.writer.workspace.main, "# Incomplete\n\n![[missing-chapter]]\n"));
-    await format(page, "Pandoc bundle (zip)");
+    await format(page, "Quarto project (zip)");
     await page.getByRole("dialog", { name: "Review export problems" }).waitFor();
     assert.equal(downloads, 0);
     await page.getByRole("button", { name: "Cancel and fix problems" }).click();
     assert.equal(downloads, 0);
-    await format(page, "Pandoc bundle (zip)");
+    await format(page, "Quarto project (zip)");
     await page.getByRole("dialog", { name: "Review export problems" }).waitFor();
     const downloaded = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export anyway" }).click();
@@ -550,7 +550,7 @@ try {
         throw new Error("raw_export_error");
       };
     });
-    await format(page, "Pandoc bundle (zip)");
+    await format(page, "Quarto project (zip)");
     const failure = page.getByRole("alert").filter({ has: page.getByRole("button", { name: "Retry export" }) });
     await failure.waitFor();
     assert.match(await failure.innerText(), /Export failed/);

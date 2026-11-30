@@ -116,6 +116,7 @@ interface CiteprocEngine {
     post: [string, number][],
   ): [{ bibchange: boolean; citation_errors: unknown[] }, [number, string, string][]];
   makeBibliography(): [Record<string, unknown> & { entry_ids: string[][] }, string[]] | false;
+  updateUncitedItems(ids: string[]): void;
   makeCitationCluster(items: Record<string, unknown>[]): string;
 }
 
@@ -144,6 +145,7 @@ export class Citeproc {
     bibliography: Bibliography;
     keys: string;
     items: string;
+    uncited: string;
   };
   private nextId = 0;
 
@@ -194,8 +196,11 @@ export class Citeproc {
     return s.includes("NO_PRINTED_FORM") ? "" : s;
   }
 
-  process(requests: readonly CitationRequest[], options: { forceRebuild?: boolean } = {}): CitationResult {
+  /** `uncited` lists keys for the bibliography that no citation names (Pandoc's `nocite`). */
+  process(requests: readonly CitationRequest[], options: { forceRebuild?: boolean; uncited?: readonly string[] } = {}): CitationResult {
     const started = performance.now();
+    const uncitedList = (options.uncited ?? []).filter((k) => this.library.has(k));
+    const uncited = uncitedList.join("\u0000");
     const signatures = requests.map(itemSignature);
     const notes = requests.map((r) => r.noteIndex);
     // A caller may edit cited items in place, even when the library map is stable.
@@ -207,26 +212,33 @@ export class Citeproc {
     const prev = this.previous;
     const keys = citedKeys(requests);
     const items = prev?.keys === keys ? prev.items : this.items(keys);
+    const count = requests.length + uncitedList.length;
     const done = (strings: string[], ids: string[], bibliography: Bibliography, mode: CiteprocMode): CitationResult => {
-      this.previous = { signatures, ids, notes, strings, bibliography, keys, items };
+      this.previous = { signatures, ids, notes, strings, bibliography, keys, items, uncited };
       return { strings, bibliography, mode, ms: performance.now() - started };
     };
 
-    if (prev && !options.forceRebuild) {
+    if (prev && !options.forceRebuild && prev.uncited === uncited) {
       if (sameArray(prev.signatures, signatures) && sameArray(prev.notes, notes)) {
         return { strings: prev.strings, bibliography: prev.bibliography, mode: "cached", ms: performance.now() - started };
       }
       const incremental = this.incremental(prev, requests, signatures, notes);
       if (incremental) {
-        const bibliography = incremental.bibchange || citedKeys(requests) !== prev.keys ? this.bibliography(requests.length) : prev.bibliography;
+        const bibliography = incremental.bibchange || citedKeys(requests) !== prev.keys ? this.bibliography(count) : prev.bibliography;
         return done(incremental.strings, incremental.ids, bibliography, "incremental");
       }
     }
     const ids = requests.map(() => this.freshId());
     const citations = requests.map((r, i) => this.citation(ids[i] ?? "", r));
+    // Uncited items join the registry before the citations are rendered, so
+    // they take part in disambiguation ("1999a", "1999b") as in Pandoc.
+    this.engine.updateUncitedItems(uncitedList);
     const rebuilt = this.engine.rebuildProcessorState(citations, "typst");
     const byId = new Map(rebuilt.map(([id, , str]) => [id, str]));
-    return done(ids.map((id) => byId.get(id) ?? ""), ids, this.bibliography(requests.length), "rebuild");
+    // The rebuild drops them again; re-adding them gives their bibliography
+    // entries the same year suffixes.
+    this.engine.updateUncitedItems(uncitedList);
+    return done(ids.map((id) => byId.get(id) ?? ""), ids, this.bibliography(count), "rebuild");
   }
 
   /**
