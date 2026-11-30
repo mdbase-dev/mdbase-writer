@@ -233,6 +233,10 @@ msgstr "Una bozza è il testo digitato ma non salvato nella raccolta. Aprendo il
 msgid "A local draft is still available in this browser."
 msgstr "Una bozza locale è ancora disponibile in questo browser."
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "È pronta una nuova versione di {appName}."
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "Una pagina (12, 12–14) o un riferimento puntuale (cap. 3, sez. 2)"
@@ -1403,6 +1407,7 @@ msgstr "Non ancora citata"
 msgid "Not loaded; it will be left out."
 msgstr "Non caricato; verrà omesso."
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "Non ora"
@@ -1716,6 +1721,7 @@ msgstr "Rimanda a questo elemento con @{id}"
 msgid "Regular expression"
 msgstr "Espressione regolare"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "Ricarica"

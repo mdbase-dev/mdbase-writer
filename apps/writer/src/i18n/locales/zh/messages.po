@@ -233,6 +233,10 @@ msgstr "草稿是已输入但尚未保存到集合的内容。打开对应手稿
 msgid "A local draft is still available in this browser."
 msgstr "此浏览器中仍有本地草稿。"
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "{appName} 的新版本已就绪。"
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "页码（12、12–14）或定位信息（第 3 章，第 2 节）"
@@ -1403,6 +1407,7 @@ msgstr "尚未引用"
 msgid "Not loaded; it will be left out."
 msgstr "未加载；将被省略。"
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "暂不"
@@ -1716,6 +1721,7 @@ msgstr "使用 @{id} 引用此项"
 msgid "Regular expression"
 msgstr "正则表达式"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "重新加载"

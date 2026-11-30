@@ -29,6 +29,7 @@
     "test:lab:reload-write": "node scripts/lab-reload-write-test.mjs",
     "test:workspace": "vitest run src/workspace/workspace.test.ts",
     "test:browser:editing": "node scripts/browser-editing-test.mjs",
+    "test:browser:update": "node scripts/browser-update-test.mjs",
     "typecheck": "pnpm manifest && tsc -p tsconfig.json",
     "deploy:lab": "MDBASE_ENV=lab node scripts/deploy-pages.mjs",
     "upload:compiler": "node scripts/upload-compiler.mjs",

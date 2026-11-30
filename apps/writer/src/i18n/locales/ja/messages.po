@@ -233,6 +233,10 @@ msgstr "下書きは入力されたものの、コレクションに保存され
 msgid "A local draft is still available in this browser."
 msgstr "このブラウザーにローカル下書きが残っています。"
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "{appName}の新しいバージョンを利用できます。"
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "ページ（12、12–14）または位置（第3章、第2節）"
@@ -1403,6 +1407,7 @@ msgstr "まだ引用されていません"
 msgid "Not loaded; it will be left out."
 msgstr "読み込まれていないため、省略されます。"
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "後で"
@@ -1716,6 +1721,7 @@ msgstr "@{id}で参照"
 msgid "Regular expression"
 msgstr "正規表現"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "再読み込み"

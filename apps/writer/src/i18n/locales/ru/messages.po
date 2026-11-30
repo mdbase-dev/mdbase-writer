@@ -233,6 +233,10 @@ msgstr "Черновик — это набранный, но не сохранё
 msgid "A local draft is still available in this browser."
 msgstr "Локальный черновик всё ещё доступен в этом браузере."
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "Доступна новая версия {appName}."
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "Страница (12, 12–14) или локатор (гл. 3, разд. 2)"
@@ -1403,6 +1407,7 @@ msgstr "Пока не цитируется"
 msgid "Not loaded; it will be left out."
 msgstr "Не загружено и будет пропущено."
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "Не сейчас"
@@ -1716,6 +1721,7 @@ msgstr "Ссылайтесь на это через @{id}"
 msgid "Regular expression"
 msgstr "Регулярное выражение"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "Перезагрузить"

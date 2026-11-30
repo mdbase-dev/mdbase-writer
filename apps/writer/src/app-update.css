@@ -1,0 +1,34 @@
+.app-update {
+  position: fixed;
+  z-index: 90;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  max-width: min(28rem, calc(100vw - 32px));
+  padding: 0.6rem 0.6rem 0.6rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  animation: mdbase-popover-in var(--motion-base) var(--ease-out);
+}
+.app-update p { flex: 1; margin: 0; }
+.app-update .text-button:first-child { margin-left: 0; }
+/* An export's own message keeps the corner; this sits above it. */
+body:has(.toast) .app-update { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 56px); }
+/* Installing can wait for the reload. */
+body:has(.app-update) .pwa-install { display: none; }
+@media (max-width: 900px) {
+  .app-update { left: 16px; right: 16px; max-width: none; }
+  /* Clear of the phone's primary navigation, as the install invitation is. */
+  body:has(.workspace .pane-tabs) .app-update {
+    bottom: calc(var(--pane-tab-height, 54px) + 1px + env(safe-area-inset-bottom) + 16px);
+  }
+  body:has(.workspace .pane-tabs):has(.toast) .app-update {
+    bottom: calc(var(--pane-tab-height, 54px) + 1px + env(safe-area-inset-bottom) + 72px);
+  }
+}

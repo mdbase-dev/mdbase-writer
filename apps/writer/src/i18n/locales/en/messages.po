@@ -233,6 +233,10 @@ msgstr "A draft is what was typed but not saved to the collection. Opening its m
 msgid "A local draft is still available in this browser."
 msgstr "A local draft is still available in this browser."
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "A new version of {appName} is ready."
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
@@ -1403,6 +1407,7 @@ msgstr "Not cited yet"
 msgid "Not loaded; it will be left out."
 msgstr "Not loaded; it will be left out."
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "Not now"
@@ -1716,6 +1721,7 @@ msgstr "Refer to this with @{id}"
 msgid "Regular expression"
 msgstr "Regular expression"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "Reload"
