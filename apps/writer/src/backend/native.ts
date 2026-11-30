@@ -6,7 +6,7 @@ import { changeFields, commentFromRecord, commentPath, newCommentFields, type Co
 import { CollectionCache } from "./cache.js";
 import { CollectionBodies, type WriterBodyRow } from "./bodies.js";
 import { IndexDiagnostic, indexProblem, problemDetails, recordProblem, SnapshotChanged, staleContinuation } from "./index-problem.js";
-import { CollectionStore, annotationContract, commentContract, domainContract, manuscriptContract, type Binding, type CollectionRow, type CollectionSchema, type Domain } from "./collection.js";
+import { CollectionStore, commentContract, manuscriptContract, type Binding, type CollectionRow, type CollectionSchema, type Domain } from "./collection.js";
 import { NO_PEOPLE, peopleFromDirectory, type NewComment, type People } from "./comments.js";
 import { manifestContractDigest, nativeObject, sameDigest, nativeWriteFields, nativeWriterSchema } from "./native-schema.js";
 import { NextWriterRecords } from "./next-records.js";
@@ -529,7 +529,7 @@ export class NativeWriterBackend implements WriterBackend {
     return annotationRows;
   }
   private async loadContractDomain(domain: Domain, catalog: DescribeResult, schema: CollectionSchema, generation: number, scope?: DomainScope, progress?: ContractPageProgress): Promise<Map<string, CollectionRow>> {
-    const contract = domainContract(domain);
+    const contract = schema.contract(domain);
     const declared = catalog.contracts.find(candidate => candidate.id === contract.id && candidate.version === contract.version);
     if (!declared) throw new Error("Writer's metadata lost its exact contract.");
     // The producer refuses a page whose projection exceeds its fixed budget
@@ -552,7 +552,7 @@ export class NativeWriterBackend implements WriterBackend {
   /** Pages one contract domain from `queryContract`. Without `scope` (manuscripts),
    * rows come straight from each page's `RecordView`s and projections without a full
    * collection scan; future ordered paging (`orderBy`) plugs into this one query call. */
-  private async pageContractDomain(domain: Domain, contract: ReturnType<typeof domainContract>, digest: DescribeResult["contracts"][number]["digest"], pageSize: number, schema: CollectionSchema, generation: number, scope?: DomainScope, progress?: ContractPageProgress): Promise<Map<string, CollectionRow>> {
+  private async pageContractDomain(domain: Domain, contract: ReturnType<CollectionSchema["contract"]>, digest: DescribeResult["contracts"][number]["digest"], pageSize: number, schema: CollectionSchema, generation: number, scope?: DomainScope, progress?: ContractPageProgress): Promise<Map<string, CollectionRow>> {
     const rows = new Map<string, CollectionRow>();
     const seen = new Set<string>();
     const seenPaths = new Set<string>();
@@ -650,7 +650,7 @@ export class NativeWriterBackend implements WriterBackend {
         if (!identity) throw new Error("Writer lost the original record identity.");
         const record = await this.client.get(identity.id, {include: {body: true}, signal: this.signal}); this.check(metadata.generation);
         if (record.id !== identity.id || record.path !== path || record.revision !== identity.revision || !record.types.includes(entry.type) || !readable(record)) throw new OperationMessage("Writer's selected record changed or is protected.");
-        const contract = metadata.store.comments.has(path) ? commentContract : annotationContract;
+        const contract = metadata.store.comments.has(path) ? commentContract : metadata.schema.contract("annotation");
         const projected = await this.contractRecord(record, {...contract, type: entry.type}, readable); this.check(metadata.generation);
         rows.push({path: record.path, types: record.types, contractFields: nativeObject(projected.fields), body: record.body ?? ""});
       }

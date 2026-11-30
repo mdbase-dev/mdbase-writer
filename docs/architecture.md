@@ -24,7 +24,10 @@
   makes it Reader-compatible, and doing so where Reader already runs is a
   no-op. `apps/writer/scripts/manifest.test.mjs` checks the copies still match
   Reader's.
-- **Annotations** are Reader's `dev.mdbase.reader.annotation` records. Metadata
+- **Annotations** are Reader's `dev.mdbase.reader.annotation` records. Writer
+  reads every version listed in `annotationContracts` and uses the one the
+  collection's types implement; add a version there when Reader publishes one,
+  or highlights disappear from collections Reader has upgraded. Metadata
   discovery queries implementing types and maps their fields; only an absent
   contract falls back to Reader's starter type, if that type exists; collections
   without Reader have an empty, ready set. Bodies for expanded sources use paged

@@ -7,7 +7,18 @@ import { fail, libraryEntry, ok, type CollectionDelta, type CollectionIndex, typ
 
 export const manuscriptContract = { id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2" } as const;
 export const sourceContract = { id: "dev.mdbase.reader.source", version: "1.0.0-beta.1" } as const;
-export const annotationContract = { id: "dev.mdbase.reader.annotation", version: "1.0.0-beta.1" } as const;
+/**
+ * Reader's annotation contract in every version Writer reads, newest first.
+ * Writer uses only `source` and `locator`, which these versions define alike
+ * (beta.2 only stopped requiring `document.file_id`). Reader moves a
+ * collection's annotation type to its newest version, so a collection
+ * implements whichever one its Reader last wrote.
+ */
+export const annotationContracts = [
+  { id: "dev.mdbase.reader.annotation", version: "1.0.0-beta.2" },
+  { id: "dev.mdbase.reader.annotation", version: "1.0.0-beta.1" },
+] as const;
+export const annotationContract = annotationContracts[0];
 export const commentContract = { id: "mdbase.comment", version: "1.0.0" } as const;
 
 const domains = {
@@ -18,11 +29,14 @@ const domains = {
   person: { contract: { id: "mdbase.person", version: "2.0.0" }, note: false },
 } as const;
 export type Domain = keyof typeof domains;
-export function domainContract(domain: Domain) { return domains[domain].contract; }
+/** A domain's contract in the version Writer writes; a collection's own version comes from `CollectionSchema.contract`. */
+export function domainContract(domain: Domain): { readonly id: string; readonly version: string } { return domains[domain].contract; }
 /** Domain metadata, not a legacy connection or fabricated legacy catalog. */
 export interface WriterSchemaDescription {
   readonly contracts: readonly {
     readonly id: string;
+    /** The version this collection implements, when Writer reads more than one. */
+    readonly version?: string;
     readonly implementations: readonly { readonly typeName: string; readonly fields: Readonly<Record<string, string>> }[];
   }[];
   /** Types left out of `contracts` because their definition has an error. */
@@ -77,6 +91,11 @@ export class CollectionSchema {
         roles.set(domain, { ...binding, fields, active: active.has(binding.name) });
       }
     }
+  }
+  /** The domain's contract in the version this collection implements. */
+  contract(domain: Domain): { readonly id: string; readonly version: string } {
+    const { id, version } = domains[domain].contract;
+    return { id, version: this.description.contracts.find((c) => c.id === id)?.version ?? version };
   }
   bindings(domain: Domain, required = false) {
     const rule = domains[domain];
