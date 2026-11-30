@@ -247,10 +247,11 @@ export const SourcesPanel = memo(function SourcesPanel({
 
   const sourcePath = open ? byKey.get(open)?.path : undefined;
   const currentHighlights = highlights && highlights.path === sourcePath && highlights.version === annotationVersion ? highlights : null;
-  // Highlights already read for every source need no read of their own.
+  // Highlights already read for every source need no read of their own. A source
+  // that read its own first keeps showing those, so the list is not replaced under the reader.
   const readHighlights = useMemo(() => (allHighlights.loaded && sourcePath ? allHighlights.loaded.get(sourcePath) ?? NO_HIGHLIGHTS : null), [allHighlights.loaded, sourcePath]);
-  const annotations = readHighlights ?? currentHighlights?.value ?? null;
-  const problem = readHighlights ? null : currentHighlights?.problem ?? null;
+  const annotations = currentHighlights?.value ?? readHighlights;
+  const problem = annotations ? null : currentHighlights?.problem ?? null;
   const allRead = allHighlights.loaded !== null;
   // Otherwise only the expanded source needs bodies. A late response cannot replace another source.
   useEffect(() => {

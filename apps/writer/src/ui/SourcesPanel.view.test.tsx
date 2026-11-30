@@ -144,3 +144,21 @@ it("reads ahead only the manuscript's sources in a very large library, and the r
   expect(all).toHaveBeenCalledTimes(1);
   expect(one).toHaveBeenCalledTimes(1);
 });
+
+it("keeps an open source's list as it is when the library's highlights arrive after its own", async () => {
+  const many = Array.from({ length: 60 }, (_, i): SourceAnnotation => ({ path: `annotations/m${i}.md`, source: worms.path, quote: `Passage ${i}`, note: "" }));
+  let arrive!: () => void;
+  const all = new Promise<void>((resolve) => { arrive = resolve; });
+  show({
+    loadCounts: async () => ok(new Map([[worms.path, 60]])),
+    loadAnnotations: async () => ok(many),
+    loadAllAnnotations: async () => { await all; return ok(new Map([[worms.path, [...many]]])); },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /^Darwin, 1881/ }));
+  const list = await screen.findByRole("list", { name: "Highlights from Reader" });
+  fireEvent.click(screen.getByRole("button", { name: /more highlights/ }));
+  expect(within(list).getAllByRole("listitem")).toHaveLength(60);
+  arrive();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(within(screen.getByRole("list", { name: "Highlights from Reader" })).getAllByRole("listitem")).toHaveLength(60);
+});
