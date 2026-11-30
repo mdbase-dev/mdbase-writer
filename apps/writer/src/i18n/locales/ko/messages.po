@@ -25,6 +25,10 @@ msgstr " · 새로고침 시 초기화"
 msgid " via mdbase Connect"
 msgstr " · mdbase Connect를 통해"
 
+#: src/ui/Settings.tsx
+msgid ".bib or CSL-JSON in the collection, besides Reader’s sources; separate several with commas"
+msgstr "Reader 출처 외에 사용할 컬렉션의 .bib 또는 CSL-JSON 파일. 여러 개는 쉼표로 구분합니다"
+
 #: src/ui/SourcesPanel.tsx
 msgid "· searching…"
 msgstr "· 검색 중…"
@@ -111,6 +115,12 @@ msgstr "{0}을(를) 저장하지 못했습니다: {1}"
 msgid "{0} theme"
 msgstr "{0} 테마"
 
+#. placeholder {0}: record.path
+#. placeholder {1}: created.value
+#: src/workspace/import-quarto.ts
+msgid "{0} was taken, so the chapter was saved as {1}; update its embed."
+msgstr "{0}은(는) 이미 사용 중이므로 장을 {1}(으)로 저장했습니다. 삽입 항목을 수정하세요."
+
 #. placeholder {0}: draftContext(d)
 #. placeholder {1}: relativeTime(d.updated)
 #: src/ui/Home.tsx
@@ -120,6 +130,10 @@ msgstr "{0}{1} 백업됨"
 #: src/workspace/workspace.ts
 msgid "{at}: this chapter was deleted; download the local draft before leaving."
 msgstr "{at}: 이 장이 삭제되었습니다. 나가기 전에 로컬 초안을 다운로드하세요."
+
+#: src/i18n/diagnostics.ts
+msgid "{code} must be on a line of its own."
+msgstr "{code}은(는) 별도의 줄에 있어야 합니다."
 
 #. placeholder {0}: shortcutLabel("mod+shift+m")
 #: src/ui/WorkspaceView.tsx
@@ -186,6 +200,11 @@ msgstr "{sources, plural, other {mdbase Reader에서 인용할 자료 #개}}"
 msgid "{streamingCount, plural, one {Loading manuscripts… # loaded} other {Loading manuscripts… # loaded}}"
 msgstr "{streamingCount, plural, other {원고 불러오는 중… #개 불러옴}}"
 
+#. placeholder {0}: written.value
+#: src/workspace/import-quarto.ts
+msgid "{to} was taken, so the file was saved as {0}; update links to it."
+msgstr "{to}은(는) 이미 사용 중이므로 파일을 {0}(으)로 저장했습니다. 이 파일로 가는 링크를 수정하세요."
+
 #: src/ui/SourcesPanel.tsx
 msgid "{uses, plural, one {Cited once} other {Cited # times}}"
 msgstr "{uses, plural, other {#회 인용됨}}"
@@ -193,6 +212,14 @@ msgstr "{uses, plural, other {#회 인용됨}}"
 #: src/i18n/diagnostics.ts
 msgid "{value} is not loaded; it was left out."
 msgstr "{value}은(는) 불러오지 않아 제외했습니다."
+
+#: src/i18n/diagnostics.ts
+msgid "{value}: {code} names no file in the project; it was left as it is."
+msgstr "{value}: {code}이(가) 가리키는 파일이 프로젝트에 없어 그대로 두었습니다."
+
+#: src/i18n/diagnostics.ts
+msgid "{value}: {other}"
+msgstr "{value}: {other}"
 
 #: src/ui/OutlinePanel.tsx
 msgid "<0/> Add chapter"
@@ -246,6 +273,10 @@ msgstr "{appName}의 새 버전이 준비되었습니다."
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "페이지(12, 12–14) 또는 위치 정보(장 3, 절 2)"
+
+#: src/i18n/diagnostics.ts
+msgid "A page break cannot be inside a div, list or quotation; it is left out."
+msgstr "페이지 나누기는 div, 목록, 인용 안에 있을 수 없어 제외됩니다."
 
 #: src/ui/Settings.tsx
 msgid "Abstract"
@@ -356,10 +387,18 @@ msgstr "원고 목록으로"
 msgid "backup unsaved recovery"
 msgstr "백업 저장되지 않은 내용 복구"
 
+#: src/ui/Settings.tsx
+msgid "Bibliography files"
+msgstr "참고문헌 파일"
+
 #: src/editor/selection-bar.tsx
 #: src/ui/WorkspaceView.tsx
 msgid "Bold"
 msgstr "굵게"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Callout"
+msgstr "콜아웃"
 
 #: src/ui/Home.tsx
 #: src/ui/OutlinePanel.tsx
@@ -373,6 +412,10 @@ msgstr "취소하고 문제 수정"
 #: src/ui/WorkspaceView.tsx
 msgid "Cancel export"
 msgstr "내보내기 취소"
+
+#: src/editor/insight.ts
+msgid "Caution"
+msgstr "주의"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Change the citation at the cursor"
@@ -447,6 +490,14 @@ msgstr "Chicago(저자-날짜)"
 #: src/ui/names.ts
 msgid "Chicago (notes and bibliography)"
 msgstr "Chicago(각주 및 참고문헌)"
+
+#: src/ui/Home.tsx
+msgid "Choose a folder…"
+msgstr "폴더 선택…"
+
+#: src/ui/Home.tsx
+msgid "Choose a zip file…"
+msgstr "ZIP 파일 선택…"
 
 #: src/ui/Home.tsx
 msgid "Choose collection"
@@ -599,6 +650,10 @@ msgstr "버전 비교"
 msgid "Conflict"
 msgstr "충돌"
 
+#: src/editor/insight.ts
+msgid "Conjecture"
+msgstr "추측"
+
 #: src/ui/Home.tsx
 msgid "Continue writing"
 msgstr "계속 작성"
@@ -611,6 +666,10 @@ msgstr "복사됨"
 msgid "Copy key"
 msgstr "키 복사"
 
+#: src/editor/insight.ts
+msgid "Corollary"
+msgstr "따름정리"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Could not check manuscript problems"
 msgstr "원고의 문제를 확인할 수 없습니다"
@@ -622,6 +681,10 @@ msgstr "원고를 만들지 못했습니다. 다시 시도하세요."
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "Could not delete the document. Please try again."
 msgstr "문서를 삭제하지 못했습니다. 다시 시도하세요."
+
+#: src/ui/Home.tsx
+msgid "Could not import the project. Please try again."
+msgstr "프로젝트를 가져오지 못했습니다. 다시 시도하세요."
 
 #: src/ui/Home.tsx
 msgid "Could not use the note as a manuscript. Please try again."
@@ -651,6 +714,10 @@ msgstr "어두운 테마"
 #: src/ui/Settings.tsx
 msgid "Date"
 msgstr "날짜"
+
+#: src/editor/insight.ts
+msgid "Definition"
+msgstr "정의"
 
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "Delete “{expectedName}”?"
@@ -773,7 +840,6 @@ msgstr "여기에 {value}을(를) 삽입하면 자기 자신 안에 포함하게
 msgid "Enter and Shift-Enter go to the next and previous match; Down arrow moves to the matches."
 msgstr "Enter 및 Shift-Enter 키로 다음/이전 일치 항목으로 이동하고 아래쪽 화살표로 일치 항목 목록으로 이동합니다."
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 #: src/editor/live-preview.ts
 #: src/ui/WorkspaceView.tsx
@@ -783,6 +849,14 @@ msgstr "수식"
 #: src/ui/WorkspaceView.tsx
 msgid "errors warnings list"
 msgstr "오류 및 경고 목록"
+
+#: src/editor/insight.ts
+msgid "Example"
+msgstr "예"
+
+#: src/editor/insight.ts
+msgid "Exercise"
+msgstr "연습문제"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Export"
@@ -817,12 +891,16 @@ msgid "Export formats ({0})"
 msgstr "내보내기 형식({0})"
 
 #: src/ui/WorkspaceView.tsx
-msgid "Export Pandoc bundle (zip)"
-msgstr "Pandoc 번들 내보내기(zip)"
-
-#: src/ui/WorkspaceView.tsx
 msgid "Export PDF"
 msgstr "PDF 내보내기"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Export Quarto project (zip)"
+msgstr "Quarto 프로젝트(ZIP) 내보내기"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Export Quarto project with a file per chapter (zip)"
+msgstr "장마다 파일을 나눠 Quarto 프로젝트(ZIP) 내보내기"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
@@ -840,7 +918,6 @@ msgstr "{name}을(를) 내보냈습니다."
 msgid "F8 goes to the next"
 msgstr "F8 키로 다음 항목으로 이동"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 msgid "Figure"
 msgstr "그림"
@@ -852,6 +929,10 @@ msgstr "이미지에서 그림 만들기…"
 #: src/workspace/workspace.ts
 msgid "Figures must be PNG, JPEG, GIF, SVG or WebP images."
 msgstr "그림은 PNG, JPEG, GIF, SVG 또는 WebP 이미지여야 합니다."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Figures side by side"
+msgstr "나란히 놓인 그림"
 
 #: src/editor/search-panel.ts
 msgid "Find"
@@ -1020,6 +1101,14 @@ msgstr "이미지 업로드 기능은 곧 제공됩니다. 기존 이미지 링�
 msgid "Images must be files in the collection ({value})."
 msgstr "이미지는 컬렉션의 파일이어야 합니다({value})."
 
+#: src/editor/insight.ts
+msgid "Important"
+msgstr "중요"
+
+#: src/ui/Home.tsx
+msgid "Importing…"
+msgstr "가져오는 중…"
+
 #. placeholder {0}: d.manuscript.title
 #: src/ui/Home.tsx
 msgid "in {0} · "
@@ -1129,9 +1218,7 @@ msgstr "키보드 단축키"
 msgid "Keyboard shortcuts outside text fields"
 msgstr "텍스트 입력란 밖에서 사용하는 단축키"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
-#: src/editor/live-preview.ts
 msgid "Label"
 msgstr "레이블"
 
@@ -1153,6 +1240,14 @@ msgstr "레이아웃<0/>"
 #: src/ui/WorkspaceView.tsx
 msgid "Leave without saving"
 msgstr "저장하지 않고 나가기"
+
+#: src/editor/insight.ts
+msgid "Lemma"
+msgstr "보조정리"
+
+#: src/ui/WorkspaceView.tsx
+msgid "lemma definition proposition corollary"
+msgstr "보조정리 정의 명제 따름정리"
 
 #. placeholder {0}: rest.length
 #: src/ui/SourcesPanel.tsx
@@ -1330,6 +1425,10 @@ msgstr "새 장 제목"
 msgid "New manuscript"
 msgstr "새 원고"
 
+#: src/ui/WorkspaceView.tsx
+msgid "new page"
+msgstr "새 페이지 나누기"
+
 #: src/ui/SourcesPanel.tsx
 msgid "Next citation"
 msgstr "다음 인용"
@@ -1363,6 +1462,10 @@ msgstr "![[{value}]]에 해당하는 장이 없습니다."
 #: src/ui/ExportReview.tsx
 msgid "No file has been downloaded yet. Missing images or chapters can leave this export incomplete. Review these problems before sharing or submitting it."
 msgstr "아직 다운로드된 파일이 없습니다. 누락된 이미지나 장으로 인해 내보내기가 완전하지 않을 수 있습니다. 공유하거나 제출하기 전에 문제를 검토하세요."
+
+#: src/i18n/diagnostics.ts
+msgid "No file in the collection matches the bibliography {value}."
+msgstr "참고문헌 {value}와(과) 일치하는 파일이 컬렉션에 없습니다."
 
 #: src/i18n/diagnostics.ts
 msgid "No file in the collection matches the citation style {value}."
@@ -1464,6 +1567,14 @@ msgstr "저장되지 않음: {0}. 텍스트는 여기에 보관되어 있습니�
 msgid "note"
 msgstr "메모"
 
+#: src/editor/insight.ts
+msgid "Note"
+msgstr "참고"
+
+#: src/ui/WorkspaceView.tsx
+msgid "note tip warning box"
+msgstr "참고 팁 경고 상자"
+
 #: src/ui/Home.tsx
 msgid "Note<0/>"
 msgstr "메모<0/>"
@@ -1493,6 +1604,10 @@ msgstr "“{0}”와(과) 일치하는 항목이 없습니다."
 msgid "Nothing matches “{query}”."
 msgstr "“{query}”와(과) 일치하는 항목이 없습니다."
 
+#: src/ui/Settings.tsx
+msgid "Number sections"
+msgstr "절 번호 매기기"
+
 #: src/ui/connection-notice.ts
 msgid "Offline"
 msgstr "오프라인"
@@ -1508,6 +1623,10 @@ msgstr "산호초의 형성에 관하여"
 #: src/ui/Shortcuts.tsx
 msgid "On the manuscript list, use the arrow keys or J and K, then Enter to open."
 msgstr "원고 목록에서 화살표 키 또는 J와 K를 사용하고 Enter로 여세요."
+
+#: src/i18n/diagnostics.ts
+msgid "Only {value} was imported as the manuscript; {other} became records it does not embed."
+msgstr "{value}만 원고로 가져왔습니다. {other}은(는) 원고에 삽입되지 않는 레코드가 되었습니다."
 
 #: src/editor/chapter-cards.ts
 msgctxt "open embedded chapter action"
@@ -1546,6 +1665,10 @@ msgstr "출처를 추가하려면 Reader 열기"
 #: src/connect/native-signin-ui.ts
 msgid "Open sign-in"
 msgstr "로그인 열기"
+
+#: src/ui/Home.tsx
+msgid "Open the manuscript"
+msgstr "원고 열기"
 
 #: src/connect/native-signin-ui.ts
 msgid "Open the mdbase tab again"
@@ -1596,6 +1719,10 @@ msgstr "여는 중…"
 msgid "Options"
 msgstr "옵션"
 
+#: src/ui/Home.tsx
+msgid "or import a Quarto project"
+msgstr "또는 Quarto 프로젝트 가져오기"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Or type <0>/</0> in the text to pick one there."
 msgstr "또는 텍스트에서 <0>/</0>를 입력해 항목을 선택하세요."
@@ -1637,6 +1764,10 @@ msgstr "{0}페이지"
 msgid "Page {0} of {1}"
 msgstr "{1}페이지 중 {0}페이지"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Page break"
+msgstr "페이지 나누기"
+
 #. placeholder {0}: entry.title
 #. placeholder {0}: name(item.key)
 #: src/editor/citation-editor.tsx
@@ -1644,17 +1775,17 @@ msgstr "{1}페이지 중 {0}페이지"
 msgid "Page or locator for {0}"
 msgstr "{0}의 페이지 또는 위치 정보"
 
-#: src/ui/WorkspaceView.tsx
-msgid "Pandoc bundle"
-msgstr "Pandoc 번들"
-
-#: src/ui/WorkspaceView.tsx
-msgid "Pandoc bundle (zip)"
-msgstr "Pandoc 번들(zip)"
-
 #: src/export/pandoc.ts
 msgid "Pandoc produced no document."
 msgstr "Pandoc에서 문서를 생성하지 않았습니다."
+
+#: src/ui/WorkspaceView.tsx
+msgid "pandoc qmd"
+msgstr "pandoc qmd"
+
+#: src/ui/WorkspaceView.tsx
+msgid "pandoc qmd include"
+msgstr "pandoc qmd include 포함"
 
 #: src/export/pandoc.ts
 msgid "Pandoc returned an unreadable response."
@@ -1663,10 +1794,6 @@ msgstr "Pandoc에서 읽을 수 없는 응답을 반환했습니다."
 #: src/export/pandoc.ts
 msgid "Pandoc stopped."
 msgstr "Pandoc이 중지되었습니다."
-
-#: src/ui/WorkspaceView.tsx
-msgid "Pandoc/Quarto Markdown with its sources, style and images, to build other formats yourself"
-msgstr "출처, 스타일 및 이미지가 포함된 Pandoc/Quarto Markdown으로 직접 다른 형식 제작"
 
 #: src/compile/client.ts
 msgid "PDF export timed out. Retry the preview and export again."
@@ -1717,6 +1844,38 @@ msgstr "문제"
 msgid "Progress to the word goal"
 msgstr "단어 목표 진행 상황"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Proof"
+msgstr "증명"
+
+#: src/editor/insight.ts
+msgid "Proposition"
+msgstr "명제"
+
+#: src/ui/WorkspaceView.tsx
+msgid "qed"
+msgstr "qed 증명 끝"
+
+#: src/ui/Settings.tsx
+msgid "Quarto extensions in the collection"
+msgstr "컬렉션의 Quarto 확장"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Quarto project"
+msgstr "Quarto 프로젝트"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Quarto project (zip)"
+msgstr "Quarto 프로젝트(ZIP)"
+
+#: src/ui/Home.tsx
+msgid "Quarto project folder"
+msgstr "Quarto 프로젝트 폴더"
+
+#: src/ui/Home.tsx
+msgid "Quarto project zip file"
+msgstr "Quarto 프로젝트 ZIP 파일"
+
 #. Button: insert this highlighted passage as a quotation
 #: src/ui/SourcesPanel.tsx
 msgid "Quote"
@@ -1766,6 +1925,10 @@ msgstr "정규 표현식"
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "새로고침"
+
+#: src/editor/insight.ts
+msgid "Remark"
+msgstr "비고"
 
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
@@ -1918,7 +2081,6 @@ msgstr "개요 검색"
 msgid "Search the manuscript"
 msgstr "원고 검색"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 msgid "Section"
 msgstr "절"
@@ -2084,6 +2246,10 @@ msgstr "{email}(으)로 로그인됨"
 msgid "Signed in. Opening {0}…"
 msgstr "로그인되었습니다. {0} 여는 중…"
 
+#: src/editor/insight.ts
+msgid "Solution"
+msgstr "풀이"
+
 #: src/ui/Manuscripts.tsx
 #: src/ui/WorkspaceView.tsx
 msgid "Some changes are not saved"
@@ -2157,6 +2323,10 @@ msgstr "{0}을(를) 저장했습니다. 캡션을 작성하세요."
 msgid "Storing {0}…"
 msgstr "{0} 저장 중…"
 
+#: src/ui/WorkspaceView.tsx
+msgid "subfigures panels images layout"
+msgstr "하위 그림 패널 이미지 레이아웃"
+
 #: src/ui/Settings.tsx
 msgid "Subtitle"
 msgstr "부제"
@@ -2178,11 +2348,14 @@ msgstr "선택 영역의 수정 제안({0})"
 msgid "System"
 msgstr "시스템"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 #: src/ui/WorkspaceView.tsx
 msgid "Table"
 msgstr "표"
+
+#: src/ui/Settings.tsx
+msgid "Table of contents"
+msgstr "목차"
 
 #. placeholder {0}: name(item.key)
 #: src/editor/citation-editor.tsx
@@ -2198,8 +2371,20 @@ msgid "That chapter is not open."
 msgstr "해당 장이 열려 있지 않습니다."
 
 #: src/i18n/diagnostics.ts
+msgid "The .typ layout {value} is not a Quarto extension; the project uses Quarto's own Typst format."
+msgstr ".typ 레이아웃 {value}은(는) Quarto 확장이 아니므로 프로젝트는 Quarto 기본 Typst 형식을 사용합니다."
+
+#: src/i18n/diagnostics.ts
+msgid "The {value} extension's manifest and template partials are included; copy any other files it needs (filters, fonts) from {other}."
+msgstr "{value} 확장의 매니페스트와 템플릿 부분 파일이 포함되었습니다. 그 밖에 필요한 파일(필터, 글꼴)은 {other}에서 복사하세요."
+
+#: src/i18n/diagnostics.ts
 msgid "The annotation {value} has no quotation to embed."
 msgstr "주석 {value}에 삽입할 인용문이 없습니다."
+
+#: src/i18n/diagnostics.ts
+msgid "The book lists {value}, which is not in the project."
+msgstr "책에 {value}이(가) 나열되어 있지만 프로젝트에 없습니다."
 
 #: src/workspace/workspace.ts
 msgid "The chapter is not open."
@@ -2221,6 +2406,10 @@ msgstr "컴파일 작업자가 중지되었습니다."
 msgid "The demo could not be loaded"
 msgstr "데모를 불러오지 못했습니다."
 
+#: src/ui/Home.tsx
+msgid "The document and each .qmd file it includes become records; a book becomes a thesis that embeds its chapters. Writer does not run code cells."
+msgstr "문서와 문서가 포함하는 각 .qmd 파일은 레코드가 되며, 책은 장을 삽입하는 학위논문이 됩니다. Writer는 코드 셀을 실행하지 않습니다."
+
 #: src/compile/client.ts
 msgid "The document has errors; fix them to export."
 msgstr "문서에 오류가 있습니다. 수정한 후 내보내세요."
@@ -2232,6 +2421,14 @@ msgstr "편집기 언어를 불러오지 못했습니다. 계속 작성할 수 �
 #: src/i18n/diagnostics.ts
 msgid "The embed ![[{value}]] in {other} was left out."
 msgstr "{other}의 삽입 항목 ![[{value}]]을(를) 제외했습니다."
+
+#: src/i18n/diagnostics.ts
+msgid "The extension {value} has no Typst format Writer can use; using article."
+msgstr "{value} 확장에는 Writer가 사용할 수 있는 Typst 형식이 없어 article을 사용합니다."
+
+#: src/i18n/diagnostics.ts
+msgid "The extension {value} lists {other}, which is not in the collection; using article."
+msgstr "{value} 확장에 나열된 {other}이(가) 컬렉션에 없어 article을 사용합니다."
 
 #. placeholder {0}: missingImage[1] ?? ""
 #: src/export/warnings.ts
@@ -2246,6 +2443,10 @@ msgstr "레이블 {value}이(가) 두 번 이상 사용되었습니다."
 msgid "The language could not be loaded. Your current language is unchanged. Try again."
 msgstr "언어를 불러오지 못했습니다. 현재 언어는 변경되지 않았습니다. 다시 시도하세요."
 
+#: src/i18n/diagnostics.ts
+msgid "The layout could not be read: {value}"
+msgstr "레이아웃을 읽을 수 없습니다: {value}"
+
 #: src/backend/index-problem.ts
 msgid "The library changed while loading. Try again."
 msgstr "불러오는 동안 라이브러리가 변경되었습니다. 다시 시도하세요."
@@ -2253,6 +2454,14 @@ msgstr "불러오는 동안 라이브러리가 변경되었습니다. 다시 시
 #: src/ui/WorkspaceView.tsx
 msgid "The line being typed is checked once typing pauses"
 msgstr "입력을 멈추면 작성 중인 줄을 검사합니다."
+
+#: src/ui/WorkspaceView.tsx
+msgid "The manuscript as Quarto files with its layout, sources, style and images: quarto render builds this document, or other formats"
+msgstr "레이아웃, 출처, 스타일, 이미지를 포함한 Quarto 파일 형태의 원고. quarto render로 이 문서나 다른 형식을 만들 수 있습니다"
+
+#: src/i18n/diagnostics.ts
+msgid "The manuscript has no setting {value}."
+msgstr "원고에 {value} 설정이 없습니다."
 
 #: src/ui/OutlinePanel.tsx
 #: src/workspace/workspace.ts
@@ -2284,6 +2493,14 @@ msgstr "미리보기를 불러오는 데 시간이 너무 오래 걸렸습니다
 msgid "The preview worker returned an unreadable response."
 msgstr "미리보기 작업자가 읽을 수 없는 응답을 반환했습니다."
 
+#: src/workspace/import-quarto.ts
+msgid "The project has no .qmd document to import."
+msgstr "프로젝트에 가져올 .qmd 문서가 없습니다."
+
+#: src/ui/Home.tsx
+msgid "The project was imported. Writer could not carry over everything:"
+msgstr "프로젝트를 가져왔습니다. Writer가 옮기지 못한 항목이 있습니다:"
+
 #: src/ui/Settings.tsx
 msgid "The style’s own (usually en-US)"
 msgstr "스타일 자체의 언어(보통 en-US)"
@@ -2296,6 +2513,11 @@ msgstr "제안된 텍스트가 더 이상 장에 없습니다. 직접 편집한 
 msgid "Theme"
 msgstr "테마"
 
+#: src/editor/insight.ts
+#: src/ui/WorkspaceView.tsx
+msgid "Theorem"
+msgstr "정리"
+
 #: src/backend/index-problem.ts
 msgid "There is more text than Writer can keep open at once. Try a smaller manuscript."
 msgstr "Writer에서 한 번에 열어 둘 수 있는 텍스트의 양을 초과했습니다. 더 짧은 원고로 시도하세요."
@@ -2303,6 +2525,10 @@ msgstr "Writer에서 한 번에 열어 둘 수 있는 텍스트의 양을 초과
 #: src/ui/names.ts
 msgid "Thesis or book"
 msgstr "학위 논문 또는 책"
+
+#: src/i18n/diagnostics.ts
+msgid "This ::: closes no fenced div."
+msgstr "이 :::이(가) 닫는 펜스 div가 없습니다."
 
 #: src/ui/Settings.tsx
 msgid "This applies in this browser, to every manuscript."
@@ -2323,6 +2549,10 @@ msgstr "이 장이 다른 곳에서 삭제되었습니다. 로컬 텍스트는 �
 #: src/ui/CompareDialog.tsx
 msgid "This chapter was deleted. Download the local draft to keep it."
 msgstr "이 장이 삭제되었습니다. 로컬 초안을 다운로드하여 보관하세요."
+
+#: src/workspace/import-quarto.ts
+msgid "This collection cannot import manuscripts."
+msgstr "이 컬렉션에는 원고를 가져올 수 없습니다."
 
 #: src/workspace/workspace.ts
 msgid "This collection does not accept files from Writer."
@@ -2354,6 +2584,10 @@ msgstr "이 문서는 다른 곳에서 변경되었습니다. 새로고침한 �
 msgid "This document has already been deleted."
 msgstr "이 문서는 이미 삭제되었습니다."
 
+#: src/i18n/diagnostics.ts
+msgid "This fenced div has no closing :::."
+msgstr "이 펜스 div에는 닫는 :::이(가) 없습니다."
+
 #: src/backend/index-problem.ts
 msgid "This library is too large to index at once. Try opening a smaller collection."
 msgstr "라이브러리가 너무 커서 한 번에 색인을 만들 수 없습니다. 더 작은 컬렉션을 열어 보세요."
@@ -2361,6 +2595,10 @@ msgstr "라이브러리가 너무 커서 한 번에 색인을 만들 수 없습�
 #: src/ui/WorkspaceView.tsx
 msgid "This manuscript could not be opened"
 msgstr "이 원고를 열지 못했습니다."
+
+#: src/editor/insight.ts
+msgid "Tip"
+msgstr "팁"
 
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
@@ -2489,6 +2727,10 @@ msgstr "승인 대기 중…"
 msgid "Waiting to sync"
 msgstr "동기화 대기 중"
 
+#: src/editor/insight.ts
+msgid "Warning"
+msgstr "경고"
+
 #: src/editor/search-panel.ts
 msgid "Whole words"
 msgstr "단어 단위"
@@ -2534,6 +2776,18 @@ msgstr "인용문을 수정하려면 여기에 작성하세요. 주석 내용은
 msgid "Write, cite, and typeset your manuscript"
 msgstr "원고를 작성하고 인용을 추가하고 조판하세요"
 
+#: src/ui/Home.tsx
+msgid "Writer adds a Quarto project's images, bibliographies and extensions to this collection."
+msgstr "Writer는 Quarto 프로젝트의 이미지, 참고문헌, 확장을 이 컬렉션에 추가합니다."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Writer can now add images. Choose Figure from an image again."
+msgstr "이제 Writer가 이미지를 추가할 수 있습니다. ‘이미지에서 그림 만들기’를 다시 선택하세요."
+
+#: src/ui/Home.tsx
+msgid "Writer can now add the project's files. Choose the project again."
+msgstr "이제 Writer가 프로젝트 파일을 추가할 수 있습니다. 프로젝트를 다시 선택하세요."
+
 #: src/workspace/workspace.ts
 msgid "Writer cannot ask for access here."
 msgstr "Writer는 여기에서 접근을 요청할 수 없습니다."
@@ -2559,6 +2813,15 @@ msgstr "Writer에서 이 컬렉션을 열지 못했습니다."
 msgid "Writer could not reach the collection. Check your connection and try again."
 msgstr "Writer가 컬렉션에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요."
 
+#: src/workspace/import-quarto.ts
+msgid "Writer could not read this zip file. Choose a zip file of a Quarto project."
+msgstr "Writer가 이 ZIP 파일을 읽지 못했습니다. Quarto 프로젝트의 ZIP 파일을 선택하세요."
+
+#. placeholder {0}: missing.join(", ")
+#: src/workspace/import-quarto.ts
+msgid "Writer did not add these files to the collection; copy them in from the project: {0}"
+msgstr "Writer는 다음 파일을 컬렉션에 추가하지 않았습니다. 프로젝트에서 복사하세요: {0}"
+
 #: src/backend/native.ts
 msgid "Writer does not have permission to delete documents in this collection."
 msgstr "Writer에 이 컬렉션의 문서를 삭제할 권한이 없습니다."
@@ -2567,9 +2830,37 @@ msgstr "Writer에 이 컬렉션의 문서를 삭제할 권한이 없습니다."
 msgid "Writer does not have permission to read this part of the collection. Check your collection access."
 msgstr "Writer에 컬렉션의 이 부분을 읽을 권한이 없습니다. 컬렉션 접근 권한을 확인하세요."
 
+#: src/i18n/diagnostics.ts
+msgid "Writer does not run code: code cells show their code, and their output is a placeholder."
+msgstr "Writer는 코드를 실행하지 않습니다. 코드 셀에는 코드가 표시되고 출력은 자리표시자로 남습니다."
+
+#: src/i18n/diagnostics.ts
+msgid "Writer does not support the {code} shortcode; it is left out."
+msgstr "Writer는 {code} 단축 코드를 지원하지 않아 제외됩니다."
+
+#: src/i18n/diagnostics.ts
+msgid "Writer has no book parts; their chapters were kept in order."
+msgstr "Writer에는 책의 부가 없어 각 부의 장을 순서대로 유지했습니다."
+
+#: src/backend/native.ts
+msgid "Writer is not allowed to add files to this collection."
+msgstr "Writer에는 이 컬렉션에 파일을 추가할 권한이 없습니다."
+
 #: src/backend/index-problem.ts
 msgid "Writer no longer has access to this collection."
 msgstr "Writer에는 더 이상 이 컬렉션에 접근할 권한이 없습니다."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Writer stores the images you add to a manuscript in this collection."
+msgstr "원고에 추가한 이미지는 Writer가 이 컬렉션에 저장합니다."
+
+#: src/ui/Home.tsx
+msgid "Writer was not allowed to add files, so it will list the project's files for you to copy in."
+msgstr "Writer에 파일 추가 권한이 없으므로 복사해야 할 프로젝트 파일을 목록으로 보여 줍니다."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Writer was not allowed to add images to this collection."
+msgstr "Writer가 이 컬렉션에 이미지를 추가하도록 허용되지 않았습니다."
 
 #: src/ui/CommentSigning.tsx
 msgid "Writer was not allowed to see your account."

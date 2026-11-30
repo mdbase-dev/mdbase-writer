@@ -8,8 +8,10 @@ import type { SyntaxNode } from "@lezer/common";
 import { stringify as yamlStringify } from "yaml";
 
 import { embeddedQuotation, isAnnotation } from "./annotations.js";
+import { withBibliographies } from "./bibliography.js";
 import { resolveCrossReferences } from "./crossref.js";
-import { manuscriptMeta } from "./meta.js";
+import { manuscriptMeta, type ManuscriptMeta } from "./meta.js";
+import { shortcode } from "./quarto.js";
 import type { CslItem } from "./citeproc.js";
 import { CITEKEY } from "./markdown.js";
 import { exportMarkdownParser, hasExpandableLink } from "./export-markdown.js";
@@ -58,17 +60,63 @@ export interface MaterializedManuscript {
 export const BUNDLE_MEDIA = "media";
 const CITED_KEY = new RegExp(`(?:^|[^\\p{L}\\p{N}_])-?@(${CITEKEY.source})`, "gu");
 
-export function materialize(input: MaterializeInput): MaterializedManuscript {
+/**
+ * A Quarto `.qmd` file name for a record: its path with folders joined by
+ * "-", so every file sits beside `media/`. An included file's name starts
+ * with "_", so Quarto does not render it on its own.
+ */
+export const qmdName = (recordPath: string, included = false) => `${included ? "_" : ""}${recordPath.replace(/\.md$/i, "").replace(/\//g, "-")}.qmd`;
+
+export interface Expander {
+  /**
+   * A record's body with embeds expanded: inlined, or (with `files`) written
+   * to their own .qmd file and included with `{{< include >}}`.
+   */
+  expand(path: string, stack: readonly string[]): string;
+  readonly media: Map<string, string>;
+  readonly cited: Set<string>;
+  readonly problems: string[];
+  /** .qmd files for included records, by name. */
+  readonly files: Map<string, string>;
+}
+
+export function createExpander(input: MaterializeInput, options: { files?: boolean } = {}): Expander {
   const problems: string[] = [];
   const problem = input.formatProblem ?? ((message: string) => message);
   const media = new Map<string, string>();
   const cited = new Set<string>();
+  const files = new Map<string, string>();
   const mediaPath = (collectionPath: string) => {
     const bundled = `${BUNDLE_MEDIA}/${collectionPath}`;
     media.set(collectionPath, bundled);
     // Markdown destinations need URL escaping; the bundle retains the actual
     // collection filename so Pandoc can open the decoded path.
     return encodeURI(bundled).replace(/[()#?]/g, char => `%${char.charCodeAt(0).toString(16)}`);
+  };
+
+  const embed = (node: SyntaxNode, target: string, path: string, stack: readonly string[], edits: TextEdit[]) => {
+    const resolved = resolveLinkTarget(target, path, input.recordPaths);
+    if (!resolved || resolved === path || stack.includes(resolved)) {
+      problems.push(problem(`The embed ![[${target}]] in ${path} was left out.`, { code: "embed-omitted", values: [target, path] }));
+      edits.push({ from: node.from, to: node.to, text: "" });
+      return;
+    }
+    const embedded = input.records.get(resolved);
+    if (embedded && isAnnotation(embedded, input.annotationPaths)) {
+      const quotation = embeddedQuotation(embedded, input.sourceKeys ?? new Map());
+      if (quotation.problem) problems.push(`${path}: ${problem(quotation.problem.message, quotation.problem.copy)}`);
+      if (quotation.key && input.library.has(quotation.key)) cited.add(quotation.key);
+      edits.push({ from: node.from, to: node.to, text: quotation.markdown });
+      return;
+    }
+    const expanded = expand(resolved, [...stack, path]).trim();
+    if (!options.files || !input.records.has(resolved)) {
+      edits.push({ from: node.from, to: node.to, text: expanded });
+      return;
+    }
+    const name = qmdName(resolved, true);
+    files.set(name, `${expanded}\n`);
+    edits.push({ from: node.from, to: node.to, text: `{{< include ${name} >}}` });
   };
 
   const expand = (path: string, stack: readonly string[]): string => {
@@ -90,21 +138,19 @@ export function materialize(input: MaterializeInput): MaterializedManuscript {
             edits.push({ from: node.from, to: node.to, text: file ? `![](${mediaPath(file)})${m?.[3] ?? ""}` : raw });
             if (!file) problems.push(`${path}: ${problem(missingImageMessage(target), { code: "image-missing", values: [target] })}`);
           } else {
-            const resolved = resolveLinkTarget(target, path, input.recordPaths);
-            if (!resolved || resolved === path || stack.includes(resolved)) {
-              problems.push(problem(`The embed ![[${target}]] in ${path} was left out.`, { code: "embed-omitted", values: [target, path] }));
-              edits.push({ from: node.from, to: node.to, text: "" });
-            } else {
-              const embedded = input.records.get(resolved);
-              if (embedded && isAnnotation(embedded, input.annotationPaths)) {
-                const quotation = embeddedQuotation(embedded, input.sourceKeys ?? new Map());
-                if (quotation.problem) problems.push(`${path}: ${problem(quotation.problem.message, quotation.problem.copy)}`);
-                if (quotation.key && input.library.has(quotation.key)) cited.add(quotation.key);
-                edits.push({ from: node.from, to: node.to, text: quotation.markdown });
-              } else edits.push({ from: node.from, to: node.to, text: expand(resolved, [...stack, path]).trim() });
-            }
+            embed(node, target, path, stack, edits);
           }
           return;
+        }
+        case "Paragraph": {
+          // {{< include file.qmd >}} on a line of its own: an embed, as Quarto reads it.
+          const raw = body.slice(node.from, node.to).trim();
+          const code = /^\{\{<\s*include\s/.test(raw) ? shortcode(raw) : undefined;
+          if (code?.name === "include" && code.args[0]) {
+            embed(node, code.args[0].replace(/\.qmd$/i, ""), path, stack, edits);
+            return;
+          }
+          break;
         }
         case "Image": {
           const url = node.getChild("URL");
@@ -124,15 +170,19 @@ export function materialize(input: MaterializeInput): MaterializedManuscript {
       }
       for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
     };
-    // Only images, embeds and wikilinks need syntax-aware edits during expansion.
-    if (hasExpandableLink(body)) visit(exportMarkdownParser.parse(body).topNode);
+    // Only images, embeds, includes and wikilinks need syntax-aware edits during expansion.
+    if (hasExpandableLink(body) || body.includes("{{<")) visit(exportMarkdownParser.parse(body).topNode);
     // Citekeys anywhere in the body, including footnote definitions (whose
     // inline content the block parser leaves unparsed). A stray match only
     // adds an unused entry to the bibliography file.
     for (const m of body.matchAll(CITED_KEY)) if (m[1] && input.library.has(m[1])) cited.add(m[1]);
     return applyTextEdits(body, edits);
   };
+  return { expand, media, cited, problems, files };
+}
 
+/** The manuscript's settings, and the library with its bibliography files. */
+export function manuscriptSettings(input: MaterializeInput): { meta: ManuscriptMeta; library: ReadonlyMap<string, CslItem> } {
   const main = input.records.get(input.main);
   const { meta } = manuscriptMeta(main?.frontmatter ?? {}, {
     styles: input.styles,
@@ -141,23 +191,40 @@ export function materialize(input: MaterializeInput): MaterializedManuscript {
     ...(input.locales ? { locales: new Set(input.locales.keys()) } : {}),
     ...(input.texts ? { texts: input.texts } : {}),
   });
+  return { meta, library: withBibliographies(input.library, meta.bibliography, input.texts) };
+}
+
+export function materialize(input: MaterializeInput): MaterializedManuscript {
+  const { meta, library } = manuscriptSettings(input);
+  const { expand, media, cited, problems } = createExpander({ ...input, library });
   const expanded = expand(input.main, []);
-  const body = input.crossReferences === "resolved" ? resolveCrossReferences(expanded, meta.lang).markdown : expanded;
+  const body = input.crossReferences === "resolved"
+    ? resolveCrossReferences(expanded, {
+        lang: meta.lang,
+        crossref: meta.crossref,
+        numberSections: meta.numberSections,
+        ...(meta.sectionNumbering ? { sectionNumbering: meta.sectionNumbering } : {}),
+        ...(meta.numberDepth ? { numberDepth: meta.numberDepth } : {}),
+        metadata: meta.options,
+        chapterNames: meta.template === "thesis",
+      }).markdown
+    : expanded;
   const front: Record<string, unknown> = {
     ...(meta.title ? { title: meta.title } : {}),
     ...(meta.subtitle ? { subtitle: meta.subtitle } : {}),
     ...(meta.authors.length ? { author: meta.authors.map((a) => (a.affiliation ? { name: a.name, affiliation: a.affiliation } : a.name)) } : {}),
     ...(meta.date ? { date: meta.date } : {}),
     ...(meta.abstract ? { abstract: meta.abstract } : {}),
+    ...(meta.keywords.length ? { keywords: [...meta.keywords] } : {}),
     lang: meta.lang,
-    // Both bundled templates number headings 1.1 (resolved output has the numbers written in).
-    ...(input.crossReferences === "resolved" ? {} : { "number-sections": true }),
+    // Resolved output has the numbers written in.
+    ...(input.crossReferences === "resolved" ? {} : quartoNumbering(meta)),
     bibliography: "references.json",
     csl: "style.csl",
     "link-citations": true,
     "reference-section-title": "Bibliography",
   };
-  const references = [...cited].sort().map((key) => cleanForPandoc(input.library.get(key) as CslItem));
+  const references = citedReferences({ library }, meta, cited);
   return {
     markdown: `---\n${yamlStringify(front).trimEnd()}\n---\n\n${body.trim()}\n`,
     references,
@@ -167,6 +234,25 @@ export function materialize(input: MaterializeInput): MaterializedManuscript {
     media,
     problems,
   };
+}
+
+/** Quarto settings that reproduce Writer's heading and float numbering. */
+export function quartoNumbering(meta: ManuscriptMeta): Record<string, unknown> {
+  return {
+    "number-sections": meta.numberSections,
+    ...(meta.numberSections && meta.sectionNumbering ? { "section-numbering": meta.sectionNumbering } : {}),
+    ...(meta.numberDepth ? { "number-depth": meta.numberDepth } : {}),
+  };
+}
+
+/** The cited sources (and `nocite` ones) from the library, for references.json. */
+export function citedReferences(input: Pick<MaterializeInput, "library">, meta: ManuscriptMeta, cited: ReadonlySet<string>): CslItem[] {
+  const keys = new Set(cited);
+  for (const key of meta.nocite) {
+    if (key === "*") for (const k of input.library.keys()) keys.add(k);
+    else if (input.library.has(key)) keys.add(key);
+  }
+  return [...keys].sort().map((key) => cleanForPandoc(input.library.get(key) as CslItem));
 }
 
 /**
@@ -190,18 +276,3 @@ export function cleanForPandoc(item: CslItem): CslItem {
   }
   return out as CslItem;
 }
-
-/** Instructions shipped in the bundle. */
-export const BUNDLE_README = `# Building this manuscript
-
-Exported from mdbase writer. The Markdown uses Pandoc citations and Quarto
-cross-references.
-
-With Quarto (citations and cross-references):
-
-    quarto render manuscript.md --to docx
-
-With Pandoc (citations; cross-references need the pandoc-crossref filter):
-
-    pandoc manuscript.md --citeproc -o manuscript.docx
-`;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MdbaseError, MdbasePeopleClient, type Change, type ChangesWatch, type DescribeResult, type MdbaseApplicationConnection, type MdbaseClient } from "@mdbase-dev/sdk";
+import { MdbaseError, MdbasePeopleClient, type Change, type ChangesWatch, type DescribeResult, type MdbaseAccessResult, type MdbaseApplicationConnection, type MdbaseClient } from "@mdbase-dev/sdk";
 import { MemoryReplica, type MemoryContract } from "@mdbase-dev/sdk/testing";
 import manifest from "../generated/mdbase-app.json";
 import { annotationContracts } from "./collection.js";
@@ -44,7 +44,7 @@ async function fixture(beforeBackend?: (client: MdbaseClient) => void) {
   const caller = new AbortController();
   beforeBackend?.(client);
   const backend = new NativeWriterBackend(connection, {collectionName: "Writing", signal: caller.signal}); backends.push(backend);
-  return {replica, client, description, metadata, current, caller, backend, manuscript};
+  return {replica, client, description, metadata, current, caller, backend, manuscript, connection};
 }
 
 const linked = {account: {id: "fixture-account", displayName: "Fixture", identities: []}, me: {status: "linked", person: {id: "p", path: "people/me.md", name: "Me", identities: [], typeNames: ["person"]}}, people: [], invalid: []} as never;
@@ -259,7 +259,7 @@ describe("native Writer domain backend", () => {
     expect(index.ok && index.value.notePaths).toContain("notes/chapter.md");
     expect(query.mock.calls.every(call => !call[1]?.include?.body && !call[1]?.include?.document)).toBe(true);
     expect(get).not.toHaveBeenCalled(); expect(h.metadata).not.toHaveBeenCalled();
-    expect("writeFile" in h.backend).toBe(false);
+    expect("writeFile" in h.backend).toBe(true);
   });
   it("loads every source when a larger source page must be retried at a smaller size", async () => {
     const h = await fixture();
@@ -886,6 +886,21 @@ describe("native Writer domain backend", () => {
     const chapter = await h.backend.createRecord("notes/chapter.md", "# New chapter\n");
     expect(chapter).toEqual({ok: true, value: "notes/chapter-2.md"});
   });
+  it("imports a manuscript with its contract fields mapped and Quarto's settings kept", async () => {
+    const h = await fixture();
+    const imported = await h.backend.importManuscript({
+      path: "manuscripts/paper/paper.md",
+      body: "# Intro\n\n![[methods]]\n",
+      frontmatter: {title: "Paper", csl: "apa", author: [{name: "Ada", affiliations: [{name: "Somewhere"}]}], "number-sections": true, crossref: {chapters: true}},
+    });
+    expect(imported).toEqual({ok: true, value: "manuscripts/paper/paper.md"});
+    const actual = await h.client.get({path: "manuscripts/paper/paper.md"}, {include: {body: true}});
+    const fields = nativeObject(actual.frontmatter);
+    expect(fields["meta"]).toMatchObject({heading: "Paper"});
+    expect(fields).toMatchObject({style: "apa", author: [{name: "Ada", affiliations: [{name: "Somewhere"}]}], "number-sections": true, crossref: {chapters: true}});
+    expect(fields).not.toHaveProperty("title");
+    expect(actual.body).toBe("# Intro\n\n![[methods]]\n");
+  });
   it("creates a manuscript when the confirmed receipt still carries the optimistic pending view", async () => {
     // UX-001 (LAB): the confirmed receipt had no records, so write.records kept the
     // submit-time pending view and Writer reported a failed create that had succeeded.
@@ -919,12 +934,44 @@ describe("native Writer domain backend", () => {
     expect(update).not.toHaveBeenCalled();
     expect(await h.client.get(note.id, {include: {body: true, document: true}})).toEqual(original);
   });
-  it("reads native files by original file UUID/digest and keeps upload unavailable", async () => {
+  it("reads native files by original file UUID/digest", async () => {
     const h = await fixture(); const bytes = new Uint8Array([1, 2, 3]);
     const original = await h.client.files.upload("figures/image.png", bytes); await original.confirmed;
     const read = await h.backend.readFile("figures/image.png");
     expect(read).toEqual({ok: true, value: bytes});
-    expect("writeFile" in h.backend).toBe(false);
+  });
+  it("uploads files through the SDK, numbering a taken path, and resolves once confirmed", async () => {
+    const h = await fixture(); const bytes = new Uint8Array([4, 5, 6]);
+    const taken = await h.client.files.upload("figures/plot.png", new Uint8Array([1])); await taken.confirmed;
+    const upload = vi.spyOn(h.client.files, "upload");
+    expect(await h.backend.writeFile("figures/plot.png", bytes)).toEqual({ok: true, value: "figures/plot-2.png"});
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0]?.[0]).toBe("figures/plot-2.png");
+    const stored = await h.client.files.get({path: "figures/plot-2.png"});
+    expect(new Uint8Array(await h.client.files.download(stored))).toEqual(bytes);
+    expect(await h.backend.writeFile("figures/new.png", bytes)).toEqual({ok: true, value: "figures/new.png"});
+  });
+  it("says so when the collection refuses an upload", async () => {
+    const h = await fixture();
+    vi.spyOn(h.client.files, "upload").mockRejectedValue(new MdbaseError({code: "forbidden", recovery: "none", message: "upload refused", reason: "access_required"}));
+    const result = await h.backend.writeFile("figures/plot.png", new Uint8Array([1]));
+    expect(result).toEqual({ok: false, message: "Writer is not allowed to add files to this collection."});
+  });
+  it("asks for files:add through the SDK's incremental consent", async () => {
+    const h = await fixture();
+    const outcomes: MdbaseAccessResult[] = [{status: "granted", actions: ["list", "read", "add"]}, {status: "declined"}, {status: "cancelled"}, {status: "granted", actions: ["list", "read"]}];
+    const requestAccess = vi.fn(async () => outcomes.shift()!);
+    const backend = new NativeWriterBackend(h.connection, {collectionName: "Writing", signal: h.caller.signal, requestAccess}); backends.push(backend);
+    const reason = "Writer stores the images you add to a manuscript in this collection. ".repeat(3);
+    const first = backend.allowFileWrites(reason);
+    // Asked before any await, so Connect opens within the person's gesture.
+    expect(requestAccess).toHaveBeenCalledTimes(1);
+    expect(requestAccess).toHaveBeenCalledWith({files: ["add"]}, {reason: reason.slice(0, 140), signal: expect.any(AbortSignal)});
+    expect(await first).toEqual({ok: true, value: "allowed"});
+    expect(await backend.allowFileWrites("Images")).toEqual({ok: true, value: "declined"});
+    expect(await backend.allowFileWrites("Images")).toEqual({ok: true, value: "cancelled"});
+    expect(await backend.allowFileWrites("Images")).toEqual({ok: true, value: "declined"});
+    expect(await h.backend.allowFileWrites("Images")).toEqual({ok: true, value: "allowed"});
   });
   it("creates/reads/resolves an unsigned native comment without inventing an account", async () => {
     const h = await fixture();

@@ -45,5 +45,32 @@ export function diagnosticMessage(message: string, copy?: DiagnosticCopy): strin
     case "annotation-uncited": return t`No source in the library matches ${value}, so the quotation from ${other} is not cited.`;
     case "record-unloaded": return t`${value} is not loaded; it was left out.`;
     case "embed-omitted": return t`The embed ![[${value}]] in ${other} was left out.`;
+    case "div-unopened": return t`This ::: closes no fenced div.`;
+    case "div-unclosed": return t`This fenced div has no closing :::.`;
+    case "pagebreak-nested": return t`A page break cannot be inside a div, list or quotation; it is left out.`;
+    case "shortcode-inline": {
+      const code = `{{< ${value} >}}`;
+      return t`${code} must be on a line of its own.`;
+    }
+    case "meta-missing": return t`The manuscript has no setting ${value}.`;
+    case "bibliography-file-missing": return t`No file in the collection matches the bibliography ${value}.`;
+    case "bibliography-unreadable": return t`${value}: ${other}`;
+    case "layout-unusable": return t`The extension ${value} has no Typst format Writer can use; using article.`;
+    case "layout-partial-missing": return t`The extension ${value} lists ${other}, which is not in the collection; using article.`;
+    case "layout-template-error": return t`The layout could not be read: ${value}`;
+    case "export-extension-files": return t`The ${value} extension's manifest and template partials are included; copy any other files it needs (filters, fonts) from ${other}.`;
+    case "import-include-missing": {
+      const code = `{{< include ${other} >}}`;
+      return t`${value}: ${code} names no file in the project; it was left as it is.`;
+    }
+    case "import-chapter-missing": return t`The book lists ${value}, which is not in the project.`;
+    case "import-other-documents": return t`Only ${value} was imported as the manuscript; ${other} became records it does not embed.`;
+    case "import-book-parts": return t`Writer has no book parts; their chapters were kept in order.`;
+    case "import-code-cells": return t`Writer does not run code: code cells show their code, and their output is a placeholder.`;
+    case "export-legacy-layout": return t`The .typ layout ${value} is not a Quarto extension; the project uses Quarto's own Typst format.`;
+    case "shortcode-unsupported": {
+      const code = `{{< ${value} >}}`;
+      return t`Writer does not support the ${code} shortcode; it is left out.`;
+    }
   }
 }

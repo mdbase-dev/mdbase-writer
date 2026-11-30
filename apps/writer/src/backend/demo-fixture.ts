@@ -47,7 +47,7 @@ export class DemoWriterBackend extends NativeWriterBackend {
     if (!url) return super.readFile(path);
     return ok(new Uint8Array(await (await fetch(url)).arrayBuffer()));
   }
-  async writeFile(path: string, bytes: Uint8Array, mediaType?: string) {
+  override async writeFile(path: string, bytes: Uint8Array, mediaType?: string) {
     let target = path;
     for (let n = 2; this.assets.has(target); n++) target = numberedPath(path, n);
     this.assets.set(target, URL.createObjectURL(new Blob([bytes as BlobPart], mediaType ? { type: mediaType } : {})));

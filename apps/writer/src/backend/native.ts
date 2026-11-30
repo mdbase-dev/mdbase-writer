@@ -1,6 +1,6 @@
 // Writer's domain repository over one borrowed public SDK connection. No
 // legacy backend facade, SDK runtime/setup engine, copied client or app journal.
-import { isMdbaseError, type Change, type JsonObject, type MdbaseApplicationConnection, type MdbaseClient, type ContractRecordView, type ContractSelector, type DescribeResult, type FileView, type Receipt, type RecordView, type Write } from "@mdbase-dev/sdk";
+import { isMdbaseError, type Change, type JsonObject, type MdbaseAccessRequest, type MdbaseAccessRequestOptions, type MdbaseAccessResult, type MdbaseApplicationConnection, type MdbaseClient, type ContractRecordView, type ContractSelector, type DescribeResult, type FileView, type Receipt, type RecordView, type Write } from "@mdbase-dev/sdk";
 import { t } from "@lingui/core/macro";
 import { changeFields, commentFromRecord, commentPath, newCommentFields, type CommentChange, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { CollectionCache } from "./cache.js";
@@ -10,7 +10,7 @@ import { CollectionStore, commentContract, manuscriptContract, type Binding, typ
 import { NO_PEOPLE, peopleFromDirectory, type NewComment, type People } from "./comments.js";
 import { manifestContractDigest, nativeObject, sameDigest, nativeWriteFields, nativeWriterSchema } from "./native-schema.js";
 import { NextWriterRecords } from "./next-records.js";
-import { fail, manuscriptBody, manuscriptSlug, numberedPath, ok, titleFromNote, type CollectionDelta, type CollectionIndex, type LibraryEntry, type ManuscriptListOptions, type ManuscriptLoadProgress, type ManuscriptSummary, type NewManuscript, type Result, type SourceAnnotation, type WriterBackend } from "./types.js";
+import { fail, manuscriptBody, manuscriptSlug, numberedPath, ok, titleFromNote, type CollectionDelta, type CollectionIndex, type LibraryEntry, type ManuscriptListOptions, type ManuscriptLoadProgress, type ManuscriptSummary, type FileWriteAccess, type ImportedManuscript, type NewManuscript, type Result, type SourceAnnotation, type WriterBackend } from "./types.js";
 
 export interface NativeWriterOptions {
   readonly collectionName: string;
@@ -18,6 +18,8 @@ export interface NativeWriterOptions {
   readonly records?: NextWriterRecords;
   /** Reuses the SDK's original authorize gesture, never an app popup engine. */
   readonly authorize?: () => Promise<unknown>;
+  /** The SDK's incremental consent (`mdbase.requestAccess`), for the optional files:add action. */
+  readonly requestAccess?: (request: MdbaseAccessRequest, options: MdbaseAccessRequestOptions) => Promise<MdbaseAccessResult>;
 }
 interface NativeSchema {
   readonly catalog: DescribeResult;
@@ -105,13 +107,20 @@ function sameTypes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((type, i) => type === b[i]);
 }
 
+/** Manuscript contract fields (1.0.0-beta.2) that hold text. */
+const CONTRACT_TEXT_FIELDS = new Set(["title", "subtitle", "abstract", "date", "csl", "template", "lang"]);
+
+/** Authors the manuscript contract (1.0.0-beta.2) accepts: names, or a name and one affiliation. */
+const contractAuthors = (value: unknown) => Array.isArray(value) && value.every(a => (typeof a === "string" && a.trim() !== "")
+  || (a && typeof a === "object" && !Array.isArray(a) && typeof (a as Record<string, unknown>)["name"] === "string" && Object.entries(a).every(([k, v]) => (k === "name" || k === "affiliation") && typeof v === "string")));
+
 export class NativeWriterBackend implements WriterBackend {
   readonly kind: WriterBackend["kind"] = "connect";
   readonly collectionName: string;
   readonly draftNamespace: string;
   readonly records: NextWriterRecords;
-  // No writeFile: Writer's original declaration allows only files list/read.
-  // Upload remains unavailable unless a separately approved declaration changes.
+  // Files are added through the SDK's upload once the person allows the
+  // optional files:add action, asked for in the gesture (allowFileWrites).
   private readonly client: MdbaseClient;
   private readonly lifetime = new AbortController();
   private readonly signal: AbortSignal;
@@ -779,6 +788,46 @@ export class NativeWriterBackend implements WriterBackend {
       return bytes;
     });
   }
+  /** Asks for files:add when it is not allowed yet. Starts the request before
+   * any await, so Connect opens within the caller's gesture. */
+  allowFileWrites(reason: string): Promise<Result<FileWriteAccess>> {
+    const request = this.options.requestAccess;
+    if (!request) return Promise.resolve(ok("allowed"));
+    let asked: Promise<MdbaseAccessResult>;
+    try {asked = request({files: ["add"]}, {reason: reason.slice(0, 140), signal: this.signal});}
+    catch (error) {asked = Promise.reject(error);}
+    return this.safely(async () => {
+      const result = await asked;
+      if (result.status !== "granted") return result.status;
+      return result.actions.includes("add") ? "allowed" : "declined";
+    });
+  }
+  /** Uploads a file at `path`, numbered when that is taken, and resolves once the
+   * collection has confirmed it. The SDK classifies it by its extension. */
+  writeFile(path: string, bytes: Uint8Array): Promise<Result<string>> {
+    return this.safely(async () => {
+      const target = await this.availableFilePath(path);
+      try {
+        const upload = await this.connection.files.upload(target, bytes, {signal: this.signal}); this.check();
+        await upload.confirmed; this.check();
+      } catch (error) {
+        if (isMdbaseError(error) && error.code === "forbidden") throw new OperationMessage(t`Writer is not allowed to add files to this collection.`);
+        throw error;
+      }
+      return target;
+    });
+  }
+  private async availableFilePath(path: string): Promise<string> {
+    for (let n = 1; n <= 20; n++) {
+      const target = numberedPath(path, n);
+      try {await this.connection.files.get({path: target}, {signal: this.signal}); this.check();}
+      catch (error) {
+        if (isMdbaseError(error) && error.code === "not_found") return target;
+        throw error;
+      }
+    }
+    throw new Error("Writer could not find an unused path.");
+  }
   people(options: {fresh?: boolean} = {}): Promise<People> {
     // A failed check is never reused: the next caller (the panel's reload, or a new
     // comment about to be signed) checks again rather than writing it unsigned.
@@ -936,14 +985,41 @@ export class NativeWriterBackend implements WriterBackend {
   }
   createManuscript(input: NewManuscript): Promise<Result<string>> {
     return this.write(async () => {
-      const binding = await this.binding("manuscript");
       const library = input.starter ? (await this.metadata()).store.library : [];
       const body = manuscriptBody(input.starter, library[0]?.key);
-      const frontmatter = {title: input.title, template: input.template, csl: input.style};
-      const created = await this.create(`manuscripts/${manuscriptSlug(input.title)}.md`, body, frontmatter, {...manuscriptContract, type: binding.name}, input.intent);
-      if (created.body !== body) throw new Error("Writer's manuscript readback differs from the original operation.");
-      return created.path;
+      // A new manuscript says how its sections are numbered (Quarto's setting);
+      // one without the setting keeps Writer's earlier numbering.
+      const frontmatter = {title: input.title, template: input.template, csl: input.style, "number-sections": true};
+      return this.createManuscriptRecord(`manuscripts/${manuscriptSlug(input.title)}.md`, body, frontmatter, input.intent);
     }, input.intent);
+  }
+  importManuscript(input: ImportedManuscript): Promise<Result<string>> {
+    return this.write(() => this.createManuscriptRecord(input.path, input.body, input.frontmatter, input.intent), input.intent);
+  }
+  /**
+   * A manuscript record: the contract's fields go through the contract, and
+   * Quarto's other settings (which the manuscript contract does not define)
+   * become the record's own fields in a second write.
+   */
+  private async createManuscriptRecord(path: string, body: string, frontmatter: JsonObject, intent?: string): Promise<string> {
+    const binding = await this.binding("manuscript");
+    const contract = {...manuscriptContract, type: binding.name};
+    const fields: JsonObject = {};
+    const rest: JsonObject = {};
+    for (const [key, value] of Object.entries(frontmatter)) {
+      if (value === undefined) continue;
+      if (CONTRACT_TEXT_FIELDS.has(key) && (typeof value === "string" || typeof value === "number") && String(value).trim()) fields[key] = String(value);
+      else if (key === "authors" && contractAuthors(value)) fields[key] = value;
+      else rest[key] = value;
+    }
+    const created = await this.create(path, body, fields, contract, intent);
+    if (created.body !== body) throw new Error("Writer's manuscript readback differs from the original operation.");
+    if (Object.keys(rest).length) {
+      const write = await this.nativeWrite(ids => this.client.update(created, {patch: nativeWriteFields(rest), ifRevision: created.revision}, {...ids, signal: this.signal, include: {body: true, document: true}}));
+      await this.confirmed(write, created.id);
+    }
+    this.cachedManuscripts = undefined;
+    return created.path;
   }
   createRecord(path: string, body: string, intent?: string): Promise<Result<string>> {
     return this.write(async () => {const created = await this.create(path, body, {}, undefined, intent); if (created.body !== body) throw new Error("Writer's record readback differs from the original operation."); return created.path;}, intent);

@@ -49,7 +49,7 @@ it("keeps empty chapters in reading order and diagnoses duplicate and missing ta
   expect(assembled.diagnostics.map(d => [d.record, d.copy?.code])).toEqual(expect.arrayContaining([
     [main, "embed-missing"], ["chapter.md", "label-duplicate"], ["chapter.md", "label-missing"],
   ]));
-  expect(assembled.sources.get("/chapter.typ")).toContain("#ref(<sec-same>);");
+  expect(assembled.sources.get("/chapter.typ")).toContain("#writer-sec-ref(<sec-same>, supplement: [Section]);");
 
   const bundle = materialize(input);
   expect(bundle.problems).toEqual(["The embed ![[absent]] in book.md was left out."]);

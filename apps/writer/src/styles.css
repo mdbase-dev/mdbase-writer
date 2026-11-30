@@ -280,6 +280,10 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
 .new-manuscript .field-problem { display: block; margin-top: 0.3rem; }
 .or-divider { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 12px; }
 .or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.import-quarto { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.import-result { display: grid; gap: 0.6rem; justify-items: start; }
+.import-result p, .import-result ul { margin: 0; }
+.import-result ul { padding-left: 1.2rem; display: grid; gap: 0.3rem; color: var(--ink-soft); font-size: 13px; overflow-wrap: anywhere; }
 
 /* Workspace: sidebar | editor | divider | preview (columns set from the layout) */
 .workspace {
@@ -673,6 +677,9 @@ button.cite-form-source:focus-visible, .cite-form-remove:focus-visible { outline
 .cm-lp-chip.is-label { color: var(--muted); background: var(--subtle); font-family: var(--mono); font-size: 0.72em; letter-spacing: -0.01em; vertical-align: 0.1em; }
 .cm-lp-link { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--accent) 45%, transparent); text-underline-offset: 2px; }
 .cm-lp-quiet { color: var(--muted); }
+.cm-lp-smallcaps { font-variant: small-caps; }
+.cm-lp-underline { text-decoration: underline; }
+.cm-lp-mark { background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 2px; }
 .cm-lp-fn-ref { color: var(--accent); font-size: 0.72em; font-weight: 700; line-height: 0; cursor: text; }
 .cm-lp-fn-number { color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; margin-right: 0.35em; }
 /* Muted falls under 4.5:1 on a comment's highlight; match the footnote's own text there. */

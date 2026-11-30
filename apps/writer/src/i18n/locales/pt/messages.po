@@ -25,6 +25,10 @@ msgstr " · reinicia ao recarregar"
 msgid " via mdbase Connect"
 msgstr " via mdbase Connect"
 
+#: src/ui/Settings.tsx
+msgid ".bib or CSL-JSON in the collection, besides Reader’s sources; separate several with commas"
+msgstr "Arquivos .bib ou CSL-JSON da coleção, além das fontes do Reader; separe vários com vírgulas"
+
 #: src/ui/SourcesPanel.tsx
 msgid "· searching…"
 msgstr "· pesquisando…"
@@ -111,6 +115,12 @@ msgstr "{0} não pôde ser armazenado: {1}"
 msgid "{0} theme"
 msgstr "Tema {0}"
 
+#. placeholder {0}: record.path
+#. placeholder {1}: created.value
+#: src/workspace/import-quarto.ts
+msgid "{0} was taken, so the chapter was saved as {1}; update its embed."
+msgstr "{0} já existia, então o capítulo foi salvo como {1}; atualize a incorporação dele."
+
 #. placeholder {0}: draftContext(d)
 #. placeholder {1}: relativeTime(d.updated)
 #: src/ui/Home.tsx
@@ -120,6 +130,10 @@ msgstr "{0} com backup em {1}"
 #: src/workspace/workspace.ts
 msgid "{at}: this chapter was deleted; download the local draft before leaving."
 msgstr "{at}: este capítulo foi excluído; baixe o rascunho local antes de sair."
+
+#: src/i18n/diagnostics.ts
+msgid "{code} must be on a line of its own."
+msgstr "{code} precisa ficar sozinho em uma linha."
 
 #. placeholder {0}: shortcutLabel("mod+shift+m")
 #: src/ui/WorkspaceView.tsx
@@ -186,6 +200,11 @@ msgstr "{sources, plural, one {# fonte para citar do mdbase Reader} other {# fon
 msgid "{streamingCount, plural, one {Loading manuscripts… # loaded} other {Loading manuscripts… # loaded}}"
 msgstr "{streamingCount, plural, one {Carregando manuscritos… # carregado} other {Carregando manuscritos… # carregados}}"
 
+#. placeholder {0}: written.value
+#: src/workspace/import-quarto.ts
+msgid "{to} was taken, so the file was saved as {0}; update links to it."
+msgstr "{to} já existia, então o arquivo foi salvo como {0}; atualize os links para ele."
+
 #: src/ui/SourcesPanel.tsx
 msgid "{uses, plural, one {Cited once} other {Cited # times}}"
 msgstr "{uses, plural, one {Citado uma vez} other {Citado # vezes}}"
@@ -193,6 +212,14 @@ msgstr "{uses, plural, one {Citado uma vez} other {Citado # vezes}}"
 #: src/i18n/diagnostics.ts
 msgid "{value} is not loaded; it was left out."
 msgstr "{value} não foi carregado e foi deixado de fora."
+
+#: src/i18n/diagnostics.ts
+msgid "{value}: {code} names no file in the project; it was left as it is."
+msgstr "{value}: {code} não aponta para nenhum arquivo do projeto; foi mantido como estava."
+
+#: src/i18n/diagnostics.ts
+msgid "{value}: {other}"
+msgstr "{value}: {other}"
 
 #: src/ui/OutlinePanel.tsx
 msgid "<0/> Add chapter"
@@ -246,6 +273,10 @@ msgstr "Uma nova versão de {appName} está pronta."
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "Uma página (12, 12–14) ou um localizador (cap. 3, seção 2)"
+
+#: src/i18n/diagnostics.ts
+msgid "A page break cannot be inside a div, list or quotation; it is left out."
+msgstr "Uma quebra de página não pode ficar dentro de um div, lista ou citação; ela foi deixada de fora."
 
 #: src/ui/Settings.tsx
 msgid "Abstract"
@@ -356,10 +387,18 @@ msgstr "Voltar aos manuscritos"
 msgid "backup unsaved recovery"
 msgstr "fazer backup da recuperação não salva"
 
+#: src/ui/Settings.tsx
+msgid "Bibliography files"
+msgstr "Arquivos de bibliografia"
+
 #: src/editor/selection-bar.tsx
 #: src/ui/WorkspaceView.tsx
 msgid "Bold"
 msgstr "Negrito"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Callout"
+msgstr "Destaque"
 
 #: src/ui/Home.tsx
 #: src/ui/OutlinePanel.tsx
@@ -373,6 +412,10 @@ msgstr "Cancelar e corrigir problemas"
 #: src/ui/WorkspaceView.tsx
 msgid "Cancel export"
 msgstr "Cancelar exportação"
+
+#: src/editor/insight.ts
+msgid "Caution"
+msgstr "Cuidado"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Change the citation at the cursor"
@@ -447,6 +490,14 @@ msgstr "Chicago (autor-data)"
 #: src/ui/names.ts
 msgid "Chicago (notes and bibliography)"
 msgstr "Chicago (notas e bibliografia)"
+
+#: src/ui/Home.tsx
+msgid "Choose a folder…"
+msgstr "Escolher uma pasta…"
+
+#: src/ui/Home.tsx
+msgid "Choose a zip file…"
+msgstr "Escolher um arquivo zip…"
 
 #: src/ui/Home.tsx
 msgid "Choose collection"
@@ -599,6 +650,10 @@ msgstr "Comparar versões"
 msgid "Conflict"
 msgstr "Conflito"
 
+#: src/editor/insight.ts
+msgid "Conjecture"
+msgstr "Conjectura"
+
 #: src/ui/Home.tsx
 msgid "Continue writing"
 msgstr "Continuar escrevendo"
@@ -611,6 +666,10 @@ msgstr "Copiado"
 msgid "Copy key"
 msgstr "Copiar chave"
 
+#: src/editor/insight.ts
+msgid "Corollary"
+msgstr "Corolário"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Could not check manuscript problems"
 msgstr "Não foi possível verificar os problemas do manuscrito"
@@ -622,6 +681,10 @@ msgstr "Não foi possível criar o manuscrito. Tente novamente."
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "Could not delete the document. Please try again."
 msgstr "Não foi possível excluir o documento. Tente novamente."
+
+#: src/ui/Home.tsx
+msgid "Could not import the project. Please try again."
+msgstr "Não foi possível importar o projeto. Tente novamente."
 
 #: src/ui/Home.tsx
 msgid "Could not use the note as a manuscript. Please try again."
@@ -651,6 +714,10 @@ msgstr "Escuro"
 #: src/ui/Settings.tsx
 msgid "Date"
 msgstr "Data"
+
+#: src/editor/insight.ts
+msgid "Definition"
+msgstr "Definição"
 
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "Delete “{expectedName}”?"
@@ -773,7 +840,6 @@ msgstr "Incorporar {value} aqui faria com que ele fosse incluído dentro de si m
 msgid "Enter and Shift-Enter go to the next and previous match; Down arrow moves to the matches."
 msgstr "Enter e Shift-Enter vão para a correspondência seguinte e anterior; a seta para baixo percorre as correspondências."
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 #: src/editor/live-preview.ts
 #: src/ui/WorkspaceView.tsx
@@ -783,6 +849,14 @@ msgstr "Equação"
 #: src/ui/WorkspaceView.tsx
 msgid "errors warnings list"
 msgstr "lista de erros e avisos"
+
+#: src/editor/insight.ts
+msgid "Example"
+msgstr "Exemplo"
+
+#: src/editor/insight.ts
+msgid "Exercise"
+msgstr "Exercício"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Export"
@@ -817,12 +891,16 @@ msgid "Export formats ({0})"
 msgstr "Formatos de exportação ({0})"
 
 #: src/ui/WorkspaceView.tsx
-msgid "Export Pandoc bundle (zip)"
-msgstr "Exportar pacote Pandoc (zip)"
-
-#: src/ui/WorkspaceView.tsx
 msgid "Export PDF"
 msgstr "Exportar PDF"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Export Quarto project (zip)"
+msgstr "Exportar projeto Quarto (zip)"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Export Quarto project with a file per chapter (zip)"
+msgstr "Exportar projeto Quarto com um arquivo por capítulo (zip)"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
@@ -840,7 +918,6 @@ msgstr "{name} exportado."
 msgid "F8 goes to the next"
 msgstr "F8 vai para o próximo"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 msgid "Figure"
 msgstr "Figura"
@@ -852,6 +929,10 @@ msgstr "Figura de uma imagem…"
 #: src/workspace/workspace.ts
 msgid "Figures must be PNG, JPEG, GIF, SVG or WebP images."
 msgstr "As figuras precisam ser imagens PNG, JPEG, GIF, SVG ou WebP."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Figures side by side"
+msgstr "Figuras lado a lado"
 
 #: src/editor/search-panel.ts
 msgid "Find"
@@ -1020,6 +1101,14 @@ msgstr "O envio de imagens estará disponível em breve. Os links de imagem exis
 msgid "Images must be files in the collection ({value})."
 msgstr "As imagens precisam ser arquivos da coleção ({value})."
 
+#: src/editor/insight.ts
+msgid "Important"
+msgstr "Importante"
+
+#: src/ui/Home.tsx
+msgid "Importing…"
+msgstr "Importando…"
+
 #. placeholder {0}: d.manuscript.title
 #: src/ui/Home.tsx
 msgid "in {0} · "
@@ -1129,9 +1218,7 @@ msgstr "Atalhos de teclado"
 msgid "Keyboard shortcuts outside text fields"
 msgstr "Atalhos fora dos campos de texto"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
-#: src/editor/live-preview.ts
 msgid "Label"
 msgstr "Rótulo"
 
@@ -1153,6 +1240,14 @@ msgstr "Diagramação<0/>"
 #: src/ui/WorkspaceView.tsx
 msgid "Leave without saving"
 msgstr "Sair sem salvar"
+
+#: src/editor/insight.ts
+msgid "Lemma"
+msgstr "Lema"
+
+#: src/ui/WorkspaceView.tsx
+msgid "lemma definition proposition corollary"
+msgstr "lema definição proposição corolário"
 
 #. placeholder {0}: rest.length
 #: src/ui/SourcesPanel.tsx
@@ -1330,6 +1425,10 @@ msgstr "Novo título do capítulo"
 msgid "New manuscript"
 msgstr "Novo manuscrito"
 
+#: src/ui/WorkspaceView.tsx
+msgid "new page"
+msgstr "nova página quebra"
+
 #: src/ui/SourcesPanel.tsx
 msgid "Next citation"
 msgstr "Próxima citação"
@@ -1363,6 +1462,10 @@ msgstr "Nenhum capítulo corresponde a ![[{value}]]."
 #: src/ui/ExportReview.tsx
 msgid "No file has been downloaded yet. Missing images or chapters can leave this export incomplete. Review these problems before sharing or submitting it."
 msgstr "Nenhum arquivo foi baixado ainda. Imagens ou capítulos ausentes podem deixar esta exportação incompleta. Revise estes problemas antes de compartilhá-la ou enviá-la."
+
+#: src/i18n/diagnostics.ts
+msgid "No file in the collection matches the bibliography {value}."
+msgstr "Nenhum arquivo da coleção corresponde à bibliografia {value}."
 
 #: src/i18n/diagnostics.ts
 msgid "No file in the collection matches the citation style {value}."
@@ -1464,6 +1567,14 @@ msgstr "Não salvo: {0}. Seu texto foi mantido aqui."
 msgid "note"
 msgstr "nota"
 
+#: src/editor/insight.ts
+msgid "Note"
+msgstr "Nota"
+
+#: src/ui/WorkspaceView.tsx
+msgid "note tip warning box"
+msgstr "observação dica aviso caixa"
+
 #: src/ui/Home.tsx
 msgid "Note<0/>"
 msgstr "Nota<0/>"
@@ -1493,6 +1604,10 @@ msgstr "Nada corresponde a “{0}”."
 msgid "Nothing matches “{query}”."
 msgstr "Nada corresponde a “{query}”."
 
+#: src/ui/Settings.tsx
+msgid "Number sections"
+msgstr "Numerar seções"
+
 #: src/ui/connection-notice.ts
 msgid "Offline"
 msgstr "Sem conexão"
@@ -1508,6 +1623,10 @@ msgstr "Sobre a formação de recifes de coral"
 #: src/ui/Shortcuts.tsx
 msgid "On the manuscript list, use the arrow keys or J and K, then Enter to open."
 msgstr "Na lista de manuscritos, use as setas ou J e K e depois Enter para abrir."
+
+#: src/i18n/diagnostics.ts
+msgid "Only {value} was imported as the manuscript; {other} became records it does not embed."
+msgstr "Apenas {value} foi importado como manuscrito; {other} viraram registros que ele não incorpora."
 
 #: src/editor/chapter-cards.ts
 msgctxt "open embedded chapter action"
@@ -1546,6 +1665,10 @@ msgstr "Abra o Reader para adicionar uma fonte"
 #: src/connect/native-signin-ui.ts
 msgid "Open sign-in"
 msgstr "Abrir início de sessão"
+
+#: src/ui/Home.tsx
+msgid "Open the manuscript"
+msgstr "Abrir o manuscrito"
 
 #: src/connect/native-signin-ui.ts
 msgid "Open the mdbase tab again"
@@ -1596,6 +1719,10 @@ msgstr "Abrindo…"
 msgid "Options"
 msgstr "Opções"
 
+#: src/ui/Home.tsx
+msgid "or import a Quarto project"
+msgstr "ou importar um projeto Quarto"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Or type <0>/</0> in the text to pick one there."
 msgstr "Ou digite <0>/</0> no texto para escolher um item ali."
@@ -1637,6 +1764,10 @@ msgstr "Página {0}"
 msgid "Page {0} of {1}"
 msgstr "Página {0} de {1}"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Page break"
+msgstr "Quebra de página"
+
 #. placeholder {0}: entry.title
 #. placeholder {0}: name(item.key)
 #: src/editor/citation-editor.tsx
@@ -1644,17 +1775,17 @@ msgstr "Página {0} de {1}"
 msgid "Page or locator for {0}"
 msgstr "Página ou localizador para {0}"
 
-#: src/ui/WorkspaceView.tsx
-msgid "Pandoc bundle"
-msgstr "Pacote Pandoc"
-
-#: src/ui/WorkspaceView.tsx
-msgid "Pandoc bundle (zip)"
-msgstr "Pacote Pandoc (zip)"
-
 #: src/export/pandoc.ts
 msgid "Pandoc produced no document."
 msgstr "O Pandoc não gerou nenhum documento."
+
+#: src/ui/WorkspaceView.tsx
+msgid "pandoc qmd"
+msgstr "pandoc qmd"
+
+#: src/ui/WorkspaceView.tsx
+msgid "pandoc qmd include"
+msgstr "pandoc qmd include incluir"
 
 #: src/export/pandoc.ts
 msgid "Pandoc returned an unreadable response."
@@ -1663,10 +1794,6 @@ msgstr "O Pandoc retornou uma resposta ilegível."
 #: src/export/pandoc.ts
 msgid "Pandoc stopped."
 msgstr "O Pandoc parou."
-
-#: src/ui/WorkspaceView.tsx
-msgid "Pandoc/Quarto Markdown with its sources, style and images, to build other formats yourself"
-msgstr "Markdown Pandoc/Quarto com suas fontes, estilo e imagens, para você mesmo gerar outros formatos"
 
 #: src/compile/client.ts
 msgid "PDF export timed out. Retry the preview and export again."
@@ -1717,6 +1844,38 @@ msgstr "Problemas"
 msgid "Progress to the word goal"
 msgstr "Progresso até a meta de palavras"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Proof"
+msgstr "Demonstração"
+
+#: src/editor/insight.ts
+msgid "Proposition"
+msgstr "Proposição"
+
+#: src/ui/WorkspaceView.tsx
+msgid "qed"
+msgstr "qed cqd"
+
+#: src/ui/Settings.tsx
+msgid "Quarto extensions in the collection"
+msgstr "Extensões Quarto da coleção"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Quarto project"
+msgstr "Projeto Quarto"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Quarto project (zip)"
+msgstr "Projeto Quarto (zip)"
+
+#: src/ui/Home.tsx
+msgid "Quarto project folder"
+msgstr "Pasta do projeto Quarto"
+
+#: src/ui/Home.tsx
+msgid "Quarto project zip file"
+msgstr "Arquivo zip do projeto Quarto"
+
 #. Button: insert this highlighted passage as a quotation
 #: src/ui/SourcesPanel.tsx
 msgid "Quote"
@@ -1766,6 +1925,10 @@ msgstr "Expressão regular"
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "Recarregar"
+
+#: src/editor/insight.ts
+msgid "Remark"
+msgstr "Observação"
 
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
@@ -1918,7 +2081,6 @@ msgstr "Pesquisar na estrutura"
 msgid "Search the manuscript"
 msgstr "Pesquisar no manuscrito"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 msgid "Section"
 msgstr "Seção"
@@ -2084,6 +2246,10 @@ msgstr "Sessão iniciada como {email}"
 msgid "Signed in. Opening {0}…"
 msgstr "Sessão iniciada. Abrindo {0}…"
 
+#: src/editor/insight.ts
+msgid "Solution"
+msgstr "Solução"
+
 #: src/ui/Manuscripts.tsx
 #: src/ui/WorkspaceView.tsx
 msgid "Some changes are not saved"
@@ -2157,6 +2323,10 @@ msgstr "{0} armazenado. Escreva a legenda."
 msgid "Storing {0}…"
 msgstr "Armazenando {0}…"
 
+#: src/ui/WorkspaceView.tsx
+msgid "subfigures panels images layout"
+msgstr "subfiguras painéis imagens disposição"
+
 #: src/ui/Settings.tsx
 msgid "Subtitle"
 msgstr "Subtítulo"
@@ -2178,11 +2348,14 @@ msgstr "Sugerir uma edição do trecho selecionado ({0})"
 msgid "System"
 msgstr "Sistema"
 
-#: src/editor/completions.ts
 #: src/editor/insight.ts
 #: src/ui/WorkspaceView.tsx
 msgid "Table"
 msgstr "Tabela"
+
+#: src/ui/Settings.tsx
+msgid "Table of contents"
+msgstr "Sumário"
 
 #. placeholder {0}: name(item.key)
 #: src/editor/citation-editor.tsx
@@ -2198,8 +2371,20 @@ msgid "That chapter is not open."
 msgstr "Esse capítulo não está aberto."
 
 #: src/i18n/diagnostics.ts
+msgid "The .typ layout {value} is not a Quarto extension; the project uses Quarto's own Typst format."
+msgstr "A diagramação .typ {value} não é uma extensão Quarto; o projeto usa o formato Typst do próprio Quarto."
+
+#: src/i18n/diagnostics.ts
+msgid "The {value} extension's manifest and template partials are included; copy any other files it needs (filters, fonts) from {other}."
+msgstr "O manifesto e os modelos parciais da extensão {value} foram incluídos; copie de {other} os outros arquivos de que ela precisar (filtros, fontes)."
+
+#: src/i18n/diagnostics.ts
 msgid "The annotation {value} has no quotation to embed."
 msgstr "A anotação {value} não tem um trecho citado para incorporar."
+
+#: src/i18n/diagnostics.ts
+msgid "The book lists {value}, which is not in the project."
+msgstr "O livro lista {value}, que não está no projeto."
 
 #: src/workspace/workspace.ts
 msgid "The chapter is not open."
@@ -2221,6 +2406,10 @@ msgstr "O processo de compilação foi interrompido."
 msgid "The demo could not be loaded"
 msgstr "Não foi possível carregar a demonstração"
 
+#: src/ui/Home.tsx
+msgid "The document and each .qmd file it includes become records; a book becomes a thesis that embeds its chapters. Writer does not run code cells."
+msgstr "O documento e cada arquivo .qmd que ele inclui viram registros; um livro vira uma tese que incorpora seus capítulos. O Writer não executa células de código."
+
 #: src/compile/client.ts
 msgid "The document has errors; fix them to export."
 msgstr "O documento tem erros; corrija-os para exportar."
@@ -2232,6 +2421,14 @@ msgstr "Não foi possível carregar o idioma do editor. Você pode continuar esc
 #: src/i18n/diagnostics.ts
 msgid "The embed ![[{value}]] in {other} was left out."
 msgstr "A incorporação ![[{value}]] em {other} foi deixada de fora."
+
+#: src/i18n/diagnostics.ts
+msgid "The extension {value} has no Typst format Writer can use; using article."
+msgstr "A extensão {value} não tem um formato Typst que o Writer possa usar; usando article."
+
+#: src/i18n/diagnostics.ts
+msgid "The extension {value} lists {other}, which is not in the collection; using article."
+msgstr "A extensão {value} lista {other}, que não está na coleção; usando article."
 
 #. placeholder {0}: missingImage[1] ?? ""
 #: src/export/warnings.ts
@@ -2246,6 +2443,10 @@ msgstr "O rótulo {value} é usado mais de uma vez."
 msgid "The language could not be loaded. Your current language is unchanged. Try again."
 msgstr "Não foi possível carregar o idioma. O idioma atual não foi alterado. Tente novamente."
 
+#: src/i18n/diagnostics.ts
+msgid "The layout could not be read: {value}"
+msgstr "Não foi possível ler a diagramação: {value}"
+
 #: src/backend/index-problem.ts
 msgid "The library changed while loading. Try again."
 msgstr "A biblioteca mudou durante o carregamento. Tente novamente."
@@ -2253,6 +2454,14 @@ msgstr "A biblioteca mudou durante o carregamento. Tente novamente."
 #: src/ui/WorkspaceView.tsx
 msgid "The line being typed is checked once typing pauses"
 msgstr "A linha digitada é verificada quando você pausa a digitação"
+
+#: src/ui/WorkspaceView.tsx
+msgid "The manuscript as Quarto files with its layout, sources, style and images: quarto render builds this document, or other formats"
+msgstr "O manuscrito como arquivos Quarto, com diagramação, fontes, estilo e imagens: quarto render gera este documento ou outros formatos"
+
+#: src/i18n/diagnostics.ts
+msgid "The manuscript has no setting {value}."
+msgstr "O manuscrito não tem a configuração {value}."
 
 #: src/ui/OutlinePanel.tsx
 #: src/workspace/workspace.ts
@@ -2284,6 +2493,14 @@ msgstr "A prévia demorou demais para carregar. Tente carregá-la novamente."
 msgid "The preview worker returned an unreadable response."
 msgstr "O processo da prévia retornou uma resposta ilegível."
 
+#: src/workspace/import-quarto.ts
+msgid "The project has no .qmd document to import."
+msgstr "O projeto não tem nenhum documento .qmd para importar."
+
+#: src/ui/Home.tsx
+msgid "The project was imported. Writer could not carry over everything:"
+msgstr "O projeto foi importado. O Writer não conseguiu trazer tudo:"
+
 #: src/ui/Settings.tsx
 msgid "The style’s own (usually en-US)"
 msgstr "O próprio idioma do estilo (geralmente en-US)"
@@ -2296,6 +2513,11 @@ msgstr "O texto sugerido não está mais no capítulo; edite-o manualmente e dep
 msgid "Theme"
 msgstr "Tema"
 
+#: src/editor/insight.ts
+#: src/ui/WorkspaceView.tsx
+msgid "Theorem"
+msgstr "Teorema"
+
 #: src/backend/index-problem.ts
 msgid "There is more text than Writer can keep open at once. Try a smaller manuscript."
 msgstr "O Writer não consegue manter tanto texto aberto ao mesmo tempo. Tente um manuscrito menor."
@@ -2303,6 +2525,10 @@ msgstr "O Writer não consegue manter tanto texto aberto ao mesmo tempo. Tente u
 #: src/ui/names.ts
 msgid "Thesis or book"
 msgstr "Tese ou livro"
+
+#: src/i18n/diagnostics.ts
+msgid "This ::: closes no fenced div."
+msgstr "Este ::: não fecha nenhum div delimitado."
 
 #: src/ui/Settings.tsx
 msgid "This applies in this browser, to every manuscript."
@@ -2323,6 +2549,10 @@ msgstr "Este capítulo foi excluído em outro lugar. Seu texto local continua di
 #: src/ui/CompareDialog.tsx
 msgid "This chapter was deleted. Download the local draft to keep it."
 msgstr "Este capítulo foi excluído. Baixe o rascunho local para guardá-lo."
+
+#: src/workspace/import-quarto.ts
+msgid "This collection cannot import manuscripts."
+msgstr "Esta coleção não permite importar manuscritos."
 
 #: src/workspace/workspace.ts
 msgid "This collection does not accept files from Writer."
@@ -2354,6 +2584,10 @@ msgstr "Este documento foi alterado em outro lugar. Recarregue e tente novamente
 msgid "This document has already been deleted."
 msgstr "Este documento já foi excluído."
 
+#: src/i18n/diagnostics.ts
+msgid "This fenced div has no closing :::."
+msgstr "Este div delimitado não tem o ::: de fechamento."
+
 #: src/backend/index-problem.ts
 msgid "This library is too large to index at once. Try opening a smaller collection."
 msgstr "Esta biblioteca é grande demais para ser indexada de uma só vez. Tente abrir uma coleção menor."
@@ -2361,6 +2595,10 @@ msgstr "Esta biblioteca é grande demais para ser indexada de uma só vez. Tente
 #: src/ui/WorkspaceView.tsx
 msgid "This manuscript could not be opened"
 msgstr "Não foi possível abrir este manuscrito"
+
+#: src/editor/insight.ts
+msgid "Tip"
+msgstr "Dica"
 
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
@@ -2489,6 +2727,10 @@ msgstr "Aguardando aprovação…"
 msgid "Waiting to sync"
 msgstr "A aguardar sincronização"
 
+#: src/editor/insight.ts
+msgid "Warning"
+msgstr "Aviso"
+
 #: src/editor/search-panel.ts
 msgid "Whole words"
 msgstr "Palavras inteiras"
@@ -2534,6 +2776,18 @@ msgstr "Escreva a citação aqui para editá-la; ela não acompanha mais a anota
 msgid "Write, cite, and typeset your manuscript"
 msgstr "Escreva, cite e componha seu manuscrito"
 
+#: src/ui/Home.tsx
+msgid "Writer adds a Quarto project's images, bibliographies and extensions to this collection."
+msgstr "O Writer adiciona a esta coleção as imagens, bibliografias e extensões de um projeto Quarto."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Writer can now add images. Choose Figure from an image again."
+msgstr "O Writer agora pode adicionar imagens. Escolha “Figura de uma imagem” de novo."
+
+#: src/ui/Home.tsx
+msgid "Writer can now add the project's files. Choose the project again."
+msgstr "O Writer agora pode adicionar os arquivos do projeto. Escolha o projeto de novo."
+
 #: src/workspace/workspace.ts
 msgid "Writer cannot ask for access here."
 msgstr "O Writer não pode solicitar acesso aqui."
@@ -2559,6 +2813,15 @@ msgstr "O Writer não conseguiu abrir esta coleção"
 msgid "Writer could not reach the collection. Check your connection and try again."
 msgstr "O Writer não conseguiu acessar a coleção. Verifique sua conexão e tente novamente."
 
+#: src/workspace/import-quarto.ts
+msgid "Writer could not read this zip file. Choose a zip file of a Quarto project."
+msgstr "O Writer não conseguiu ler este arquivo zip. Escolha o arquivo zip de um projeto Quarto."
+
+#. placeholder {0}: missing.join(", ")
+#: src/workspace/import-quarto.ts
+msgid "Writer did not add these files to the collection; copy them in from the project: {0}"
+msgstr "O Writer não adicionou estes arquivos à coleção; copie-os do projeto: {0}"
+
 #: src/backend/native.ts
 msgid "Writer does not have permission to delete documents in this collection."
 msgstr "O Writer não tem permissão para excluir documentos nesta coleção."
@@ -2567,9 +2830,37 @@ msgstr "O Writer não tem permissão para excluir documentos nesta coleção."
 msgid "Writer does not have permission to read this part of the collection. Check your collection access."
 msgstr "O Writer não tem permissão para ler esta parte da coleção. Verifique suas permissões de acesso à coleção."
 
+#: src/i18n/diagnostics.ts
+msgid "Writer does not run code: code cells show their code, and their output is a placeholder."
+msgstr "O Writer não executa código: as células de código mostram o código, e a saída é um espaço reservado."
+
+#: src/i18n/diagnostics.ts
+msgid "Writer does not support the {code} shortcode; it is left out."
+msgstr "O Writer não oferece suporte ao shortcode {code}; ele foi deixado de fora."
+
+#: src/i18n/diagnostics.ts
+msgid "Writer has no book parts; their chapters were kept in order."
+msgstr "O Writer não tem partes de livro; os capítulos delas foram mantidos em ordem."
+
+#: src/backend/native.ts
+msgid "Writer is not allowed to add files to this collection."
+msgstr "O Writer não tem permissão para adicionar arquivos a esta coleção."
+
 #: src/backend/index-problem.ts
 msgid "Writer no longer has access to this collection."
 msgstr "O Writer não tem mais acesso a esta coleção."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Writer stores the images you add to a manuscript in this collection."
+msgstr "O Writer salva nesta coleção as imagens que você adiciona a um manuscrito."
+
+#: src/ui/Home.tsx
+msgid "Writer was not allowed to add files, so it will list the project's files for you to copy in."
+msgstr "O Writer não teve permissão para adicionar arquivos, então vai listar os do projeto para você copiar."
+
+#: src/ui/WorkspaceView.tsx
+msgid "Writer was not allowed to add images to this collection."
+msgstr "O Writer não recebeu permissão para adicionar imagens a esta coleção."
 
 #: src/ui/CommentSigning.tsx
 msgid "Writer was not allowed to see your account."

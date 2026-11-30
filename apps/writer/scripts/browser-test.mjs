@@ -634,19 +634,26 @@ await step("Export Word downloads a DOCX made by Pandoc in the browser", async (
   assert.doesNotMatch(text, /\((sec|fig|tbl|eq)-[\w-]+\?\)/);
 });
 
-await step("the Pandoc bundle downloads a zip", async () => {
+await step("the Quarto project downloads a zip", async () => {
   const [file] = await Promise.all([
     page.waitForEvent("download", { timeout: 30_000 }),
-    exportAs("Pandoc bundle (zip)"),
+    exportAs("Quarto project (zip)"),
   ]);
   const path = `out/${file.suggestedFilename()}`;
   await file.saveAs(path);
   const { execFileSync } = await import("node:child_process");
   const listing = execFileSync("unzip", ["-l", path], { encoding: "utf8" });
-  for (const name of ["manuscript.md", "references.json", "style.csl", "README.md"]) assert.match(listing, new RegExp(name.replace(".", "\\.")));
-  const md = execFileSync("unzip", ["-p", path, "manuscript.md"], { encoding: "utf8" });
-  assert.match(md, /# Coral reefs \{#sec-reefs\}/);
-  assert.match(md, /# Earthworms \(theirs\)|# Earthworms/);
+  // The demo manuscript is a thesis, which exports as a Quarto book: _quarto.yml
+  // lists a file per chapter.
+  for (const name of ["_quarto.yml", "index.qmd", "references.json", "style.csl", "README.md", "_extensions/writer-thesis/_extension.yml"]) assert.match(listing, new RegExp(name.replaceAll(".", "\\.")));
+  const config = execFileSync("unzip", ["-p", path, "_quarto.yml"], { encoding: "utf8" });
+  assert.match(config, /type: book/);
+  assert.match(config, /format:\n  writer-thesis-typst/);
+  const chapters = [...config.matchAll(/^ {4}- (\S+\.qmd)$/gm)].map((m) => m[1]);
+  assert.ok(chapters.length > 1, `book chapters: ${chapters.join(", ")}`);
+  const text = chapters.map((name) => execFileSync("unzip", ["-p", path, name], { encoding: "utf8" })).join("\n");
+  assert.match(text, /# Coral reefs \{#sec-reefs\}/);
+  assert.match(text, /# Earthworms \(theirs\)|# Earthworms/);
 });
 
 await step("the phone layout switches between write, preview and outline", async () => {

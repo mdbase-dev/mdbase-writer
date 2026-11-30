@@ -18,7 +18,7 @@ import { flushSync } from "react-dom";
 import type { BlockPosition, SourceMark, WriterDiagnostic } from "../compile/protocol.js";
 import type { ChapterCards } from "../editor/chapter-cards.js";
 import { Editor, type EditorHandle, type RetainedEditor } from "../editor/Editor.js";
-import { equationSnippet, figureSnippet, tableSnippet } from "../editor/snippets.js";
+import { calloutSnippet, equationSnippet, figureSnippet, pagebreakSnippet, proofSnippet, subfiguresSnippet, tableSnippet, theoremSnippet, type Snippet } from "../editor/snippets.js";
 import type { InsertCommand } from "../editor/slash.js";
 import type { SelectionAction } from "../editor/selection-bar.js";
 import { authorYear } from "../editor/library-search.js";
@@ -28,6 +28,7 @@ import { recordWordCount } from "../words.js";
 import { formatNumber, intlLocale } from "../i18n/presentation.js";
 import { diagnosticMessage } from "../i18n/diagnostics.js";
 import { discoveredDiagnostics, sourceKeys, type CommentDraft, type ManuscriptWorkspace } from "../workspace/workspace.js";
+import { hasUserActivation } from "../workspace/file-access.js";
 import { CommandPalette } from "@mdbase-dev/ui/command-palette";
 import { Dialog } from "@mdbase-dev/ui/dialog";
 import { useOverlay } from "@mdbase-dev/ui/overlay";
@@ -102,7 +103,7 @@ interface Notice {
 }
 
 type ExportFormat = "pdf" | "docx" | "bundle";
-const EXPORT_NAME: Record<ExportFormat, string> = { pdf: "PDF", docx: "Word", get bundle() { return translate`Pandoc bundle`; } };
+const EXPORT_NAME: Record<ExportFormat, string> = { pdf: "PDF", docx: "Word", get bundle() { return translate`Quarto project`; } };
 const EXPORT_KEY = "mdbase-writer:export";
 /** The format the Export button makes: the one used last (in this browser). */
 function loadExportFormat(): ExportFormat {
@@ -133,6 +134,11 @@ const INSERTION_SPECS: readonly Omit<InsertCommand, "run">[] = [
   { id: "figure", get label() { return translate`Figure from an image…`; }, syntax: "![Caption](figures/plan.png){#fig-plan}", get keywords() { return translate`image picture photo upload`; } },
   { id: "table", get label() { return translate`Table`; }, syntax: "| … | … | with : Caption {#tbl-x}", get keywords() { return translate`grid columns rows`; } },
   { id: "equation", get label() { return translate`Equation`; }, syntax: "$$ … $$ {#eq-x}", get keywords() { return translate`math formula display`; } },
+  { id: "subfigures", get label() { return translate`Figures side by side`; }, syntax: "::: {#fig-x layout-ncol=2} … :::", get keywords() { return translate`subfigures panels images layout`; } },
+  { id: "theorem", get label() { return translate`Theorem`; }, syntax: "::: {#thm-x} … :::", get keywords() { return translate`lemma definition proposition corollary`; } },
+  { id: "proof", get label() { return translate`Proof`; }, syntax: "::: {.proof} … :::", get keywords() { return translate`qed`; } },
+  { id: "callout", get label() { return translate`Callout`; }, syntax: "::: {.callout-note #nte-x} … :::", get keywords() { return translate`note tip warning box`; } },
+  { id: "pagebreak", get label() { return translate`Page break`; }, syntax: "{{< pagebreak >}}", get keywords() { return translate`new page`; } },
 ];
 
 const THEME_NAME: Record<ThemePreference, string> = { get system() { return translate`System`; }, get light() { return translate({ message: "Light", context: "color theme" }); }, get dark() { return translate({ message: "Dark", context: "color theme" }); } };
@@ -736,8 +742,16 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const labelSet = useMemo(() => new Set(snap.result?.labels ?? []), [snap.result?.labels]);
   const labels = useRef(labelSet);
   useLayoutEffect(() => { labels.current = labelSet; }, [labelSet]);
+  /** Settles whether Writer may add images; call it in the user's gesture. False when it may not. */
+  const allowImages = useCallback(async (): Promise<boolean> => {
+    const access = await workspace.allowFileWrites(translate`Writer stores the images you add to a manuscript in this collection.`);
+    if (!access.ok) { setNotice({ tone: "problem", text: access.message }); return false; }
+    if (access.value === "declined") setNotice({ tone: "problem", text: translate`Writer was not allowed to add images to this collection.` });
+    return access.value === "allowed";
+  }, [workspace]);
   /** Stores each image in the collection and writes a figure for it at the cursor. */
   const addFigures = useCallback(async (files: readonly File[]) => {
+    if (!(await allowImages())) return;
     for (const file of files) {
       setNotice({ tone: "busy", text: translate`Storing ${file.name}…` });
       const stored = signalFailure(await workspace.addFigure({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), type: file.type }));
@@ -746,13 +760,19 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       editor.current?.insertBlock(figureSnippet(stored.value, labels.current));
       setNotice({ tone: "ok", text: translate`Stored ${stored.value}. Write the caption.` });
     }
-  }, [workspace]);
+  }, [workspace, allowImages]);
   const insertFigure = useCallback(() => {
     if (!workspace.canStoreFiles) { setNotice({ tone: "problem", text: translate`Image upload is coming soon. Existing image links still work.` }); return; }
-    figureInput.current?.click();
-  }, [workspace]);
+    // Asking may open Connect; the picker opens only while the click still counts.
+    void allowImages().then((allowed) => {
+      if (!allowed) return;
+      if (hasUserActivation()) figureInput.current?.click();
+      else setNotice({ tone: "ok", text: translate`Writer can now add images. Choose Figure from an image again.` });
+    });
+  }, [workspace, allowImages]);
   const insertTable = useCallback(() => { setPane("write"); editor.current?.insertBlock(tableSnippet(labelSet)); }, [labelSet]);
   const insertEquation = useCallback(() => { setPane("write"); editor.current?.insertBlock(equationSnippet(labelSet)); }, [labelSet]);
+  const insertSnippet = useCallback((snippet: Snippet) => { setPane("write"); editor.current?.insertBlock(snippet); }, []);
   const insertReference = useCallback(() => { setPane("write"); editor.current?.insert("@", { complete: true }); }, []);
   const insertFootnote = useCallback(() => { setPane("write"); editor.current?.insertFootnote(); }, []);
   /** What can be inserted, offered by "/" in the editor, the Insert menu and the command palette alike. */
@@ -766,8 +786,13 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       case "figure": insertFigure(); break;
       case "table": insertTable(); break;
       case "equation": insertEquation(); break;
+      case "subfigures": insertSnippet(subfiguresSnippet(labelSet)); break;
+      case "theorem": insertSnippet(theoremSnippet(labelSet)); break;
+      case "proof": insertSnippet(proofSnippet()); break;
+      case "callout": insertSnippet(calloutSnippet(labelSet)); break;
+      case "pagebreak": insertSnippet(pagebreakSnippet()); break;
     }
-  }, [showSources, insertFootnote, insertReference, insertFigure, insertTable, insertEquation]);
+  }, [showSources, insertFootnote, insertReference, insertFigure, insertTable, insertEquation, insertSnippet, labelSet]);
   const inserts = useMemo<readonly InsertCommand[]>(() => insertionSpecs.map((spec) => ({ ...spec, run: () => runInsertion(spec.id) })), [insertionSpecs, runInsertion, interfaceLocale]);
   const [insertOpen, setInsertOpen] = useState(false);
   const replyToThread = useCallback(async (thread: Parameters<typeof workspace.reply>[0], text: string) => signalResult(await workspace.reply(thread, text)), [workspace]);
@@ -842,7 +867,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     );
   };
   /** Preflight loads every dependency; no incomplete file downloads without consent. */
-  const runExport = (format: ExportFormat) => {
+  const runExport = (format: ExportFormat, options: { includes?: boolean } = {}) => {
     if (exportJob.current || pendingExport || snap.phase !== "ready") return;
     lastExport.current = format;
     setExportFormat(format);
@@ -852,11 +877,11 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     setNotice({ tone: "busy", text: format === "docx" ? translate`Checking chapters and images, then making Word… (first use loads about 16 MB)` : translate`Checking chapters and images, then making ${EXPORT_NAME[format]}…` });
     void (async () => {
       try {
-        const out = await (format === "pdf" ? workspace.exportPdf(controller.signal) : format === "docx" ? workspace.exportDocx(controller.signal) : workspace.exportBundle(controller.signal));
+        const out = await (format === "pdf" ? workspace.exportPdf(controller.signal) : format === "docx" ? workspace.exportDocx(controller.signal) : workspace.exportBundle(controller.signal, options));
         controller.signal.throwIfAborted();
         if (!out.bytes) throw new UserFacingError("error" in out ? out.error ?? translate`Export failed.` : translate`Export failed.`);
         const type = format === "pdf" ? "application/pdf" : format === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/zip";
-        const name = format === "bundle" ? `${fileStem} (Pandoc).zip` : `${fileStem}.${format}`;
+        const name = format === "bundle" ? `${fileStem} (Quarto).zip` : `${fileStem}.${format}`;
         if (out.problems.length) {
           setPendingExport({ bytes: out.bytes, type, name, problems: out.problems });
           setNotice(null);
@@ -1114,7 +1139,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       : []),
     ...(snap.phase === "ready" ? [{ id: "export-pdf", group: translate`Export`, label: translate`Export PDF`, run: () => runExport("pdf") }] : []),
     { id: "export-docx", group: translate`Export`, label: translate`Export Word (DOCX)`, run: () => runExport("docx") },
-    { id: "export-bundle", group: translate`Export`, label: translate`Export Pandoc bundle (zip)`, run: () => runExport("bundle") },
+    { id: "export-bundle", group: translate`Export`, label: translate`Export Quarto project (zip)`, keywords: translate`pandoc qmd`, run: () => runExport("bundle") },
+    { id: "export-bundle-files", group: translate`Export`, label: translate`Export Quarto project with a file per chapter (zip)`, keywords: translate`pandoc qmd include`, run: () => runExport("bundle", { includes: true }) },
     { id: "export-menu", group: translate`Export`, label: translate`Choose export format`, shortcut: "mod+shift+s", run: () => setExportOpen(true) },
     { id: "shortcuts", group: translate`Help`, label: translate`Keyboard shortcuts`, shortcut: "mod+/", run: () => setShortcutsOpen(true) },
   ] : [];
@@ -1713,7 +1739,7 @@ function ExportMenu(props: { open: boolean; setOpen(open: boolean): void; busy: 
         {() => <>
           {item("pdf", "PDF", translate`Typeset from your latest text, with chapters and images checked before download`)}
           {item("docx", translate`Word (DOCX)`, customTemplate ? translate`Your custom Typst layout is PDF-only. Word uses article styles and different pagination. First use downloads about 16 MB.` : translate`Uses the layout’s Word styles, but pagination can differ from PDF. First use downloads about 16 MB.`)}
-          {item("bundle", translate`Pandoc bundle (zip)`, translate`Pandoc/Quarto Markdown with its sources, style and images, to build other formats yourself`)}
+          {item("bundle", translate`Quarto project (zip)`, translate`The manuscript as Quarto files with its layout, sources, style and images: quarto render builds this document, or other formats`)}
         </>}
       </Popover>
 
@@ -1767,7 +1793,7 @@ function MoreMenu({ open, setOpen, onCommands, onShortcuts, onSettings, onFind, 
             <span className="menu-label" aria-hidden="true"><Trans>Export</Trans></span>
             {(["pdf", "docx", "bundle"] as const).map((format) => (
               <button key={format} type="button" role="menuitem" className="menu-item is-row" disabled={!canExport} onClick={run(() => onExport(format))}>
-                <span>{format === "bundle" ? translate`Pandoc bundle (zip)` : format === "docx" ? translate`Word (DOCX)` : "PDF"}</span>
+                <span>{format === "bundle" ? translate`Quarto project (zip)` : format === "docx" ? translate`Word (DOCX)` : "PDF"}</span>
                 <DownloadIcon />
               </button>
             ))}

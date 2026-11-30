@@ -4,8 +4,15 @@
 
 - **Manuscripts** implement `dev.mdbase.writer.manuscript` (title, subtitle,
   authors, abstract, date, `csl` style, `template`, `lang`). The body is
-  Markdown. `csl` and `template` name a bundled style or layout, or a `.csl`
-  or `.typ` file in the collection, loaded like images.
+  Markdown. `csl` and `template` name a bundled style or layout, a Quarto
+  Typst extension in the collection, or a `.csl` or `.typ` file in the
+  collection, loaded like images. Quarto's other settings (`author`,
+  `bibliography`, `nocite`, `number-sections`, `toc`, `crossref`, `format`, …)
+  are plain fields of the record: the contract (1.0.0-beta.2) is unchanged,
+  because Writer requires the exact contract digests it ships and a new version
+  would need every collection's pack upgraded and both versions read. New and
+  imported manuscripts write their contract fields through the contract and the
+  rest as raw fields. See [quarto-compatibility.md](quarto-compatibility.md).
   A record is a manuscript because it declares the type
   (`type: writer-manuscript`, or in a list with its other types), not because
   of where it lives: the starter type has no path rule, only
@@ -155,13 +162,23 @@ captions, equations and references, since Pandoc's DOCX writer numbers none
 of them. Pandoc's official WebAssembly build (`pandoc-wasm`) runs in its own
 worker, started on the first export; it formats citations with its own
 citeproc from the same CSL and CSL-JSON, and takes Word styles from
-`public/docx/<template>.docx`. The Pandoc bundle uses `quarto` mode instead
-and leaves cross-references to Quarto.
+`public/docx/<template>.docx`.
+
+The Quarto project export (`quarto-project.ts`) uses `quarto` mode instead and
+leaves cross-references to Quarto. It writes `_quarto.yml`, the layout as a
+format extension (`_extensions/writer-<layout>/`), the manuscript as `.qmd`
+(chapters inlined, as `{{< include >}}` files, or, for a thesis, as a Quarto
+book's chapter files), the cited Reader sources as CSL-JSON, bibliography
+files, the style and the images. `quarto-import.ts` reads a project back:
+`.qmd` files become records, includes and links become embeds and wikilinks,
+and `_quarto.yml`'s settings join the manuscript's frontmatter. The parity test
+(see the development guide) renders the export with Quarto and compares it
+with Writer's PDF.
 
 All formats run an independent preflight: recursively open embedded records,
 read needed files, assemble with frozen inputs and report missing dependencies.
 PDF exports compile the frozen Typst sources rather than the last preview.
-Word and bundles materialise the same captured records. Warnings are reviewed
+Word and Quarto projects materialise the same captured records. Warnings are reviewed
 before download; incomplete output needs explicit consent. Cancellation prevents
 subsequent downloads, and Pandoc initialization/conversion failures are retryable.
 
@@ -184,13 +201,20 @@ perf harness in `apps/writer/scripts/perf/`.
   rebuilds citeproc (about 1 s at 1,000 clusters); inserting or changing a
   citation is incremental.
 - Word output takes its structure from Pandoc, not from the Typst template: a
-  collection template affects the PDF only (the Word export uses the article
-  styles). Cross-reference words ("Figure", "Abschnitt") cover the bundled
-  locales' languages.
-- Two templates (article, thesis), six citation styles and eight CSL locales
-  are bundled; others come from the collection (styles, templates) or fall
+  collection layout affects the PDF only (the Word export uses the article
+  styles). Cross-reference words ("Figure", "Abschnitt") come from Quarto's
+  language files.
+- Two layouts (article, thesis), six citation styles and eight CSL locales
+  are bundled; others come from the collection (styles, layouts) or fall
   back to en-US (locales).
-- A collection template is one file: files it imports are not loaded.
+- A collection layout loads only the extension manifest and the partials it
+  lists (or, for a `.typ` template, that one file): files they import, Lua
+  filters and fonts are not loaded. Code cells are never run.
+- Adding files (figures, an imported project's images, bibliographies and
+  extensions) needs the optional `files:add` permission, asked for with the
+  SDK's `requestAccess` in the click that adds them. When the person refuses,
+  import lists the files to copy in. The Connect consent window has not been
+  exercised outside LAB.
 - typst.ts 0.7.0 quirks worked around here: `renderToSvg` caches by container
   width and needs `window.typstProcessSvg`; `world.compile`/`world.vector`
   return nothing for `diagnostics: "none"`.

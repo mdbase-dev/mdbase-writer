@@ -10,14 +10,15 @@ import { applySuggestion, bodyHash, linkPath, targetFor, type CommentChange, typ
 // the whole manuscript and reports which embedded records it still needs.
 import { isMdbaseError, type JsonObject } from "@mdbase-dev/sdk";
 import { ManuscriptAssembler, translateRecord, type WriterRecord, type AssemblyInput, type AssemblyInspection } from "@mdbase-writer/core";
-import { BUNDLE_README, materialize } from "@mdbase-writer/core/materialize";
+import { materialize } from "@mdbase-writer/core/materialize";
+import { quartoProject, type QuartoProjectOptions } from "@mdbase-writer/core/quarto-project";
 import { isAnnotation } from "@mdbase-writer/core/annotations";
 import { IMAGE_EXTENSION, PathIndex, pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
 import { STYLES } from "@mdbase-writer/core/styles";
 
 import { NO_PEOPLE, type NewComment, type People } from "../backend/comments.js";
 import { indexProblem, recordProblem } from "../backend/index-problem.js";
-import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type SourceAnnotation, type WriterBackend } from "../backend/types.js";
+import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type FileWriteAccess, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type SourceAnnotation, type WriterBackend } from "../backend/types.js";
 import { toLocal } from "../backend/comments.js";
 import { UserFacingError, errorMessage, fetchChecked, mapConcurrent } from "../async.js";
 import { DraftStore, draftPatch, type LocalDraft } from "./drafts.js";
@@ -127,7 +128,7 @@ export class ManuscriptWorkspace {
   private lastChapters: readonly (string | null)[] = [];
   private lastDependencyDiagnostics: readonly WriterDiagnostic[] = [];
   private readonly requestedAssets = new Set<string>();
-  /** Collection text files loaded for the settings (a .csl style, a .typ template). */
+  /** Collection text files loaded for the settings (a .csl style, a layout, bibliography files). */
   private readonly texts = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
   private readonly cleanups: (() => void)[] = [];
@@ -715,7 +716,7 @@ export class ManuscriptWorkspace {
       this.assetBytes.set(path, read.value);
       const shown = this.imageUrls.get(path);
       if (shown) { URL.revokeObjectURL(shown); this.imageUrls.delete(path); }
-      if (/\.(csl|typ)$/i.test(path)) this.texts.set(path, new TextDecoder().decode(read.value));
+      if (/\.(csl|typ|bib|bibtex|json|ya?ml)$/i.test(path)) this.texts.set(path, new TextDecoder().decode(read.value));
       const assetProblems = new Map(this.current.assetProblems);
       assetProblems.delete(path);
       this.update({ assetProblems, assetVersion: this.current.assetVersion + 1 });
@@ -938,6 +939,12 @@ export class ManuscriptWorkspace {
   /** Whether the collection accepts files, so a figure can be stored from the editor. */
   get canStoreFiles(): boolean {
     return typeof this.backend.writeFile === "function";
+  }
+
+  /** Call synchronously from the user's gesture before choosing or storing images
+   * (see {@link WriterBackend.allowFileWrites}). */
+  allowFileWrites(reason: string): Promise<Result<FileWriteAccess>> {
+    return this.backend.allowFileWrites ? this.backend.allowFileWrites(reason) : Promise.resolve(ok("allowed"));
   }
 
   /**
@@ -1207,10 +1214,10 @@ export class ManuscriptWorkspace {
     return { ...out, problems };
   }
 
-  private async materialize(crossReferences: "quarto" | "resolved", signal?: AbortSignal) {
+  private async materialize(signal?: AbortSignal) {
     const assembler = new ManuscriptAssembler();
     const prepared = await this.preflight(input => assembler.inspect(input), signal);
-    const out = materialize({ ...prepared.input, crossReferences, formatProblem: diagnosticMessage });
+    const out = materialize({ ...prepared.input, crossReferences: "resolved", formatProblem: diagnosticMessage });
     const problems = [...new Set([...prepared.problems, ...out.problems])];
     const media: [string, Uint8Array][] = [];
     for (const [collectionPath, bundled] of out.media) {
@@ -1221,20 +1228,22 @@ export class ManuscriptWorkspace {
   }
 
   /**
-   * A Pandoc/Quarto bundle (zip): the manuscript as one Markdown file with
-   * embeds inlined, the cited sources as CSL-JSON, the style and the images.
+   * A Quarto project (zip) that `quarto render` builds to the document
+   * Writer shows: the layout as a Quarto extension, the manuscript as .qmd
+   * files (a thesis as a Quarto book), the cited sources as CSL-JSON beside
+   * any bibliography files, the style and the images.
    */
-  async exportBundle(signal?: AbortSignal): Promise<{ bytes: Uint8Array; problems: readonly string[] }> {
-    const { out, media, problems } = await this.materialize("quarto", signal);
+  async exportBundle(signal?: AbortSignal, options: QuartoProjectOptions = {}): Promise<{ bytes: Uint8Array; problems: readonly string[] }> {
+    const assembler = new ManuscriptAssembler();
+    const prepared = await this.preflight(input => assembler.inspect(input), signal);
+    const project = quartoProject({ ...prepared.input, formatProblem: diagnosticMessage }, options);
     signal?.throwIfAborted();
-    const files: [string, Uint8Array | string][] = [
-      ["manuscript.md", out.markdown],
-      ["references.json", `${JSON.stringify(out.references, null, 2)}\n`],
-      ["style.csl", out.styleXml],
-      ["README.md", BUNDLE_README],
-      ...media,
-    ];
-    return { bytes: zip(files), problems };
+    const files: [string, Uint8Array | string][] = [...project.files];
+    for (const [collectionPath, target] of [...project.media, ...project.bibliographies]) {
+      const bytes = this.assetBytes.get(collectionPath);
+      if (bytes && !this.current.assetProblems.has(collectionPath)) files.push([target, bytes.slice()]);
+    }
+    return { bytes: zip(files), problems: [...new Set([...prepared.problems, ...project.problems])] };
   }
 
   /**
@@ -1244,7 +1253,7 @@ export class ManuscriptWorkspace {
    */
   async exportDocx(signal?: AbortSignal): Promise<{ bytes?: Uint8Array; error?: string; problems: readonly string[] }> {
     if (this.current.phase === "ready" && !signal?.aborted) preparePandoc();
-    const { out, media, problems, meta } = await this.materialize("resolved", signal);
+    const { out, media, problems, meta } = await this.materialize(signal);
     if (meta.customTemplate) problems.push(t`Your custom Typst layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
     const template = meta.customTemplate ? "article" : meta.template;
     // The layout's Word styles (public/docx, from scripts/reference-docx.mjs).

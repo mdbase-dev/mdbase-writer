@@ -8,13 +8,25 @@
 // embeds and images against the collection, substitutes placeholders and
 // shifts source maps to match.
 import { embeddedQuotation, isAnnotation } from "./annotations.js";
+import { parseBibliography, type BibliographyResult } from "./bibliography.js";
 import type { CiteItem } from "./cite-items.js";
 import { Citeproc, type Bibliography, type CitationRequest, type CiteprocMode, type CslItem } from "./citeproc.js";
-import { typstLabel, typstString } from "./escape.js";
+import { escapeMarkup, typstLabel, typstString } from "./escape.js";
+import { END_MARKER, mainSource, type MainSource } from "./main-source.js";
+import {
+  capitalize,
+  conditionalVisibility,
+  kindPrefix,
+  metaText,
+  metaTruthy,
+  metaValue,
+  quartoTerm,
+  refKindOf,
+} from "./quarto.js";
 import { IMAGE_EXTENSION, missingImageMessage, resolveLinkTarget, type Frontmatter, type WriterRecord } from "./records.js";
-import { HEADER, PLACEHOLDER, translateInline, translateRecord, type Diagnostic, type TranslatedRecord } from "./translate.js";
+import { HEADER, PLACEHOLDER, translateInline, translateRecord, type Diagnostic, type LabelTarget, type TranslatedRecord } from "./translate.js";
 
-import { manuscriptMeta, typstLanguage, type ManuscriptMeta, type MetaField } from "./meta.js";
+import { manuscriptMeta, type ManuscriptMeta, type MetaField } from "./meta.js";
 
 export const MAIN = "/__main__.typ";
 
@@ -112,20 +124,43 @@ export class ManuscriptAssembler {
     path: string;
     metaKey: string;
     bibliography: Bibliography;
-    source: ReturnType<typeof mainSource>;
+    source: MainSource;
   };
+  /** Parsed bibliography files, by path. */
+  private readonly bibliographies = new Map<string, { text: string; result: BibliographyResult }>();
 
-  private renderMain(path: string, meta: ManuscriptMeta, bibliography: Bibliography) {
+  private renderMain(path: string, meta: ManuscriptMeta, bibliography: Bibliography, options: { texts?: ReadonlyMap<string, string>; refs: boolean }): MainSource {
     // Metadata is normalized to strings and author records. Citeproc reuses
     // the immutable bibliography object until its formatted entries change.
-    const metaKey = JSON.stringify(meta);
+    // A collection layout's partials are part of the key.
+    const partials = meta.layout.kind === "extension" ? [...(options.texts ?? [])].filter(([p]) => p.startsWith(`${(meta.layout as { dir: string }).dir}/`)) : [];
+    const metaKey = JSON.stringify([meta, options.refs, partials]);
     const previous = this.previousMain;
     if (previous && previous.path === path && previous.metaKey === metaKey && previous.bibliography === bibliography) {
       return previous.source;
     }
-    const source = mainSource(path, meta, bibliography);
+    const source = mainSource(path, meta, bibliography, options);
     this.previousMain = { path, metaKey, bibliography, source };
     return source;
+  }
+
+  /** The Reader library with the manuscript's bibliography files over it. */
+  private library(input: AssemblyInput, meta: ManuscriptMeta, diagnostics: AssemblyDiagnostic[]): ReadonlyMap<string, CslItem> {
+    if (!meta.bibliography.length) return input.library;
+    const merged = new Map(input.library);
+    for (const path of meta.bibliography) {
+      const text = input.texts?.get(path) ?? "";
+      let cached = this.bibliographies.get(path);
+      if (!cached || cached.text !== text) {
+        cached = { text, result: parseBibliography(path, text) };
+        this.bibliographies.set(path, cached);
+      }
+      for (const item of cached.result.items) merged.set(item.id, item);
+      for (const problem of cached.result.problems) {
+        diagnostics.push({ record: input.main, from: 0, to: 0, severity: "warning", field: "bibliography", message: `${path}: ${problem}`, copy: { code: "bibliography-unreadable", values: [path, problem] } });
+      }
+    }
+    return merged;
   }
 
   /** Translates a record's body, or (with `at`) Markdown standing in for an embed at that offset. */
@@ -137,15 +172,15 @@ export class ManuscriptAssembler {
     return tr;
   }
 
-  private engine(input: Pick<AssemblyInput, "styles" | "locales" | "texts" | "library">, meta: ManuscriptMeta): Citeproc {
+  private engine(input: Pick<AssemblyInput, "styles" | "locales" | "texts" | "library">, meta: ManuscriptMeta, library: ReadonlyMap<string, CslItem> = input.library): Citeproc {
     const styleXml = input.styles.get(meta.style) ?? input.texts?.get(meta.style) ?? "";
     const key = `${meta.style}\u0000${meta.locale}\u0000${meta.forceLocale}\u0000${styleXml.length}`;
     let engine = this.engines.get(key);
     if (!engine) {
-      engine = new Citeproc(styleXml, input.locales, input.library, meta.locale, meta.forceLocale);
+      engine = new Citeproc(styleXml, input.locales, library, meta.locale, meta.forceLocale);
       this.engines.set(key, engine);
     }
-    engine.updateLibrary(input.library);
+    engine.updateLibrary(library);
     return engine;
   }
 
@@ -177,6 +212,7 @@ export class ManuscriptAssembler {
       ...(input.texts ? { texts: input.texts } : {}),
     });
     for (const p of problems) diagnostics.push({ record: input.main, from: 0, to: 0, severity: "warning", message: p.message, ...(p.copy ? { copy: p.copy } : {}), field: p.field });
+    const library = this.library(input, meta, diagnostics);
 
     // Include order, depth-first as Typst evaluates it. An embedded
     // annotation is included as its quotation, which maps to the embed in the
@@ -227,16 +263,50 @@ export class ManuscriptAssembler {
     visit(input.main, []);
 
     for (const [path, tr] of translated) for (const d of tr.diagnostics) diagnostics.push({ record: recordOf(path), ...d });
+    // Conditional content (`when-meta`) is in or out by the manuscript's settings.
+    const metaHolds = (key: string) => metaTruthy(meta.options, key);
+    const conditionHolds = (tr: TranslatedRecord, index: number | undefined) => {
+      if (index === undefined) return true;
+      const ref = tr.metas[index];
+      return ref?.use === "condition" ? conditionalVisibility(ref.attrs, "typst", metaHolds) === true : true;
+    };
     const labels = new Set<string>();
+    const targets = new Map<string, LabelTarget>();
     for (const [path, tr] of translated) {
-      for (const label of tr.labels) {
+      for (const target of tr.targets) {
+        if (!conditionHolds(tr, target.condition)) continue;
+        const label = target.label;
         if (labels.has(label)) diagnostics.push({ record: recordOf(path), from: 0, to: 0, severity: "warning", message: `The label ${label} is used more than once.`, copy: { code: "label-duplicate", values: [label] } });
         labels.add(label);
+        targets.set(label, target);
       }
     }
+    // @fig-x, and @Fig-x for a capitalised name.
+    const resolveRef = (key: string): { target: LabelTarget; capital: boolean } | undefined => {
+      const exact = targets.get(key);
+      if (exact) return { target: exact, capital: false };
+      const lower = key.replace(/^\p{Lu}/u, (c) => c.toLowerCase());
+      const capitalised = lower !== key ? targets.get(lower) : undefined;
+      return capitalised ? { target: capitalised, capital: true } : undefined;
+    };
+    // A book layout's level-1 headings are chapters ("Chapter 2"), as in a Quarto book.
+    const chapterNames = meta.template === "thesis";
+    const refText = (item: CiteItem): string => {
+      const resolved = resolveRef(item.key) as { target: LabelTarget; capital: boolean };
+      const { target, capital } = resolved;
+      const label = `<${typstLabel(target.label)}>`;
+      const name = (s: string) => `[${escapeMarkup(capital ? capitalize(s) : s)}]`;
+      // A prefix stands in for the name, and -@ drops it, as in Quarto.
+      const fixed = item.prefix ? `[${looseEscape(item.prefix)}]` : item.suppressAuthor ? "[]" : undefined;
+      const supplement = fixed ?? name(kindPrefix(target.kind, meta.lang, meta.crossref));
+      const call = target.kind === "sec"
+        ? `#writer-sec-ref(${label}, supplement: ${supplement}${!fixed && chapterNames ? `, chapter: ${name(quartoTerm("crossref-ch-prefix", meta.lang))}, appendix: ${name(quartoTerm("crossref-apx-prefix", meta.lang))}` : ""});`
+        : `#ref(${label}, supplement: ${supplement});`;
+      return `${call}${item.suffix ? looseEscape(item.suffix) : ""}`;
+    };
 
     // Citations: walk every record's events in document order.
-    const cp = renderTypst ? this.engine(input, meta) : undefined;
+    const cp = renderTypst ? this.engine(input, meta, library) : undefined;
     const plans = new Map<string, Plan[]>();
     const requests: CitationRequest[] = [];
     let note = 0;
@@ -258,18 +328,13 @@ export class ManuscriptAssembler {
         }
         const cl = tr.clusters[ev.index];
         if (!cl) continue;
-        const refs = cl.items.filter((i) => labels.has(i.key));
+        const refs = cl.items.filter((i) => resolveRef(i.key));
         if (refs.length && refs.length === cl.items.length) {
-          if (cp) plan[ev.index] = {
-            kind: "text",
-            text: cl.items
-              .map((i) => `${i.prefix ? `${looseEscape(i.prefix)} ` : ""}#ref(<${typstLabel(i.key)}>);${i.suffix ? looseEscape(i.suffix) : ""}`)
-              .join(", "),
-          };
+          if (cp) plan[ev.index] = { kind: "text", text: cl.items.map(refText).join(", ") };
           continue;
         }
-        for (const m of cl.items.filter((i) => !labels.has(i.key) && !input.library.has(i.key))) {
-          const looksLikeXref = /^(sec|fig|tbl|eq|lst|thm|lem|def)-/.test(m.key);
+        for (const m of cl.items.filter((i) => !resolveRef(i.key) && !library.has(i.key))) {
+          const looksLikeXref = refKindOf(m.key.replace(/^\p{Lu}/u, (c) => c.toLowerCase())) !== undefined;
           diagnostics.push({
             record: recordOf(path),
             from: cl.from,
@@ -281,7 +346,7 @@ export class ManuscriptAssembler {
             ...(looksLikeXref ? {} : { metadata: "library" as const }),
           });
         }
-        const items = cl.items.filter((i) => input.library.has(i.key));
+        const items = cl.items.filter((i) => library.has(i.key));
         if (!items.length || refs.length) {
           if (refs.length && items.length) {
             diagnostics.push({ record: recordOf(path), from: cl.from, to: cl.to, severity: "error", message: "A citation cannot mix cross-references and citekeys.", copy: { code: "citation-mixed" } });
@@ -350,7 +415,8 @@ export class ManuscriptAssembler {
       return { meta, order, unloaded: [...unloaded], assets: [...assets], diagnostics };
     }
 
-    const result = cp.process(requests);
+    const uncited = meta.nocite.includes("*") ? [...library.keys()] : meta.nocite.filter((k) => library.has(k));
+    const result = cp.process(requests, { uncited });
 
     // Author-only forms depend on the processed manuscript and CSL position.
     // Debug citations and marked Typst share them for this assembly.
@@ -390,6 +456,17 @@ export class ManuscriptAssembler {
       for (const p of plan) if (p?.kind === "cite") debugCitations.push(render(p).text);
       const targets = includeTargets.get(path) ?? [];
       const substituted = substitute(tr, {
+        meta: (i) => {
+          const ref = tr.metas[i];
+          if (!ref) return "";
+          if (ref.use === "condition") return String(conditionHolds(tr, i));
+          const value = metaValue(meta.options, ref.key);
+          if (value === undefined) {
+            diagnostics.push({ record: recordOf(path), from: ref.from, to: ref.to, severity: "warning", message: `The manuscript has no setting ${ref.key}.`, copy: { code: "meta-missing", values: [ref.key] } });
+            return `#missing(${typstString(`meta:${ref.key}`)});`;
+          }
+          return translateInline(metaText(value));
+        },
         cluster: (i) => render(plan[i], true),
         image: (i) => imageExpression(path, i),
         include: (i) => {
@@ -406,7 +483,11 @@ export class ManuscriptAssembler {
         tr.rawBlocks.map((b) => [bound.shift(b.typstFrom), bound.shift(b.typstTo), b.from] as const),
       );
     }
-    const main = this.renderMain(input.main, meta, result.bibliography);
+    const main = this.renderMain(input.main, meta, result.bibliography, {
+      ...(input.texts ? { texts: input.texts } : {}),
+      refs: [...files].some((f) => translated.get(f)?.refs),
+    });
+    if (main.problem) diagnostics.push({ record: input.main, from: 0, to: 0, severity: "error", field: "template", message: `The layout could not be read: ${main.problem}`, copy: { code: "layout-template-error", values: [main.problem] } });
     sources.set(MAIN, main.text);
 
     return {
@@ -429,80 +510,22 @@ export class ManuscriptAssembler {
   }
 }
 
-/**
- * Source markers, for finding what a click in the preview landed on: one
- * opens a bibliography entry (its key) or a generated note (its keys, and the
- * record and body offset of its citation); END_MARKER closes it.
- */
-const entryMarker = (key: string) => `#metadata(("entry", ${typstString(key)}))<md-ref>`;
+/** Opens a generated note's source marker (its keys, and the record and body offset of its citation); END_MARKER closes it. */
 const noteMarker = (keys: readonly string[], from: number) => `#metadata(("note", md-file, ${from}, (${keys.map(typstString).join(", ")},)))<md-ref>`;
-const END_MARKER = `#metadata(("end",))<md-ref>`;
 
 function looseEscape(s: string): string {
   return s.replace(/[\\#*_`$@<>[\]~]/g, "\\$&");
 }
 
-function mainSource(mainPath: string, meta: ManuscriptMeta, bib: Bibliography): { text: string; fields: Map<number, MetaField> } {
-  const authors = meta.authors
-    .map((a) => `(name: [${translateInline(a.name)}]${a.affiliation ? `, affiliation: [${translateInline(a.affiliation)}]` : ""})`)
-    .join(", ");
-  const language = typstLanguage(meta.lang);
-  // A collection template is a .typ file defining `template`, with the same
-  // parameters as the bundled ones.
-  const template = meta.customTemplate ? "writer-template" : meta.template;
-  const lines: [string, MetaField?][] = [
-    [HEADER.trimEnd()],
-    meta.customTemplate ? [`#import ${typstString(`/${meta.template}`)}: template as writer-template`, "template"] : [`#import "/templates/${meta.template}.typ": *`, "template"],
-    [`#set text(lang: ${typstString(language.lang)}${language.region ? `, region: ${typstString(language.region)}` : ""})`, "lang"],
-    [`#show: ${template}.with(`, "template"],
-    meta.title ? [`  title: [${translateInline(meta.title)}],`, "title"] : [""],
-    meta.subtitle ? [`  subtitle: [${translateInline(meta.subtitle)}],`, "subtitle"] : [""],
-    [`  authors: (${authors}${meta.authors.length === 1 ? "," : ""}),`, "authors"],
-    meta.abstract ? [`  abstract: [${translateInline(meta.abstract)}],`, "abstract"] : [""],
-    meta.date ? [`  date: ${typstString(meta.date)},`, "date"] : [""],
-    [`)`, "template"],
-    [`#include ${typstString(typstPathFor(mainPath))}`],
-  ];
-  if (bib.entries.length) {
-    const entries = bib.entries.map((e) => {
-      const anchor = `#metadata(none)<ref-${typstLabel(e.key)}>${entryMarker(e.key)}`;
-      return bib.secondFieldAlign && e.label !== undefined ? `([${anchor}${e.label}], [${e.body}${END_MARKER}])` : `[${anchor}${e.body}${END_MARKER}]`;
-    });
-    lines.push([`#bibliography-list(hanging: ${bib.hangingIndent}, (\n${entries.join(",\n")},\n))`, "csl"]);
-  }
-  // Keep preview click targets in one query and omit the horizontal position.
-  lines.push([`#context {
-  let positions(label) = query(label).map(m => {
-    let pos = m.location().position()
-    (m.value, (page: pos.page, y: pos.y))
-  })
-  [#metadata((positions(<md-src>), positions(<md-ref>))) <md-locations>]
-}`]);
-  const fields = new Map<number, MetaField>();
-  const out: string[] = [];
-  let line = 0;
-  for (const [text, field] of lines) {
-    if (!text) continue;
-    // Each block contributes its first line plus one per embedded newline.
-    let newline = -1;
-    do {
-      if (field) fields.set(line, field);
-      line++;
-      newline = text.indexOf("\n", newline + 1);
-    } while (newline !== -1);
-    out.push(text);
-  }
-  return { text: `${out.join("\n")}\n`, fields };
-}
-
 interface Substitutions {
+  meta(index: number): string;
   cluster(index: number): Rendered;
   image(index: number): string;
   include(index: number): string;
 }
 
 const PLACEHOLDERS = new RegExp(
-  `(${PLACEHOLDER.cluster[0]}|${PLACEHOLDER.image[0]}|${PLACEHOLDER.include[0]})(\\d+)[${PLACEHOLDER.cluster[1]}${PLACEHOLDER.image[1]}${PLACEHOLDER.include[1]}]`,
+  `(${Object.values(PLACEHOLDER).map((p) => p[0]).join("|")})(\\d+)[${Object.values(PLACEHOLDER).map((p) => p[1]).join("")}]`,
   "g",
 );
 
@@ -534,6 +557,7 @@ function substitute(tr: TranslatedRecord, subs: Substitutions): { text: string; 
         }
       }
     } else if (m[1] === PLACEHOLDER.image[0]) text = subs.image(index);
+    else if (m[1] === PLACEHOLDER.meta[0]) text = subs.meta(index);
     else text = subs.include(index);
     parts.push(before, text);
     delta += text.length - m[0].length;

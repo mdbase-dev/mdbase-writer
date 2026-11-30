@@ -81,12 +81,19 @@ Untyped Markdown notes remain in the complete index and are listed on Home with 
 Starter type names are not recognised as native implementations.
 Bodies are loaded lazily using their original UUID/revision; protected or changed
 records are not treated as confirmed current content. Files are read by original
-file UUID/digest with current readback checks. **Image upload is unavailable in
-SDK mode:** Writer requires files list/read and declares files add optional. Its
-native backend does not enable uploads; the upload command and image paste/drop
-handler are hidden until incremental consent is integrated and validated.
-No adapter silently widens that permission or substitutes caller MIME metadata
-for native extension-based media classification.
+file UUID/digest with current readback checks. **Image upload uses incremental
+consent:** Writer requires files list/read and declares files add optional. The
+first time a person adds an image (Insert → Figure from an image, paste or drop)
+or chooses a Quarto project to import, Writer calls `mdbase.requestAccess({ files:
+["add"] }, { reason })` from that gesture, before any await; it resolves at once
+when add is already allowed and otherwise opens Connect. `NativeWriterBackend.writeFile`
+then uploads with `client.files.upload` (numbering a taken path) and resolves once
+the upload is confirmed; a refused upload reports that Writer is not allowed to
+add files. A browser opens a file picker only while the click's activation lasts,
+so after an answer given in Connect Writer asks the person to choose again rather
+than opening it late. No adapter silently widens that permission or substitutes
+caller MIME metadata for native extension-based media classification. The consent
+window itself is verified in LAB only, not by the in-memory SDK tests.
 
 Manuscript and comment creation/edits use public contract selectors; generic
 chapters remain generic. Note adoption uses one `promote:true` contract update
@@ -145,8 +152,8 @@ lease, file, receipt and readback tests run through the real public SDK over
 The current cut adds SDK-owned lazy Worker startup, pairing only from a sign-in
 gesture, native-return opening and refused/expired sign-in recovery. Sign in stays
 enabled while authorizing and invokes SDK `approve()`; SDK refusal copy is unchanged.
-Image insertion declares `files:add` optional, but native uploads remain disabled
-until public incremental consent is integrated and validated. No startup add permission
+Image insertion declares `files:add` optional and asks for it with the SDK's
+`requestAccess` at the moment of use (see above). No startup add permission
 or app-side consent/renewal engine is introduced.
 
 This is **DEV/LAB development intake, not release qualification**. The original `4c`

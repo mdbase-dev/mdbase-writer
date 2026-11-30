@@ -32,17 +32,18 @@ describe("resolveCrossReferences", () => {
 
   it("numbers targets as the templates do", () => {
     expect(Object.fromEntries(targets)).toEqual({
-      "sec-intro": { kind: "section", number: "1" },
-      "fig-site": { kind: "figure", number: "1" },
-      "tbl-data": { kind: "table", number: "1" },
-      "eq-energy": { kind: "equation", number: "(1)" },
+      "sec-intro": { kind: "sec", number: "1" },
+      "fig-site": { kind: "fig", number: "1" },
+      "tbl-data": { kind: "tbl", number: "1" },
+      "eq-energy": { kind: "eq", number: "1" },
       // The unnumbered heading does not advance the count.
-      "sec-method": { kind: "section", number: "1.1" },
+      "sec-method": { kind: "sec", number: "1.1" },
     });
   });
 
   it("writes references as linked text, leaving citations, code and addresses alone", () => {
-    expect(markdown).toContain("See [Figure 1](#fig-site), see [Table 1](#tbl-data), [Equation (1)](#eq-energy) and [Section 1.1](#sec-method);");
+    // A prefix stands in for the name, as in Quarto.
+    expect(markdown).toContain("See [Figure 1](#fig-site), [see 1](#tbl-data), [Equation 1](#eq-energy) and [Section 1.1](#sec-method);");
     expect(markdown).toContain("cite [@smith20, 4] and @smith20 as before.");
     expect(markdown).toContain("[^n]: Also [Figure 1](#fig-site).");
     expect(markdown).toContain("`@fig-site` and a mail@fig-site.org stay.");

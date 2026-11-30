@@ -11,7 +11,7 @@ import { Compartment, StateEffect, StateField, type EditorState, type Extension,
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
 import { authorYear } from "./library-search.js";
-import { LABEL_KINDS, parseReference, type EditorInsight, type MarkupNode } from "./insight.js";
+import { labelKind, parseReference, type EditorInsight, type MarkupNode } from "./insight.js";
 
 type Tree = ReturnType<typeof syntaxTree>;
 type SyntaxNode = Tree["topNode"];
@@ -251,7 +251,7 @@ function linesChanged(before: EditorState, after: EditorState): boolean {
 }
 
 const labelOf = (attrs: string | undefined) => /\{#([^\s}]+)/.exec(attrs ?? "")?.[1] ?? "";
-const kindOf = (key: string) => LABEL_KINDS[key.split("-")[0] ?? ""] ?? t`Label`;
+const kindOf = labelKind;
 const shorten = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
 function inlineDecorations(view: EditorView, insight: () => EditorInsight): DecorationSet {
@@ -292,6 +292,21 @@ function inlineDecorations(view: EditorView, insight: () => EditorInsight): Deco
           case "EmphasisMark":
           case "StrikethroughMark":
             hide(node.from, node.to);
+            return;
+          case "Span": {
+            // [text]{.smallcaps}: the brackets and attributes give way to the look they ask for.
+            const attrs = state.sliceDoc(node.node.lastChild?.from ?? node.to, node.to);
+            const look = /\.smallcaps\b/.test(attrs) ? "cm-lp-smallcaps" : /\.underline\b/.test(attrs) ? "cm-lp-underline" : /\.mark\b/.test(attrs) ? "cm-lp-mark" : "";
+            if (look) ranges.push(Decoration.mark({ class: look }).range(node.from, node.to));
+            return;
+          }
+          case "SpanMark":
+          case "SpanAttributes":
+            hide(node.from, node.to);
+            return;
+          case "DivFence":
+          case "Shortcode":
+            ranges.push(Decoration.mark({ class: "cm-lp-quiet" }).range(node.from, node.to));
             return;
           case "CodeMark":
             if (node.node.parent?.name === "InlineCode") hide(node.from, node.to);

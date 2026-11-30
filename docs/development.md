@@ -32,7 +32,7 @@ The `?demo` collection uses `createTestApp` / `MemoryReplica` from `@mdbase-dev/
 Writer retains the direct `@mdbase-dev/connect-protocol` file pin solely for the publisher's authenticated-original comparison and cloud-ops repin ownership. Application and manifest validation imports use the SDK. Cloud-ops `tools/sdk-repin/archive.mjs` currently requires Writer's direct protocol pin and advances it with the SDK's bundled protocol bytes; removing it requires updating that automation and the publisher together. The publisher tests intentionally keep verifying this byte identity.
 
 The browser suite needs Chromium plus the `pandoc` and `unzip` CLIs to inspect downloaded
-Word and bundle exports. CI installs all three; install the CLIs with your system package
+Word and Quarto project exports. CI installs all three; install the CLIs with your system package
 manager and Chromium with `pnpm --filter @mdbase-writer/app exec playwright install chromium`.
 Run the end-to-end Chromium suite with `pnpm dev` running:
 
@@ -158,13 +158,42 @@ node apps/writer/scripts/reference-docx.mjs
 
 This command needs a local Pandoc installation.
 
+## Quarto parity
+
+`packages/core/test/quarto-parity.test.ts` typesets the fixture in
+`packages/core/test/fixtures/quarto-parity` with Writer, exports it as a Quarto project,
+renders that with Quarto, and compares the two PDFs' heading numbers, cross-reference text
+and citations, for the article and the thesis layout. It needs `quarto` (1.11.9 in CI),
+`typst` 0.14.2 (the compiler version typst.ts bundles) and `pdftotext` on the `PATH`, or
+`QUARTO` and `TYPST` naming the binaries; without them it is skipped, unless
+`QUARTO_PARITY=required`, which CI sets:
+
+```sh
+QUARTO=~/quarto/bin/quarto TYPST=~/typst/typst pnpm --filter @mdbase-writer/core test test/quarto-parity.test.ts
+```
+
+Its work goes to `packages/core/test/.quarto-parity/` (ignored), which is kept for inspection.
+CI runs it in `.github/workflows/quarto-parity.yml` when `packages/core` or `apps/writer/typst`
+change. What Writer supports of Quarto is listed in [quarto-compatibility.md](quarto-compatibility.md).
+
+The bundled layouts are Quarto Typst extensions in `packages/core/assets/layouts`. After editing
+one, regenerate the copy the assembler loads (a test fails while it is stale):
+
+```sh
+node packages/core/scripts/bundle-layouts.mjs          # --check only reports
+```
+
+`packages/core/src/quarto-language.ts` holds Quarto's words for cross-references in each
+language; regenerate it from a Quarto release with
+`node packages/core/scripts/quarto-language.mjs <quarto>/share/language`.
+
 ## Repository layout
 
 | Path                 | Purpose                                                                                                                                                                            |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`      | Markdown dialect (Lezer), per-record Typst translation with source maps, incremental citeproc with a Typst output format, manuscript assembly, and Pandoc materialisation. No DOM. |
+| `packages/core`      | Markdown dialect (Lezer), per-record Typst translation with source maps, incremental citeproc with a Typst output format, manuscript assembly, layouts (Quarto Typst extensions in `assets/layouts`), and Quarto project export and import. No DOM. |
 | `apps/writer`        | Web app: SDK application, record-session workspace, compile worker, CodeMirror editor, and canvas preview.                                                                         |
-| `apps/writer/typst`  | Typst runtime: helper library and the `article` and `thesis` templates.                                                                                                            |
+| `apps/writer/typst`  | Typst runtime: Writer's helper library (`writer/lib.typ`).                                                                                                                          |
 | `apps/writer/mdbase` | Type pack: the `dev.mdbase.writer.manuscript` contract and starter type, Reader's source contract and type, and the comment pack.                                                  |
 
 ## Data and custom layouts
@@ -179,15 +208,19 @@ Six styles and eight CSL locales are bundled. A manuscript's `csl` can also name
 in the collection; `lang` selects its locale.
 
 The preview is typeset with Typst in a Web Worker, drawing only pages near the viewport.
-Alongside the article and thesis layouts, a manuscript can use a `.typ` file in the collection
-that defines:
+Layouts are Quarto Typst format extensions: Writer evaluates their `typst-template.typ`,
+`page.typ` and `typst-show.typ` partials (Pandoc templates) with the manuscript's settings, as
+Quarto does, so the same extension typesets in both. Alongside the bundled article and thesis
+layouts, a manuscript can use an extension in the collection, found in an `_extensions/` folder
+beside the manuscript or above it; only the manifest and the partials it lists are loaded. A
+`.typ` file in the collection that defines
 
 ```typst
 template(title:, subtitle:, authors:, abstract:, date:, body)
 ```
 
-A collection template is one file: its imports are not loaded. It affects PDF only; custom
-layouts use article styles for Word export.
+still works too; it is one file, and its imports are not loaded. Collection layouts affect
+PDF only; Word export uses article styles for them.
 
 See [the architecture notes](architecture.md) for data contracts, comments and suggested edits,
 record sessions, source maps, compilation, export materialisation, performance measurements,
