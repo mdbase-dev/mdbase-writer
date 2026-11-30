@@ -48,15 +48,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Quarto, Typst and pdftotext
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends poppler-utils
           tools="$RUNNER_TEMP/tools"
           mkdir -p "$tools"
-          curl -fsSL -o "$tools/quarto.tar.gz" "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-amd64.tar.gz"
+          gh release download "v${QUARTO_VERSION}" --repo quarto-dev/quarto-cli --pattern "quarto-${QUARTO_VERSION}-linux-amd64.tar.gz" --output "$tools/quarto.tar.gz"
           echo "${QUARTO_SHA256}  $tools/quarto.tar.gz" | sha256sum --check
           tar -xzf "$tools/quarto.tar.gz" -C "$tools"
-          curl -fsSL -o "$tools/typst.tar.xz" "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz"
+          gh release download "v${TYPST_VERSION}" --repo typst/typst --pattern "typst-x86_64-unknown-linux-musl.tar.xz" --output "$tools/typst.tar.xz"
           echo "${TYPST_SHA256}  $tools/typst.tar.xz" | sha256sum --check
           tar -xJf "$tools/typst.tar.xz" -C "$tools"
           echo "QUARTO=$tools/quarto-${QUARTO_VERSION}/bin/quarto" >> "$GITHUB_ENV"
