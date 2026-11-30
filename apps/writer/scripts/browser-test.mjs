@@ -643,11 +643,17 @@ await step("the Quarto project downloads a zip", async () => {
   await file.saveAs(path);
   const { execFileSync } = await import("node:child_process");
   const listing = execFileSync("unzip", ["-l", path], { encoding: "utf8" });
-  for (const name of ["_quarto.yml", "manuscript.qmd", "references.json", "style.csl", "README.md", "_extensions/writer-article/_extension.yml"]) assert.match(listing, new RegExp(name.replaceAll(".", "\\.")));
-  const md = execFileSync("unzip", ["-p", path, "manuscript.qmd"], { encoding: "utf8" });
-  assert.match(md, /format:\n  writer-article-typst/);
-  assert.match(md, /# Coral reefs \{#sec-reefs\}/);
-  assert.match(md, /# Earthworms \(theirs\)|# Earthworms/);
+  // The demo manuscript is a thesis, which exports as a Quarto book: _quarto.yml
+  // lists a file per chapter.
+  for (const name of ["_quarto.yml", "index.qmd", "references.json", "style.csl", "README.md", "_extensions/writer-thesis/_extension.yml"]) assert.match(listing, new RegExp(name.replaceAll(".", "\\.")));
+  const config = execFileSync("unzip", ["-p", path, "_quarto.yml"], { encoding: "utf8" });
+  assert.match(config, /type: book/);
+  assert.match(config, /format:\n  writer-thesis-typst/);
+  const chapters = [...config.matchAll(/^ {4}- (\S+\.qmd)$/gm)].map((m) => m[1]);
+  assert.ok(chapters.length > 1, `book chapters: ${chapters.join(", ")}`);
+  const text = chapters.map((name) => execFileSync("unzip", ["-p", path, name], { encoding: "utf8" })).join("\n");
+  assert.match(text, /# Coral reefs \{#sec-reefs\}/);
+  assert.match(text, /# Earthworms \(theirs\)|# Earthworms/);
 });
 
 await step("the phone layout switches between write, preview and outline", async () => {
