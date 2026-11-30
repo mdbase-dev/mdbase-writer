@@ -3,7 +3,7 @@ packages:
   - packages/*
 
 minimumReleaseAgeExclude:
-  - '@mdbase-dev/ui@0.2.93'
+  - '@mdbase-dev/ui@0.2.94'
   - '@mdbase-dev/i18n@0.2.91'
   - '@mdbase-dev/sdk@0.2.91'
   - '@mdbase-dev/mdbase@0.5.0'
