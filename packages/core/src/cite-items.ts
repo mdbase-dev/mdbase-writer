@@ -65,3 +65,43 @@ export function parseCluster(inner: string): CiteItem[] {
     return item ? [item] : [];
   });
 }
+
+/**
+ * A citation item as it is written, split at its key so that what follows the
+ * key can be rewritten and the rest kept to the letter.
+ */
+export interface WrittenCiteItem {
+  /** Everything before the key's `@`: a prefix, and the `-` that leaves the author out ("see ", "-"). */
+  readonly lead: string;
+  readonly key: string;
+  /** What follows the key: a locator, a suffix, or both ("p. 12, emphasis added"). */
+  readonly detail: string;
+}
+
+/** The items of a bracketed citation's inner text as written, or null when one of them has no key. */
+export function readCluster(inner: string): WrittenCiteItem[] | null {
+  const items: WrittenCiteItem[] = [];
+  for (const part of inner.split(";")) {
+    const m = ITEM.exec(part);
+    if (!m) return null;
+    const [, prefix = "", minus = "", key = "", rest = ""] = m;
+    items.push({ lead: `${prefix.replace(/^\s+/, "")}${minus}`, key, detail: rest.replace(/^\s*,\s*/, "").trim() });
+  }
+  return items;
+}
+
+/** The inner text of a bracketed citation holding these items. */
+export function writeCluster(items: readonly WrittenCiteItem[]): string {
+  return items.map((item) => `${item.lead}@${item.key}${item.detail ? `, ${item.detail}` : ""}`).join("; ");
+}
+
+/** A locator as a writer types it: a bare number or range is a page ("12" → "p. 12"); anything else stands as typed. */
+export function locatorAsWritten(typed: string): string {
+  const locator = typed.trim();
+  return /^\d/.test(locator) ? `p. ${locator}` : locator;
+}
+
+/** A written locator as a writer would type it again: "p. 12" → "12", "pp. 12-14" → "12-14". */
+export function locatorAsTyped(written: string): string {
+  return written.replace(/^pp?\.\s*(?=\d)/, "");
+}

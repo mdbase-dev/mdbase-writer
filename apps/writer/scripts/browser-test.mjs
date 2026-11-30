@@ -526,6 +526,39 @@ await step("sources list the manuscript's citations first, and cite with a page"
   assert.match(await editorText(), /As argued \[@darwinFormation81, p\. 23-24\]/);
 });
 
+await step("a click on a citation changes its page, adds a source and takes one out, all in the text", async () => {
+  const cited = () => editorText().then((text) => /As argued ?(\[[^\]]*\])?/.exec(text)?.[1] ?? null);
+  const form = page.getByRole("group", { name: "Citation" });
+  // Off the citation's line it is drawn as a chip; the cursor stays where it is when the chip is clicked.
+  await page.keyboard.press("ArrowUp");
+  await page.locator(".cm-lp-chip.opens-form", { hasText: "p. 23-24" }).click();
+  const pageField = form.getByRole("textbox", { name: /Page or locator for Darwin, 1881/ });
+  assert.equal(await pageField.inputValue(), "23-24");
+  assert.equal(await pageField.evaluate((input) => input === document.activeElement), true, "the page is ready to type over");
+  await pageField.fill("30");
+  assert.equal(await cited(), "[@darwinFormation81, p. 30]");
+  await page.locator(".cm-lp-chip.opens-form", { hasText: "Darwin, 1881, p. 30" }).waitFor();
+  await form.getByRole("combobox", { name: "Add a source to this citation" }).fill("lyell");
+  await page.getByRole("option", { name: /Lyell, 1830/ }).click();
+  await page.keyboard.type("5");
+  assert.equal(await cited(), "[@darwinFormation81, p. 30; @lyellPrinciples30, p. 5]");
+  await form.getByRole("button", { name: "Take Lyell, 1830 out of this citation" }).click();
+  assert.equal(await cited(), "[@darwinFormation81, p. 30]");
+  await pageField.fill("23-24");
+  await pageField.press("Enter");
+  assert.equal(await form.count(), 0);
+  assert.equal(await cited(), "[@darwinFormation81, p. 23-24]");
+  // Back on its line the citation shows as written, and Alt-Enter opens the same form.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Alt+Enter");
+  await form.getByRole("button", { name: "Remove this citation" }).click();
+  assert.equal(await cited(), null);
+  assert.equal(await form.count(), 0);
+  await page.keyboard.press("ControlOrMeta+z");
+  assert.equal(await cited(), "[@darwinFormation81, p. 23-24]");
+});
+
 await step("a source steps through its citations, and the one at the cursor is marked", async () => {
   // The cursor is after the citation just made (the workspace hears of cursor moves after a pause).
   await page.waitForTimeout(250);

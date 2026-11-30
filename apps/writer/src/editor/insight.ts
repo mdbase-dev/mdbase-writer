@@ -8,6 +8,7 @@ import type { EditorState } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, MatchDecorator, ViewPlugin, type DecorationSet, type Tooltip, type ViewUpdate } from "@codemirror/view";
 
 import type { LibraryEntry } from "../backend/types.js";
+import { citationNear, citationOpensOnClick, editingCitation } from "./citation-editor.js";
 import { authorYear } from "./library-search.js";
 
 export interface LabelTarget {
@@ -187,6 +188,7 @@ function resolve(insight: EditorInsight, key: string): FollowTarget | null {
 
 /** The card for the citation or cross-reference at `pos`: its bibliography entry, or what it labels. */
 export function referenceTooltip(view: EditorView, pos: number, data: EditorInsight): Tooltip | null {
+    if (editingCitation(view.state)) return null;
     const ref = referenceNear(view.state, pos);
     if (!ref) return null;
     const target = resolve(data, ref.key);
@@ -208,11 +210,12 @@ export function referenceTooltip(view: EditorView, pos: number, data: EditorInsi
         if (target?.kind === "source") {
           const entry = data.library.get(ref.key) as LibraryEntry;
           const reference = data.references.get(ref.key);
+          const citation = citationNear(view.state, pos);
           return {
             dom: tip(
               t`Source`,
               (el) => (reference ? renderMarkup(parseReference(reference), el) : (el.textContent = `${authorYear(entry)}. ${entry.title}`)),
-              t`${MOD_LABEL}-click to show in Sources`,
+              citation && citationOpensOnClick(view, citation) ? t`Click to change · ${MOD_LABEL}-click to show in Sources` : t`${MOD_LABEL}-click to show in Sources`,
             ),
           };
         }

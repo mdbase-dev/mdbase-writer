@@ -89,6 +89,11 @@ msgstr "{0} · aus Reader"
 msgid "{0} · line {1}"
 msgstr "{0} · Zeile {1}"
 
+#. placeholder {0}: entry.title
+#: src/editor/citation-editor.tsx
+msgid "{0} · Show in Sources"
+msgstr "{0} · In „Quellen“ anzeigen"
+
 #. placeholder {0}: VIEW_NAME[v]
 #. placeholder {1}: shortcutLabel("mod+shift+\\")
 #: src/ui/WorkspaceView.tsx
@@ -237,6 +242,7 @@ msgstr "Ein lokaler Entwurf ist in diesem Browser weiterhin verfügbar."
 msgid "A new version of {appName} is ready."
 msgstr "Eine neue Version von {appName} ist bereit."
 
+#: src/editor/citation-editor.tsx
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "Eine Seite (12, 12–14) oder eine Fundstelle (Kap. 3, Abschn. 2)"
@@ -256,6 +262,14 @@ msgstr "Hinzufügen"
 #: src/pwa-install.ts
 msgid "Add {appName} to your Home Screen: tap Share, then Add to Home Screen."
 msgstr "Fügen Sie {appName} zum Startbildschirm hinzu: Tippen Sie auf „Teilen“ und dann auf „Zum Startbildschirm hinzufügen“."
+
+#: src/editor/citation-editor.tsx
+msgid "Add a source to this citation"
+msgstr "Quelle zu dieser Quellenangabe hinzufügen"
+
+#: src/editor/citation-editor.tsx
+msgid "Add a source…"
+msgstr "Quelle hinzufügen…"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Add chapter"
@@ -361,6 +375,10 @@ msgid "Cancel export"
 msgstr "Export abbrechen"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Change the citation at the cursor"
+msgstr "Quellenangabe an der Cursorposition ändern"
+
+#: src/ui/WorkspaceView.tsx
 msgid "Change the citation style"
 msgstr "Zitierstil ändern"
 
@@ -438,6 +456,7 @@ msgstr "Sammlung auswählen"
 msgid "Choose export format"
 msgstr "Exportformat wählen"
 
+#: src/editor/citation-editor.tsx
 #: src/ui/WorkspaceView.tsx
 msgid "Citation"
 msgstr "Quellenangabe"
@@ -479,6 +498,10 @@ msgid "Cite here"
 msgstr "Hier zitieren"
 
 #: src/ui/WorkspaceView.tsx
+msgid "cite page locator source remove"
+msgstr "zitieren seite fundstelle quelle entfernen"
+
+#: src/ui/WorkspaceView.tsx
 msgid "cite source reference"
 msgstr "zitieren, Quelle, Verweis"
 
@@ -493,6 +516,10 @@ msgstr "Zitiert in "
 #: src/ui/SourcesPanel.tsx
 msgid "cited once"
 msgstr "einmal zitiert"
+
+#: src/editor/insight.ts
+msgid "Click to change · {MOD_LABEL}-click to show in Sources"
+msgstr "Klicken zum Ändern · {MOD_LABEL}-Klick zum Anzeigen in „Quellen“"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Click to fit the width"
@@ -1377,6 +1404,10 @@ msgstr "Keine Quelle in der Bibliothek entspricht {value}; daher ist das Zitat a
 msgid "No source matches “{query}”; searching highlights…"
 msgstr "Keine Quelle entspricht „{query}“; Hervorhebungen werden gesucht…"
 
+#: src/editor/citation-editor.tsx
+msgid "No source matches."
+msgstr "Keine passende Quelle."
+
 #. placeholder {0}: ref.key
 #: src/editor/insight.ts
 msgid "No source or label is called “{0}”."
@@ -1402,6 +1433,10 @@ msgstr "Noch keine. {0}, um ein PDF, einen DOI oder eine BibTeX-Datei zu importi
 #: src/ui/SourcesPanel.tsx
 msgid "Not cited yet"
 msgstr "Noch nicht zitiert"
+
+#: src/editor/citation-editor.tsx
+msgid "Not in your sources"
+msgstr "Nicht in Ihren Quellen"
 
 #: src/workspace/workspace.ts
 msgid "Not loaded; it will be left out."
@@ -1583,6 +1618,10 @@ msgstr "Gliederung"
 msgid "Outline, and search the manuscript ({0})"
 msgstr "Gliedern und Manuskript durchsuchen ({0})"
 
+#: src/editor/citation-editor.tsx
+msgid "Page"
+msgstr "Seite"
+
 #: src/ui/SourcesPanel.tsx
 msgid "Page (optional)"
 msgstr "Seite (optional)"
@@ -1599,6 +1638,8 @@ msgid "Page {0} of {1}"
 msgstr "Seite {0} von {1}"
 
 #. placeholder {0}: entry.title
+#. placeholder {0}: name(item.key)
+#: src/editor/citation-editor.tsx
 #: src/ui/SourcesPanel.tsx
 msgid "Page or locator for {0}"
 msgstr "Seitenangabe oder Fundstelle für {0}"
@@ -1735,6 +1776,10 @@ msgstr "Entfernen"
 #: src/ui/Settings.tsx
 msgid "Remove author {0}"
 msgstr "Autor {0} entfernen"
+
+#: src/editor/citation-editor.tsx
+msgid "Remove this citation"
+msgstr "Diese Quellenangabe entfernen"
 
 #: src/ui/WorkspaceView.tsx
 msgid "remove trash"
@@ -2138,6 +2183,11 @@ msgstr "System"
 #: src/ui/WorkspaceView.tsx
 msgid "Table"
 msgstr "Tabelle"
+
+#. placeholder {0}: name(item.key)
+#: src/editor/citation-editor.tsx
+msgid "Take {0} out of this citation"
+msgstr "{0} aus dieser Quellenangabe entfernen"
 
 #: src/ui/TechnicalDetails.tsx
 msgid "Technical details"

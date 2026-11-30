@@ -10,6 +10,7 @@ import { useLingui } from "@lingui/react";
 // with its citation and page already filled in (a long one is embedded, so it
 // follows Reader). A highlight already quoted in the manuscript says where.
 import { citationFor, inlineQuotation, isInlineQuote } from "@mdbase-writer/core/annotations";
+import { locatorAsWritten } from "@mdbase-writer/core/cite-items";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type { LibraryEntry, ReadProblem, Result, SourceAnnotation } from "../backend/types.js";
@@ -54,9 +55,8 @@ export { citationFor };
 
 /** The citation for a locator the writer typed: a bare number or range is a page ("12" → "p. 12"). */
 export function citationAt(key: string, typed: string): string {
-  const locator = typed.trim();
-  if (!locator) return `[@${key}]`;
-  return `[@${key}, ${/^\d/.test(locator) ? `p. ${locator}` : locator}]`;
+  const locator = locatorAsWritten(typed);
+  return locator ? `[@${key}, ${locator}]` : `[@${key}]`;
 }
 
 /**
