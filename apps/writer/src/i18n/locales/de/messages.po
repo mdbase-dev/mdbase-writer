@@ -122,6 +122,10 @@ msgstr "{at}: Dieses Kapitel wurde gelöscht. Laden Sie vor dem Verlassen den lo
 msgid "{commentsTitle} ({0})"
 msgstr "{commentsTitle} (Tastenkürzel: {0})"
 
+#: src/ui/SourcesPanel.tsx
+msgid "{highlights, plural, one {# highlight} other {# highlights}}"
+msgstr "{highlights, plural, one {# Hervorhebung} other {# Hervorhebungen}}"
+
 #: src/editor/insight.ts
 msgid "{MOD_LABEL}-click to show in Sources"
 msgstr "{MOD_LABEL}-Klick zum Anzeigen in „Quellen“"
@@ -269,6 +273,11 @@ msgstr "Fügt einer Notiz ohne Typ den Manuskripttyp hinzu. Text und Speicherort
 #: src/ui/Settings.tsx
 msgid "Affiliation"
 msgstr "Institution"
+
+#. Filter: list every source in the library
+#: src/ui/SourcesPanel.tsx
+msgid "All"
+msgstr "Alle"
 
 #: src/ui/WorkspaceView.tsx
 msgid "All manuscripts"
@@ -1042,6 +1051,10 @@ msgid "Insert a citation, footnote, cross-reference, figure, table or equation (
 msgstr "Eine Quellenangabe, Fußnote, Querverweis, Abbildung, Tabelle oder Gleichung einfügen (oder / im Text eingeben)"
 
 #: src/ui/SourcesPanel.tsx
+msgid "Insert note"
+msgstr "Notiz einfügen"
+
+#: src/ui/SourcesPanel.tsx
 msgid "Insert quotation"
 msgstr "Zitat einfügen"
 
@@ -1499,6 +1512,10 @@ msgstr "Anmeldung öffnen"
 msgid "Open the mdbase tab again"
 msgstr "Öffnen Sie den mdbase-Tab erneut"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Open this highlight in Reader"
+msgstr "Diese Hervorhebung in Reader öffnen"
+
 #: src/editor/chapter-cards.ts
 msgid "Open this passage in Reader"
 msgstr "Diese Textstelle in Reader öffnen"
@@ -1654,6 +1671,15 @@ msgstr "Probleme"
 #: src/ui/Home.tsx
 msgid "Progress to the word goal"
 msgstr "Fortschritt zum Wortziel"
+
+#. Button: insert this highlighted passage as a quotation
+#: src/ui/SourcesPanel.tsx
+msgid "Quote"
+msgstr "Zitat"
+
+#: src/ui/SourcesPanel.tsx
+msgid "Quoted in "
+msgstr "Wörtlich zitiert in "
 
 #: src/i18n/diagnostics.ts
 msgid "Raw HTML is not rendered in PDF output."
@@ -2051,6 +2077,10 @@ msgstr "Quellen konnten nicht geladen werden: {0}"
 msgid "Sources not set up"
 msgstr "Quellen nicht eingerichtet"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Sources to list"
+msgstr "Anzuzeigende Quellen"
+
 #: src/ui/Home.tsx
 msgid "Sources."
 msgstr "Quellen."
@@ -2251,6 +2281,10 @@ msgstr "Bei dieser Sammlung gibt es ein Problem. Öffnen Sie sie in mdbase und v
 msgid "This collection view could not be opened. Choose another collection from the bar above, or reload to retry."
 msgstr "Diese Sammlungsansicht konnte nicht geöffnet werden. Wählen Sie oben in der Leiste eine andere Sammlung oder laden Sie die Seite neu, um es erneut zu versuchen."
 
+#: src/ui/SourcesPanel.tsx
+msgid "This collection's highlights were saved by a newer mdbase Reader than this Writer can read. Reload Writer to update it."
+msgstr "Die Hervorhebungen dieser Sammlung wurden von einem neueren mdbase Reader gespeichert, als dieser Writer lesen kann. Lade Writer neu, um ihn zu aktualisieren."
+
 #. placeholder {0}: current.path
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "This deletes {0} from this collection. This cannot be undone here."
@@ -2403,6 +2437,10 @@ msgstr "Synchronisierung ausstehend"
 #: src/editor/search-panel.ts
 msgid "Whole words"
 msgstr "Ganze Wörter"
+
+#: src/ui/SourcesPanel.tsx
+msgid "With highlights"
+msgstr "Mit Hervorhebungen"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Word (DOCX)"

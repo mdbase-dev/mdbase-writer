@@ -83,7 +83,13 @@ export function nativeWriterSchema(catalog: DescribeResult): CollectionSchema {
   const rank = (contract: (typeof declared)[number]) => (contract.implementations.length ? 0 : supported.get(contract.id)!.length) + supported.get(contract.id)!.indexOf(contract.version);
   const contracts: WriterSchemaDescription["contracts"] = [...new Set(declared.map(contract => contract.id))]
     .map(id => declared.filter(contract => contract.id === id).sort((a, b) => rank(a) - rank(b))[0]!);
-  const schema = new CollectionSchema({contracts, unavailableTypes});
+  // Types that implement only a version Writer does not list are unread, not absent.
+  const unreadDomains = DOMAINS.filter(domain => {
+    const id = domainContract(domain).id;
+    return !contracts.find(contract => contract.id === id)?.implementations.length
+      && catalog.contracts.some(contract => contract.id === id && contract.contractType === "record" && !supported.get(id)?.includes(contract.version) && contract.implementedBy.length > 0);
+  });
+  const schema = new CollectionSchema({contracts, unavailableTypes, unreadDomains});
   const manuscripts = schema.bindings("manuscript", true);
   if (!manuscripts.ok && !schema.unavailableMessage("manuscript")) throw new Error(manuscripts.message);
   return schema;

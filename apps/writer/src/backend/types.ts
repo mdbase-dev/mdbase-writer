@@ -134,7 +134,8 @@ export interface ManuscriptListOptions {
 }
 
 export interface WriterBackend {
-  readonly setupStatus?: { readonly sources: boolean; readonly annotations: boolean; readonly comments: boolean } | undefined;
+  /** `annotationsUnread`: the collection keeps its annotations in a version of Reader's format this Writer does not read. */
+  readonly setupStatus?: { readonly sources: boolean; readonly annotations: boolean; readonly comments: boolean; readonly annotationsUnread?: boolean } | undefined;
   readonly kind: "connect" | "demo";
   readonly collectionName: string;
   /** Stable, non-secret collection identity for local draft isolation. */
@@ -156,6 +157,8 @@ export interface WriterBackend {
   annotationPaths(): Promise<Result<readonly string[]>>;
   /** Discovered mappings for embedded annotation sessions (whose bodies stay lazy). */
   annotationFields?(path: string, types?: readonly string[]): Readonly<Record<string, string>>;
+  /** How many Reader annotations each annotated source has, by the source's path, without reading any bodies. */
+  annotationCounts?(): Promise<Result<ReadonlyMap<string, number>>>;
   /** Only this source's Reader annotations (including relative and bare source links). */
   annotationsForSource(path: string): Promise<Result<SourceAnnotation[]>>;
   readFile(path: string): Promise<Result<Uint8Array>>;

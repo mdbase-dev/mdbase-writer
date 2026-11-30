@@ -122,6 +122,10 @@ msgstr "{at}: эта глава удалена; перед выходом ска
 msgid "{commentsTitle} ({0})"
 msgstr "{commentsTitle} (сочетание клавиш: {0})"
 
+#: src/ui/SourcesPanel.tsx
+msgid "{highlights, plural, one {# highlight} other {# highlights}}"
+msgstr "{highlights, plural, one {# выделение} few {# выделения} many {# выделений} other {# выделения}}"
+
 #: src/editor/insight.ts
 msgid "{MOD_LABEL}-click to show in Sources"
 msgstr "Щёлкните, удерживая {MOD_LABEL}, чтобы показать в «Источниках»"
@@ -269,6 +273,11 @@ msgstr "Добавляет тип рукописи заметке без тип�
 #: src/ui/Settings.tsx
 msgid "Affiliation"
 msgstr "Аффилиация"
+
+#. Filter: list every source in the library
+#: src/ui/SourcesPanel.tsx
+msgid "All"
+msgstr "Все"
 
 #: src/ui/WorkspaceView.tsx
 msgid "All manuscripts"
@@ -1042,6 +1051,10 @@ msgid "Insert a citation, footnote, cross-reference, figure, table or equation (
 msgstr "Вставить ссылку на источник, сноску, перекрёстную ссылку, рисунок, таблицу или уравнение (или ввести / в тексте)"
 
 #: src/ui/SourcesPanel.tsx
+msgid "Insert note"
+msgstr "Вставить заметку"
+
+#: src/ui/SourcesPanel.tsx
 msgid "Insert quotation"
 msgstr "Вставить цитату"
 
@@ -1499,6 +1512,10 @@ msgstr "Открыть окно входа"
 msgid "Open the mdbase tab again"
 msgstr "Снова открыть вкладку mdbase"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Open this highlight in Reader"
+msgstr "Открыть это выделение в Reader"
+
 #: src/editor/chapter-cards.ts
 msgid "Open this passage in Reader"
 msgstr "Открыть этот фрагмент в Reader"
@@ -1654,6 +1671,15 @@ msgstr "Проблемы"
 #: src/ui/Home.tsx
 msgid "Progress to the word goal"
 msgstr "Прогресс к цели по количеству слов"
+
+#. Button: insert this highlighted passage as a quotation
+#: src/ui/SourcesPanel.tsx
+msgid "Quote"
+msgstr "Цитата"
+
+#: src/ui/SourcesPanel.tsx
+msgid "Quoted in "
+msgstr "Процитировано в "
 
 #: src/i18n/diagnostics.ts
 msgid "Raw HTML is not rendered in PDF output."
@@ -2051,6 +2077,10 @@ msgstr "Не удалось загрузить источники: {0}"
 msgid "Sources not set up"
 msgstr "Источники не настроены"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Sources to list"
+msgstr "Показываемые источники"
+
 #: src/ui/Home.tsx
 msgid "Sources."
 msgstr "Источники."
@@ -2251,6 +2281,10 @@ msgstr "С этой коллекцией возникла проблема. От
 msgid "This collection view could not be opened. Choose another collection from the bar above, or reload to retry."
 msgstr "Не удалось открыть представление этой коллекции. Выберите другую коллекцию на панели выше или перезагрузите страницу, чтобы повторить попытку."
 
+#: src/ui/SourcesPanel.tsx
+msgid "This collection's highlights were saved by a newer mdbase Reader than this Writer can read. Reload Writer to update it."
+msgstr "Выделения этой коллекции сохранены более новой версией mdbase Reader, чем может прочитать этот Writer. Перезагрузите Writer, чтобы обновить его."
+
 #. placeholder {0}: current.path
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "This deletes {0} from this collection. This cannot be undone here."
@@ -2403,6 +2437,10 @@ msgstr "Ожидание синхронизации"
 #: src/editor/search-panel.ts
 msgid "Whole words"
 msgstr "Слова целиком"
+
+#: src/ui/SourcesPanel.tsx
+msgid "With highlights"
+msgstr "С выделениями"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Word (DOCX)"

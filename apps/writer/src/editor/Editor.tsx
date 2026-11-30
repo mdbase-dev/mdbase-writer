@@ -43,6 +43,8 @@ export interface EditorHandle {
   reveal(offset: number, options?: { to?: number; focus?: boolean }): void;
   /** Replaces the selection with text (a citation, a quotation) and leaves the cursor after it; with `complete`, opens completions there. */
   insert(text: string, options?: { complete?: boolean }): void;
+  /** Writes `text` in place of `from`–`to` (body offsets) and leaves the cursor after it. */
+  replace(from: number, to: number, text: string): void;
   /** Inserts a block (a figure, a table) on lines of its own at the cursor, selecting the snippet's placeholder. */
   insertBlock(snippet: Snippet): void;
   /** Puts a footnote marker at the cursor and its definition at the end of the record, ready to write. */
@@ -260,6 +262,12 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
         v.dispatch(v.state.replaceSelection(insertion), { scrollIntoView: true, userEvent: "input" });
         v.focus();
         if (options?.complete) startCompletion(v);
+      },
+      replace(from, to, text) {
+        if (v.state.readOnly) return;
+        const length = v.state.doc.length, start = Math.min(Math.max(from, 0), length), end = Math.min(Math.max(to, start), length);
+        v.dispatch({ changes: { from: start, to: end, insert: text }, selection: { anchor: start + text.length }, scrollIntoView: true, userEvent: "input" });
+        v.focus();
       },
       insertBlock(snippet) {
         if (v.state.readOnly) return;

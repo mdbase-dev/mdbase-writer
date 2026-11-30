@@ -51,6 +51,16 @@ describe("collection semantics", () => {
     expect(store.upsert([row("annotations/a.md", ["highlight"], { annotation: { source: "[[a]]" } })])).toMatchObject({ annotations: true, annotationSources: ["sources/a.md"] });
     expect(store.remove(["sources/a.md"])).toMatchObject({ annotationSources: null });
   });
+  it("counts each source's annotations, and follows them as they change", () => {
+    const store = fresh();
+    store.upsert([row("sources/a.md", ["book"], { source: { csl: { id: "a" } } }), row("sources/b.md", ["book"], { source: { csl: { id: "b" } } }),
+      row("annotations/1.md", ["highlight"], { annotation: { source: "[[a]]" } }), row("annotations/2.md", ["highlight"], { annotation: { source: "[[sources/a|A]]" } }),
+      row("annotations/lost.md", ["highlight"], { annotation: { source: "[[elsewhere]]" } })]);
+    expect([...store.annotationCounts()]).toEqual([["sources/a.md", 2]]);
+    store.upsert([row("annotations/3.md", ["highlight"], { annotation: { source: "[[b]]" } })]);
+    store.remove(["annotations/1.md", "annotations/2.md"]);
+    expect([...store.annotationCounts()]).toEqual([["sources/b.md", 1]]);
+  });
   it("keeps an invalid projection in the index without inventing source fields", () => {
     const store = fresh();
     store.upsert([row("source.md", ["book"])]);

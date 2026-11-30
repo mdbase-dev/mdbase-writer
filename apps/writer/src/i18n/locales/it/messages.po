@@ -122,6 +122,10 @@ msgstr "{at}: questo capitolo è stato eliminato; scarica la bozza locale prima 
 msgid "{commentsTitle} ({0})"
 msgstr "{commentsTitle} (scorciatoia: {0})"
 
+#: src/ui/SourcesPanel.tsx
+msgid "{highlights, plural, one {# highlight} other {# highlights}}"
+msgstr "{highlights, plural, one {# evidenziazione} many {# evidenziazioni} other {# evidenziazioni}}"
+
 #: src/editor/insight.ts
 msgid "{MOD_LABEL}-click to show in Sources"
 msgstr "{MOD_LABEL}-clic per mostrare in Fonti"
@@ -269,6 +273,11 @@ msgstr "Aggiunge il tipo manoscritto a una nota senza tipo. Il testo e la posizi
 #: src/ui/Settings.tsx
 msgid "Affiliation"
 msgstr "Affiliazione"
+
+#. Filter: list every source in the library
+#: src/ui/SourcesPanel.tsx
+msgid "All"
+msgstr "Tutte"
 
 #: src/ui/WorkspaceView.tsx
 msgid "All manuscripts"
@@ -1042,6 +1051,10 @@ msgid "Insert a citation, footnote, cross-reference, figure, table or equation (
 msgstr "Inserisci una citazione, una nota a piè di pagina, un riferimento incrociato, una figura, una tabella o un'equazione (oppure digita / nel testo)"
 
 #: src/ui/SourcesPanel.tsx
+msgid "Insert note"
+msgstr "Inserisci la nota"
+
+#: src/ui/SourcesPanel.tsx
 msgid "Insert quotation"
 msgstr "Inserisci una citazione testuale"
 
@@ -1499,6 +1512,10 @@ msgstr "Apri la pagina di accesso"
 msgid "Open the mdbase tab again"
 msgstr "Riapri la scheda mdbase"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Open this highlight in Reader"
+msgstr "Apri questa evidenziazione in Reader"
+
 #: src/editor/chapter-cards.ts
 msgid "Open this passage in Reader"
 msgstr "Apri questo brano in Reader"
@@ -1654,6 +1671,15 @@ msgstr "Problemi"
 #: src/ui/Home.tsx
 msgid "Progress to the word goal"
 msgstr "Avanzamento verso l'obiettivo di parole"
+
+#. Button: insert this highlighted passage as a quotation
+#: src/ui/SourcesPanel.tsx
+msgid "Quote"
+msgstr "Cita il testo"
+
+#: src/ui/SourcesPanel.tsx
+msgid "Quoted in "
+msgstr "Citato testualmente in "
 
 #: src/i18n/diagnostics.ts
 msgid "Raw HTML is not rendered in PDF output."
@@ -2051,6 +2077,10 @@ msgstr "Impossibile caricare le fonti: {0}"
 msgid "Sources not set up"
 msgstr "Fonti non configurate"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Sources to list"
+msgstr "Fonti da mostrare"
+
 #: src/ui/Home.tsx
 msgid "Sources."
 msgstr "Fonti."
@@ -2251,6 +2281,10 @@ msgstr "C’è un problema con questa raccolta. Aprila in mdbase e riprova."
 msgid "This collection view could not be opened. Choose another collection from the bar above, or reload to retry."
 msgstr "Impossibile aprire questa vista della raccolta. Scegli un'altra raccolta dalla barra in alto oppure ricarica per riprovare."
 
+#: src/ui/SourcesPanel.tsx
+msgid "This collection's highlights were saved by a newer mdbase Reader than this Writer can read. Reload Writer to update it."
+msgstr "Le evidenziazioni di questa raccolta sono state salvate da un mdbase Reader più recente di quanto questo Writer sappia leggere. Ricarica Writer per aggiornarlo."
+
 #. placeholder {0}: current.path
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "This deletes {0} from this collection. This cannot be undone here."
@@ -2403,6 +2437,10 @@ msgstr "Sincronizzazione in attesa"
 #: src/editor/search-panel.ts
 msgid "Whole words"
 msgstr "Parole intere"
+
+#: src/ui/SourcesPanel.tsx
+msgid "With highlights"
+msgstr "Con evidenziazioni"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Word (DOCX)"

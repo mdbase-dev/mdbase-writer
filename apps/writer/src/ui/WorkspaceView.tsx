@@ -80,6 +80,7 @@ import { ConnectionNoticeContext } from "./connection-notice.js";
 import { Settings, type SettingsFocus } from "./Settings.js";
 import { ManuscriptStats } from "./stats.js";
 import { SourcesPanel, type SourcesRequest } from "./SourcesPanel.js";
+import { placeInsertion } from "./insertion.js";
 import { InTopbar, ThemeChoice } from "./topbar.js";
 import { signalFailure, signalResult } from "./mark.js";
 import { recentManuscripts, recordOpened, rememberUsedCollection, removeRecent, setWordGoal, type WritingPosition } from "./recent.js";
@@ -620,6 +621,41 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     return out;
   }, [order, snap.records]);
 
+  // Where the manuscript already quotes a highlight: embedded, or written out (in running text or as a block quote).
+  const quotedAt = useMemo(() => {
+    const embeds = new Map<string, { record: string; offset: number }>();
+    for (const record of order) {
+      const body = snap.records.get(record)?.snapshot.body ?? "";
+      for (const embed of body.matchAll(/!\[\[([^\]|#\n]+)/g)) {
+        const path = resolveLinkTarget(embed[1] ?? "", record, snap.recordIndex);
+        if (path && snap.annotationPaths.has(path) && !embeds.has(path)) embeds.set(path, { record, offset: embed.index });
+      }
+    }
+    const known = new Map<string, CitationSite | null>();
+    const named = (record: string, offset: number): CitationSite => {
+      const body = snap.records.get(record)?.snapshot.body ?? "";
+      return { record, offset, name: headingAt(headings(body), offset)?.text ?? recordTitle(snap.records.get(record), record) };
+    };
+    return (annotation: { path: string; quote: string | null }): CitationSite | null => {
+      const cached = known.get(annotation.path);
+      if (cached !== undefined) return cached;
+      let site: CitationSite | null = null;
+      const embedded = embeds.get(annotation.path);
+      const words = (annotation.quote ?? "").trim().split(/\s+/).filter(Boolean);
+      if (embedded) site = named(embedded.record, embedded.offset);
+      else if (words.length >= 3) {
+        // Line breaks, and the markers of a block quote, may fall between any two words.
+        const passage = new RegExp(words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(?:\\s|>)+"));
+        for (const record of order) {
+          const found = passage.exec(snap.records.get(record)?.snapshot.body ?? "");
+          if (found) { site = named(record, found.index); break; }
+        }
+      }
+      known.set(annotation.path, site);
+      return site;
+    };
+  }, [order, snap.records, snap.recordIndex, snap.annotationPaths]);
+
   // The next or previous citation of a source, in reading order from the cursor.
   const stepCitation = useCallback((key: string, direction: 1 | -1) => {
     const { order, snap, cursor, active } = citationNavRef.current;
@@ -675,8 +711,9 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const insertSource = useCallback((text: string) => {
     setPane("write");
     const at = editor.current?.selection();
-    const before = at && at.from === at.to ? at.text[at.from - 1] : undefined;
-    editor.current?.insert(text.startsWith("[@") && before && /[^\s([{]/.test(before) ? ` ${text}` : text);
+    if (!at) return;
+    const placement = placeInsertion(text, at.text, at.from, at.to);
+    editor.current?.replace(placement.from, placement.to, placement.insert);
   }, []);
   const figureInput = useRef<HTMLInputElement>(null);
   const labelSet = useMemo(() => new Set(snap.result?.labels ?? []), [snap.result?.labels]);
@@ -910,8 +947,15 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   }, []);
 
   const retryMetadata = useCallback(() => { void workspace.retryMetadata().catch(() => {}); }, [workspace]);
+  const citedSources = useMemo(() => [...stats.cited.keys()].filter((key) => libraryByKey.has(key)).length, [stats.cited, libraryByKey]);
+  const annotationHref = useMemo(() => (workspace.kind === "connect" ? (e: { path: string }, a: { path: string }) => readerSourceHref(e.path, a.path) : undefined), [workspace]);
   const sourcesPanel = (
     <SourcesPanel
+      shown={(narrow ? pane === "outline" : layout.sidebar) && (layout.tab === "sources" || layout.lowerTab === "sources")}
+      loadCounts={workspace.annotationCounts}
+      quotedAt={quotedAt}
+      annotationsUnread={workspace.setupStatus?.annotationsUnread === true}
+      {...(annotationHref ? { annotationHref } : {})}
       savedQuery={sourceQuery}
       library={snap.library}
       cited={stats.cited}
@@ -1148,7 +1192,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         <SidebarTabs
           tab={layout.tab}
           onTab={setSidebarTab}
-          sources={snap.library.length}
+          sources={citedSources}
           comments={openThreads.length}
           commentsTitle={openCommentCount(placed)}
           split={layout.lowerTab !== null}
@@ -1180,7 +1224,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         <nav className="sidebar-rail" aria-label={translate`Sidebar`}>
           {SIDEBAR_TABS.map((t) => {
             const Icon = t === "outline" ? OutlineIcon : t === "sources" ? BooksIcon : ChatIcon;
-            const count = t === "sources" ? snap.library.length : t === "comments" ? openThreads.length : 0;
+            const count = t === "sources" ? citedSources : t === "comments" ? openThreads.length : 0;
             return (
               <button key={t} type="button" className="rail-button" onClick={() => { setLayout((l) => ({ ...l, sidebar: true })); setSidebarTab(t); }} title={`${TAB_NAME[t]}${count ? ` (${count})` : ""}`} aria-label={TAB_NAME[t]}>
                 <Icon />

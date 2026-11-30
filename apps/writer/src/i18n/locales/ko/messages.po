@@ -122,6 +122,10 @@ msgstr "{at}: 이 장이 삭제되었습니다. 나가기 전에 로컬 초안�
 msgid "{commentsTitle} ({0})"
 msgstr "{commentsTitle} (단축키: {0})"
 
+#: src/ui/SourcesPanel.tsx
+msgid "{highlights, plural, one {# highlight} other {# highlights}}"
+msgstr "{highlights, plural, other {하이라이트 #개}}"
+
 #: src/editor/insight.ts
 msgid "{MOD_LABEL}-click to show in Sources"
 msgstr "자료에서 표시하려면 {MOD_LABEL}-클릭"
@@ -269,6 +273,11 @@ msgstr "유형이 없는 노트에 원고 유형을 추가합니다. 텍스트�
 #: src/ui/Settings.tsx
 msgid "Affiliation"
 msgstr "소속"
+
+#. Filter: list every source in the library
+#: src/ui/SourcesPanel.tsx
+msgid "All"
+msgstr "전체"
 
 #: src/ui/WorkspaceView.tsx
 msgid "All manuscripts"
@@ -1042,6 +1051,10 @@ msgid "Insert a citation, footnote, cross-reference, figure, table or equation (
 msgstr "인용, 각주, 상호 참조, 그림, 표 또는 수식을 삽입합니다(또는 텍스트에서 / 입력)."
 
 #: src/ui/SourcesPanel.tsx
+msgid "Insert note"
+msgstr "메모 삽입"
+
+#: src/ui/SourcesPanel.tsx
 msgid "Insert quotation"
 msgstr "인용문 삽입"
 
@@ -1499,6 +1512,10 @@ msgstr "로그인 열기"
 msgid "Open the mdbase tab again"
 msgstr "mdbase 탭 다시 열기"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Open this highlight in Reader"
+msgstr "이 하이라이트를 Reader에서 열기"
+
 #: src/editor/chapter-cards.ts
 msgid "Open this passage in Reader"
 msgstr "Reader에서 이 본문 구간 열기"
@@ -1654,6 +1671,15 @@ msgstr "문제"
 #: src/ui/Home.tsx
 msgid "Progress to the word goal"
 msgstr "단어 목표 진행 상황"
+
+#. Button: insert this highlighted passage as a quotation
+#: src/ui/SourcesPanel.tsx
+msgid "Quote"
+msgstr "인용문"
+
+#: src/ui/SourcesPanel.tsx
+msgid "Quoted in "
+msgstr "인용문 위치: "
 
 #: src/i18n/diagnostics.ts
 msgid "Raw HTML is not rendered in PDF output."
@@ -2051,6 +2077,10 @@ msgstr "출처를 불러오지 못했습니다: {0}"
 msgid "Sources not set up"
 msgstr "출처가 설정되지 않음"
 
+#: src/ui/SourcesPanel.tsx
+msgid "Sources to list"
+msgstr "표시할 자료"
+
 #: src/ui/Home.tsx
 msgid "Sources."
 msgstr "출처."
@@ -2251,6 +2281,10 @@ msgstr "이 컬렉션에 문제가 있습니다. mdbase에서 컬렉션을 연 �
 msgid "This collection view could not be opened. Choose another collection from the bar above, or reload to retry."
 msgstr "이 컬렉션 뷰를 열지 못했습니다. 위쪽 표시줄에서 다른 컬렉션을 선택하거나 새로고침하여 다시 시도하세요."
 
+#: src/ui/SourcesPanel.tsx
+msgid "This collection's highlights were saved by a newer mdbase Reader than this Writer can read. Reload Writer to update it."
+msgstr "이 컬렉션의 하이라이트는 이 Writer가 읽을 수 있는 것보다 최신 mdbase Reader로 저장되었습니다. Writer를 새로고침하여 업데이트하세요."
+
 #. placeholder {0}: current.path
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "This deletes {0} from this collection. This cannot be undone here."
@@ -2403,6 +2437,10 @@ msgstr "동기화 대기 중"
 #: src/editor/search-panel.ts
 msgid "Whole words"
 msgstr "단어 단위"
+
+#: src/ui/SourcesPanel.tsx
+msgid "With highlights"
+msgstr "하이라이트 있음"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Word (DOCX)"

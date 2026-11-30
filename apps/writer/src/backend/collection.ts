@@ -41,6 +41,8 @@ export interface WriterSchemaDescription {
   }[];
   /** Types left out of `contracts` because their definition has an error. */
   readonly unavailableTypes?: readonly (UnavailableType & { readonly domain: Domain })[];
+  /** Domains whose records this collection keeps only under a contract version Writer does not read. */
+  readonly unreadDomains?: readonly Domain[];
 }
 const DOMAIN_NAMES: Record<Domain, string> = { manuscript: "Manuscripts", source: "Sources", annotation: "Annotations", comment: "Comments", person: "People" };
 /** Copy for a Writer type whose definition has an error: only that type is affected. */
@@ -137,7 +139,8 @@ export class CollectionSchema {
   get setupStatus() {
     const configured = (domain: Domain) => this.description.contracts.some((c) => c.id === domains[domain].contract.id);
     const comments = this.bindings("comment");
-    return { sources: configured("source"), annotations: configured("annotation"), comments: comments.ok && comments.value.length > 0 };
+    return { sources: configured("source"), annotations: configured("annotation"), comments: comments.ok && comments.value.length > 0,
+      annotationsUnread: this.description.unreadDomains?.includes("annotation") ?? false };
   }
 }
 
@@ -306,6 +309,13 @@ export class CollectionStore {
       }
     }
     return this.annotationGroups.get(path) ?? new Map();
+  }
+  /** How many annotations each annotated source has, by the source's path. */
+  annotationCounts(): ReadonlyMap<string, number> {
+    this.annotationsForSource("");
+    const counts = new Map<string, number>();
+    for (const [source, group] of this.annotationGroups ?? []) if (group.size) counts.set(source, group.size);
+    return counts;
   }
   commentScope(scope?: readonly string[]): ReadonlySet<string> {
     if (!scope) return new Set(this.comments.keys());

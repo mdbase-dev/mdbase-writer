@@ -27,11 +27,13 @@ const LABEL_KINDS: Record<string, string> = { get sec() { return t`Section`; }, 
 
 export function writerCompletions(data: () => CompletionData): CompletionSource {
   const citekeyOption = (entry: LibraryEntry): Completion => {
-    const title = shortTitle(entry.title);
+    const title = shortTitle(entry.title), who = authorYear(entry);
     return {
+      // The key is what is written; the list leads with who and when, as a writer remembers a source.
       label: entry.key,
+      displayLabel: who || title,
       // Two sources by one author in one year differ by their titles.
-      detail: [authorYear(entry), title].filter(Boolean).join(" · "),
+      detail: [who ? title : "", `@${entry.key}`].filter(Boolean).join(" · "),
       // The detail shows the title up to its subtitle; the rest shows beside the list.
       ...(title !== entry.title ? { info: entry.title } : {}),
       type: "citation",
