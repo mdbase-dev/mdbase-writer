@@ -66,15 +66,16 @@ export function citationText(inner: string, insight: Pick<EditorInsight, "librar
 }
 
 class ChipWidget extends WidgetType {
-  constructor(readonly text: string, readonly kind: "cite" | "ref" | "label", readonly title: string) {
+  /** `opensForm`: a bracketed citation, which a click opens for changing (citation-editor.tsx). */
+  constructor(readonly text: string, readonly kind: "cite" | "ref" | "label", readonly title: string, readonly opensForm = false) {
     super();
   }
   override eq(other: ChipWidget) {
-    return other.text === this.text && other.kind === this.kind && other.title === this.title;
+    return other.text === this.text && other.kind === this.kind && other.title === this.title && other.opensForm === this.opensForm;
   }
   toDOM() {
     const el = document.createElement("span");
-    el.className = `cm-lp-chip is-${this.kind}`;
+    el.className = `cm-lp-chip is-${this.kind}${this.opensForm ? " opens-form" : ""}`;
     el.textContent = this.text;
     // Citations and cross-references get the editor's hover card (insight.ts); a label's title says how to refer to it.
     if (this.title && this.kind === "label") el.title = this.title;
@@ -317,7 +318,7 @@ function inlineDecorations(view: EditorView, insight: () => EditorInsight): Deco
             if (text === null) return;
             const keys = [...inner.matchAll(/@([\p{L}\p{N}_][\p{L}\p{N}_:.#$%&\-+?<>~/]*)/gu)].map((m) => (m[1] ?? "").replace(TRAILING, ""));
             const title = keys.map((k) => { const r = data.references.get(k); return r ? plainReference(r) : (data.library.get(k)?.title ?? ""); }).filter(Boolean).join("\n");
-            ranges.push(Decoration.replace({ widget: new ChipWidget(text, "cite", title) }).range(node.from, node.to));
+            ranges.push(Decoration.replace({ widget: new ChipWidget(text, "cite", title, true) }).range(node.from, node.to));
             return false;
           }
           case "AtReference": {

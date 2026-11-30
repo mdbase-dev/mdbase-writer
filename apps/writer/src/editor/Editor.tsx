@@ -16,6 +16,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { WriterDiagnostic } from "../compile/protocol.js";
 import { chapterCards, refreshChapterCards, type ChapterCards } from "./chapter-cards.js";
+import { citationEditor, editCitationAtCursor } from "./citation-editor.js";
 import { commentAnchors, showCommentAnchors, type CommentAnchor, type CommentAnchorCard } from "@mdbase-dev/ui/comment-anchors";
 import { writerCompletions, type CompletionData } from "./completions.js";
 import { fixesFor } from "./fixes.js";
@@ -51,6 +52,8 @@ export interface EditorHandle {
   insertFootnote(): void;
   /** The main selection (UTF-16 offsets) and the text it is in. */
   selection(): { from: number; to: number; text: string };
+  /** Opens the form for the citation the cursor is on; false when it is not on one. */
+  editCitation(): boolean;
   /** Formats the selection as Markdown (toggling bold, italic or code), or makes it a link. */
   format(kind: InlineFormat | "link"): void;
   /** Where a body offset is drawn, in viewport coordinates; null while it is not on screen. */
@@ -176,6 +179,10 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
           keymap.of([...formattingKeymap, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap]),
           writerLanguage(),
           writerInsight(() => latest.current.insight, (target) => latest.current.onFollow?.(target)),
+          citationEditor(
+            () => ({ library: latest.current.completion.library, entries: latest.current.insight.library, cited: latest.current.completion.cited }),
+            (key) => latest.current.onFollow?.({ kind: "source", key }),
+          ),
           chapterCards(() => latest.current.chapters),
           commentAnchors((id) => latest.current.onAnchor?.(id), (id) => latest.current.anchorCard?.(id) ?? null, { margin: true }),
           selectionBar((action, view) => {
@@ -228,6 +235,7 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
         const { from, to } = v.state.selection.main;
         return { from, to, text: v.state.doc.toString() };
       },
+      editCitation: () => editCitationAtCursor(v),
       format(kind) {
         const command = kind === "bold" ? toggleBold : kind === "italic" ? toggleItalic : kind === "code" ? toggleCode : makeLink;
         command(v);

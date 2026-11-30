@@ -104,7 +104,10 @@ Each source needs citation metadata and a citekey. Manage those in [mdbase Reade
 in the same collection. Reader highlights can be inserted as quotations with their source citation
 and page information when available.
 
-Hover over a citation to see its bibliography entry. Choose the manuscript's citation style in
+Hover over a citation to see its bibliography entry. Click a citation to change it where it
+stands: type a page for each source it cites, add another source, or take one out. The form
+writes straight into the Markdown and keeps anything it does not offer, such as a prefix. With
+the cursor on a citation, **Alt+Enter** opens the same form. Choose the manuscript's citation style in
 **Settings**; bundled styles are available, or you can choose a `.csl` file stored in the collection.
 
 ### Chapters and longer manuscripts

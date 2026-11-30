@@ -1091,6 +1091,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     { id: "italic", group: translate`Format`, label: translate`Italic`, shortcut: "mod+i", run: () => editor.current?.format("italic") },
     { id: "code", group: translate`Format`, label: translate`Inline code`, run: () => editor.current?.format("code") },
     { id: "link", group: translate`Format`, label: translate`Link`, shortcut: "mod+shift+k", run: () => editor.current?.format("link") },
+    { id: "edit-citation", group: translate`Format`, label: translate`Change the citation at the cursor`, shortcut: "alt+enter", keywords: translate`cite page locator source remove`, run: () => { editor.current?.editCitation(); } },
     ...insertionSpecs.map((spec) => ({ id: `insert-${spec.id}`, group: translate`Insert`, label: spec.label, detail: spec.syntax, keywords: spec.keywords, ...(spec.id === "footnote" ? { shortcut: "mod+alt+f" } : {}), run: () => runInsertion(spec.id) })),
     { id: "comment", group: translate`Comments`, label: translate`Comment on the selection`, shortcut: "mod+alt+m", run: () => startComment("comment") },
     { id: "suggest", group: translate`Comments`, label: translate`Suggest an edit to the selection`, shortcut: "mod+alt+s", keywords: translate`track changes`, run: () => startComment("suggest") },

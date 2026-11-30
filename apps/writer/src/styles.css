@@ -644,6 +644,25 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
 .cm-ref-kind { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .cm-ref-body { color: var(--ink); }
 .cm-ref-hint { font-size: 11px; color: var(--muted); }
+/* A citation's form (citation-editor.tsx): a row for each source it cites, then a search to add one. */
+.cm-tooltip:has(> .cm-cite-editor) { transform: translateY(4px); }
+.cite-form { display: grid; gap: 0.4rem; width: min(24rem, calc(100vw - 40px)); padding: 0.5rem; font-family: var(--sans); font-size: 13px; line-height: 1.4; }
+.cite-form ul { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.cite-form li { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem 26px; align-items: center; gap: 0.4rem; }
+.cite-form-source { display: grid; min-width: 0; padding: 0.15rem 0.3rem; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; text-align: left; }
+button.cite-form-source { cursor: pointer; transition: background var(--motion-quick) ease; }
+button.cite-form-source:hover { background: var(--subtle); }
+button.cite-form-source:focus-visible, .cite-form-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cite-form-who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cite-form-title { color: var(--ink-soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cite-form-missing { color: var(--danger); }
+.cite-form .mdbase-field { height: 28px; min-width: 0; font-size: 13px; }
+.cite-form-remove { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--control-radius); background: none; color: var(--muted); cursor: pointer; transition: background var(--motion-quick) ease, color var(--motion-quick) ease; }
+.cite-form-remove:hover { background: var(--subtle); color: var(--ink); }
+.cite-form-remove .icon { width: 14px; height: 14px; }
+.cite-form-add .mdbase-field { flex: 1; }
+.cm-content[contenteditable="true"] .cm-lp-chip.opens-form { cursor: pointer; }
+@media print { .cm-cite-editor { display: none; } }
 
 /* Live preview: the editor reads like the manuscript until the cursor is on a line (live-preview.ts). */
 .cm-lp-chip { display: inline-block; max-width: 24em; margin: 0; padding: 0 0.2em; border-radius: 4px; vertical-align: -0.2em; font-size: 0.88em; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }

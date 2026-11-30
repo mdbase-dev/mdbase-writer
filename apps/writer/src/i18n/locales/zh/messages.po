@@ -89,6 +89,11 @@ msgstr "{0} · 来自 Reader"
 msgid "{0} · line {1}"
 msgstr "{0} · 第 {1} 行"
 
+#. placeholder {0}: entry.title
+#: src/editor/citation-editor.tsx
+msgid "{0} · Show in Sources"
+msgstr "{0} · 在来源中显示"
+
 #. placeholder {0}: VIEW_NAME[v]
 #. placeholder {1}: shortcutLabel("mod+shift+\\")
 #: src/ui/WorkspaceView.tsx
@@ -237,6 +242,7 @@ msgstr "此浏览器中仍有本地草稿。"
 msgid "A new version of {appName} is ready."
 msgstr "{appName} 的新版本已就绪。"
 
+#: src/editor/citation-editor.tsx
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "页码（12、12–14）或定位信息（第 3 章，第 2 节）"
@@ -256,6 +262,14 @@ msgstr "添加"
 #: src/pwa-install.ts
 msgid "Add {appName} to your Home Screen: tap Share, then Add to Home Screen."
 msgstr "将 {appName} 添加到主屏幕：轻点“分享”，然后选择“添加到主屏幕”。"
+
+#: src/editor/citation-editor.tsx
+msgid "Add a source to this citation"
+msgstr "向此引文添加来源"
+
+#: src/editor/citation-editor.tsx
+msgid "Add a source…"
+msgstr "添加来源…"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Add chapter"
@@ -361,6 +375,10 @@ msgid "Cancel export"
 msgstr "取消导出"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Change the citation at the cursor"
+msgstr "更改光标处的引文"
+
+#: src/ui/WorkspaceView.tsx
 msgid "Change the citation style"
 msgstr "更改引文格式"
 
@@ -438,6 +456,7 @@ msgstr "选择集合"
 msgid "Choose export format"
 msgstr "选择导出格式"
 
+#: src/editor/citation-editor.tsx
 #: src/ui/WorkspaceView.tsx
 msgid "Citation"
 msgstr "引文"
@@ -479,6 +498,10 @@ msgid "Cite here"
 msgstr "在此处引用"
 
 #: src/ui/WorkspaceView.tsx
+msgid "cite page locator source remove"
+msgstr "引用 页码 定位 来源 移除"
+
+#: src/ui/WorkspaceView.tsx
 msgid "cite source reference"
 msgstr "引用 来源 交叉引用"
 
@@ -493,6 +516,10 @@ msgstr "引用于 "
 #: src/ui/SourcesPanel.tsx
 msgid "cited once"
 msgstr "引用过一次"
+
+#: src/editor/insight.ts
+msgid "Click to change · {MOD_LABEL}-click to show in Sources"
+msgstr "单击以更改 · 按 {MOD_LABEL}-单击 在来源中显示"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Click to fit the width"
@@ -1377,6 +1404,10 @@ msgstr "资料库中没有与 {value} 匹配的来源，因此 {other} 中的引
 msgid "No source matches “{query}”; searching highlights…"
 msgstr "没有匹配“{query}”的来源；正在搜索高亮内容…"
 
+#: src/editor/citation-editor.tsx
+msgid "No source matches."
+msgstr "没有匹配的来源。"
+
 #. placeholder {0}: ref.key
 #: src/editor/insight.ts
 msgid "No source or label is called “{0}”."
@@ -1402,6 +1433,10 @@ msgstr "目前没有来源。{0}可导入 PDF、DOI 或 BibTeX 文件；每个�
 #: src/ui/SourcesPanel.tsx
 msgid "Not cited yet"
 msgstr "尚未引用"
+
+#: src/editor/citation-editor.tsx
+msgid "Not in your sources"
+msgstr "不在你的来源中"
 
 #: src/workspace/workspace.ts
 msgid "Not loaded; it will be left out."
@@ -1583,6 +1618,10 @@ msgstr "大纲"
 msgid "Outline, and search the manuscript ({0})"
 msgstr "大纲，并搜索手稿（{0}）"
 
+#: src/editor/citation-editor.tsx
+msgid "Page"
+msgstr "页码"
+
 #: src/ui/SourcesPanel.tsx
 msgid "Page (optional)"
 msgstr "页码（可选）"
@@ -1599,6 +1638,8 @@ msgid "Page {0} of {1}"
 msgstr "第 {0} 页，共 {1} 页"
 
 #. placeholder {0}: entry.title
+#. placeholder {0}: name(item.key)
+#: src/editor/citation-editor.tsx
 #: src/ui/SourcesPanel.tsx
 msgid "Page or locator for {0}"
 msgstr "{0} 的页码或定位信息"
@@ -1735,6 +1776,10 @@ msgstr "移除"
 #: src/ui/Settings.tsx
 msgid "Remove author {0}"
 msgstr "移除作者 {0}"
+
+#: src/editor/citation-editor.tsx
+msgid "Remove this citation"
+msgstr "移除此引文"
 
 #: src/ui/WorkspaceView.tsx
 msgid "remove trash"
@@ -2138,6 +2183,11 @@ msgstr "系统"
 #: src/ui/WorkspaceView.tsx
 msgid "Table"
 msgstr "表格"
+
+#. placeholder {0}: name(item.key)
+#: src/editor/citation-editor.tsx
+msgid "Take {0} out of this citation"
+msgstr "从此引文中移除 {0}"
 
 #: src/ui/TechnicalDetails.tsx
 msgid "Technical details"
