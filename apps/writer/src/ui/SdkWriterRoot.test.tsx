@@ -95,7 +95,9 @@ it("replaces the revoked collection's list and opens an approved collection with
   render(<App sdk={h.mdbase} />);
   await screen.findByRole("button", {name: /Original manuscript/});
   vi.spyOn(h.client(), "describe").mockRejectedValue(new MdbaseError({code: "unauthenticated", recovery: "reauthorize", message: "Collection read refused"}));
-  act(() => h.replica().editElsewhere("writing/main.md", {body: "Changed"}));
+  // A new record changes discovery, so Writer reads the collection again and finds
+  // its access gone. (Saving a manuscript leaves discovery as it is.)
+  act(() => {h.replica().seed({path: "notes/added.md", body: "Added"});});
 
   await screen.findByRole("heading", {name: "Writer no longer has access to this collection."});
   expect(screen.queryByText("Original manuscript")).toBeNull();
