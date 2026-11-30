@@ -233,6 +233,10 @@ msgstr "초안은 작성했지만 컬렉션에 저장하지 않은 내용입니�
 msgid "A local draft is still available in this browser."
 msgstr "이 브라우저에서 로컬 초안을 계속 사용할 수 있습니다."
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "{appName}의 새 버전이 준비되었습니다."
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "페이지(12, 12–14) 또는 위치 정보(장 3, 절 2)"
@@ -1403,6 +1407,7 @@ msgstr "아직 인용되지 않음"
 msgid "Not loaded; it will be left out."
 msgstr "불러오지 않아 제외됩니다."
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "나중에"
@@ -1716,6 +1721,7 @@ msgstr "@{id}로 참조"
 msgid "Regular expression"
 msgstr "정규 표현식"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "새로고침"

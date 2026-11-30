@@ -233,6 +233,10 @@ msgstr "Um rascunho é o texto digitado, mas não salvo na coleção. Ao abrir s
 msgid "A local draft is still available in this browser."
 msgstr "Um rascunho local ainda está disponível neste navegador."
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "Uma nova versão de {appName} está pronta."
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "Uma página (12, 12–14) ou um localizador (cap. 3, seção 2)"
@@ -1403,6 +1407,7 @@ msgstr "Ainda não citado"
 msgid "Not loaded; it will be left out."
 msgstr "Não carregado; ficará de fora."
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "Agora não"
@@ -1716,6 +1721,7 @@ msgstr "Faça referência a isto com @{id}"
 msgid "Regular expression"
 msgstr "Expressão regular"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "Recarregar"

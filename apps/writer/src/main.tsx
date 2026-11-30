@@ -23,6 +23,8 @@ import { writerDemoRequested } from "./demo-mode.js";
 import { FeedbackRoot } from "./FeedbackRoot.js";
 import { deliverWriterGrantReturn, isWriterGrantReturn, writerMdbaseForBuild } from "./connect/sdk-application.js";
 
+import { setupAppUpdate } from "./app-update.js";
+import "./app-update.css";
 import { setupPwaInstall } from "./pwa-install.js";
 import "./pwa-install.css";
 
@@ -42,6 +44,11 @@ const environment = import.meta.env.VITE_MDBASE_ENV || (import.meta.env.DEV ? "l
 // waiting Writer tab and close, without starting a second SDK owner.
 const grantReturn = isWriterGrantReturn(environment, location.href);
 if (grantReturn) void deliverWriterGrantReturn(location.href).catch(() => {});
+// The consent popup closes itself; every other page says when a newer release is ready.
+if (!grantReturn) {
+  const stopAppUpdate = setupAppUpdate("mdbase writer");
+  if (import.meta.hot) import.meta.hot.dispose(stopAppUpdate);
+}
 // One declaration-only singleton outside React/StrictMode. SDK owns its runtime.
 const sdk = grantReturn || writerDemoRequested() ? undefined : writerMdbaseForBuild(environment);
 const root = document.getElementById("root");

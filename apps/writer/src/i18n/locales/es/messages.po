@@ -233,6 +233,10 @@ msgstr "Un borrador es el texto que se escribió pero no se guardó en la colecc
 msgid "A local draft is still available in this browser."
 msgstr "Un borrador local sigue disponible en este navegador."
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "Hay una nueva versión de {appName} lista."
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "Una página (12, 12–14) o un localizador (cap. 3, sec. 2)"
@@ -1403,6 +1407,7 @@ msgstr "Aún no se ha citado"
 msgid "Not loaded; it will be left out."
 msgstr "No se ha cargado; se omitirá."
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "Ahora no"
@@ -1716,6 +1721,7 @@ msgstr "Haz referencia a esto con @{id}"
 msgid "Regular expression"
 msgstr "Expresión regular"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "Volver a cargar"

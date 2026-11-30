@@ -233,6 +233,10 @@ msgstr "Un brouillon correspond à ce qui a été saisi sans être enregistré d
 msgid "A local draft is still available in this browser."
 msgstr "Un brouillon local est toujours disponible dans ce navigateur."
 
+#: src/app-update.ts
+msgid "A new version of {appName} is ready."
+msgstr "Une nouvelle version de {appName} est prête."
+
 #: src/ui/SourcesPanel.tsx
 msgid "A page (12, 12–14) or a locator (ch. 3, sec. 2)"
 msgstr "Une page (12, 12–14) ou un repère (chap. 3, sect. 2)"
@@ -1403,6 +1407,7 @@ msgstr "Pas encore citée"
 msgid "Not loaded; it will be left out."
 msgstr "Non chargé ; cet élément sera omis."
 
+#: src/app-update.ts
 #: src/pwa-install.ts
 msgid "Not now"
 msgstr "Pas maintenant"
@@ -1716,6 +1721,7 @@ msgstr "Faites-y référence avec @{id}"
 msgid "Regular expression"
 msgstr "Expression régulière"
 
+#: src/app-update.ts
 #: src/ui/DemoRoot.tsx
 msgid "Reload"
 msgstr "Recharger"
