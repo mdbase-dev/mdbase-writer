@@ -445,6 +445,7 @@ msgstr "Изменения сохраняются в метаданных рук
 msgid "Changes haven't reached the server"
 msgstr "Изменения не дошли до сервера"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "Не удалось загрузить главу: {problem}"

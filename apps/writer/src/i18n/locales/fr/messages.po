@@ -445,6 +445,7 @@ msgstr "Les modifications sont enregistrées dans le frontmatter du manuscrit au
 msgid "Changes haven't reached the server"
 msgstr "Les modifications n’ont pas atteint le serveur"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "Le chapitre n’a pas pu être chargé : {problem}"

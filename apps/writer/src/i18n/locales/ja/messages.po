@@ -445,6 +445,7 @@ msgstr "入力すると変更内容が原稿のメタデータに保存され、
 msgid "Changes haven't reached the server"
 msgstr "変更がサーバーに届いていません"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "章を読み込めませんでした: {problem}"

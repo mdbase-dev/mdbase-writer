@@ -97,6 +97,7 @@ interface PendingComment {
 }
 
 interface Notice {
+  readonly retryExport?: boolean;
   readonly details?: string | undefined;
   readonly text: string;
   readonly tone: "busy" | "ok" | "problem";
@@ -204,7 +205,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const [active, setActive] = useState(workspace.main);
   const openedChapter = useRef(false);
   /** The chapter the manuscript opened on while its text was still arriving. */
-  const awaitedChapter = useRef<string | null>(null);
+  const [awaitedChapter, setAwaitedChapter] = useState<string | null>(null);
   const [pane, setPane] = useState<Pane>("write");
   const [layout, setLayoutState] = useState<Layout>(loadLayout);
   const lower = useOverlay<HTMLDivElement>(layout.lowerTab !== null);
@@ -346,22 +347,24 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     // A chapter the manuscript lists is opening or open unless it has a problem.
     // The index that names it can arrive just before its text does: go to it
     // now, and the editor says "Opening…" until the text is here.
-    const availableChapter = snap.records.has(initialChapter) || !snap.recordProblems.has(initialChapter) ? initialChapter : workspace.main;
-    awaitedChapter.current = snap.records.has(availableChapter) ? null : availableChapter;
-    motionLayout.current.active = availableChapter;
-    setActive(availableChapter);
+    setAwaitedChapter(snap.records.has(initialChapter) ? null : initialChapter);
+    motionLayout.current.active = initialChapter;
+    setActive(initialChapter);
   }, [workspace, snap.phase, snap.indexLoad.phase]);
   useLayoutEffect(() => {
-    const awaited = awaitedChapter.current;
-    if (!awaited) return;
-    if (awaited !== active || snap.records.has(awaited)) awaitedChapter.current = null;
-    // It could not be opened after all: the manuscript itself is the place to be.
-    else if (snap.recordProblems.has(awaited)) {
-      awaitedChapter.current = null;
-      motionLayout.current.active = workspace.main;
-      setActive(workspace.main);
+    if (!awaitedChapter) return;
+    if (active !== awaitedChapter || snap.records.has(awaitedChapter)) {
+      setAwaitedChapter(null);
+      return;
     }
-  }, [workspace, active, snap.records, snap.recordProblems]);
+    const reason = snap.recordProblems.get(awaitedChapter);
+    if (reason === undefined) return;
+    const problem = `${awaitedChapter} (${reason})`;
+    setNotice({ tone: "problem", text: translate`Chapter could not be loaded: ${problem}` });
+    setAwaitedChapter(null);
+    motionLayout.current.active = workspace.main;
+    setActive(workspace.main);
+  }, [workspace, active, awaitedChapter, snap.records, snap.recordProblems]);
   useLayoutEffect(() => {
     if (narrow && pane === "write") editor.current?.focus();
   }, [pane, narrow]);
@@ -862,7 +865,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     const firstProblem = problems[0] ?? "";
     setNotice(
       problems.length
-        ? { tone: "problem", text: icuPlural(problems.length, { one: `Exported ${name} with # problem: ${firstProblem}`, other: `Exported ${name} with # problems: ${firstProblem}` }) }
+        ? { tone: "problem", retryExport: true, text: icuPlural(problems.length, { one: `Exported ${name} with # problem: ${firstProblem}`, other: `Exported ${name} with # problems: ${firstProblem}` }) }
         : { tone: "ok", text: translate`Exported ${name}.` },
     );
   };
@@ -894,8 +897,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         if (!controller.signal.aborted) {
           reportError({ code: "unknown_error" });
           setNotice(error instanceof UserFacingError
-            ? { tone: "problem", text: error.message, details: error.details }
-            : { tone: "problem", text: translate`Export failed.` });
+            ? { tone: "problem", retryExport: true, text: error.message, details: error.details }
+            : { tone: "problem", retryExport: true, text: translate`Export failed.` });
           signalMdbaseMark("error");
         }
       } finally {
@@ -1517,7 +1520,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         signalMdbaseMark("saved");
       }} onError={() => {
         reportError({ code: "unknown_error" });
-        setNotice({ tone: "problem", text: translate`Export failed.` });
+        setNotice({ tone: "problem", retryExport: true, text: translate`Export failed.` });
         signalMdbaseMark("error");
       }} />
       {notice && (
@@ -1526,7 +1529,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
           <span>{notice.text}</span>
           {notice.details && <TechnicalDetails details={notice.details} />}
           {notice.tone === "busy" && <button type="button" className="text-button" onClick={cancelExport}><Trans>Cancel export</Trans></button>}
-          {notice.tone === "problem" && <button type="button" className="text-button" onClick={() => runExport(lastExport.current)}><Trans>Retry export</Trans></button>}
+          {notice.retryExport && <button type="button" className="text-button" onClick={() => runExport(lastExport.current)}><Trans>Retry export</Trans></button>}
           {notice.tone !== "busy" && (
             <button type="button" className="mdbase-icon-button is-small" aria-label={translate`Dismiss`} onClick={() => setNotice(null)}>
               <CloseIcon />

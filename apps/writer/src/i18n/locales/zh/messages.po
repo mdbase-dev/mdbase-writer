@@ -445,6 +445,7 @@ msgstr "更改会在输入时保存到手稿的前置元数据中，预览也会
 msgid "Changes haven't reached the server"
 msgstr "更改尚未到达服务器"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "无法加载章节：{problem}"

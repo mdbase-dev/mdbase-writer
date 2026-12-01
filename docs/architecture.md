@@ -216,6 +216,7 @@ perf harness in `apps/writer/scripts/perf/`.
 - A collection layout loads only the extension manifest and the partials it
   lists (or, for a `.typ` template, that one file): files they import, Lua
   filters and fonts are not loaded. Code cells are never run.
+- Continue tracks the opening chapter alongside the active editor. If its read fails while still selected, Writer opens the main manuscript and shows the chapter path and read error.
 - Adding files (figures, an imported project's images, bibliographies and
   extensions) needs the optional `files:add` permission, asked for with the
   SDK's `requestAccess` in the click that adds them. When the person refuses,

@@ -445,6 +445,7 @@ msgstr "Änderungen werden beim Tippen im Metadatenblock des Manuskripts gespeic
 msgid "Changes haven't reached the server"
 msgstr "Die Änderungen haben den Server nicht erreicht"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "Das Kapitel konnte nicht geladen werden: {problem}"
