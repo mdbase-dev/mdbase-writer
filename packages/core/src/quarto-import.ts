@@ -18,7 +18,7 @@ import { dirname, joinPath, resolveLinkTarget, splitFrontmatter } from "./record
 export interface QuartoImportInput {
   /** Every file in the project, by project path (a single top-level folder is removed). */
   readonly paths: Iterable<string>;
-  /** The text of the project's `_quarto.yml`, `_metadata.yml`, `.qmd`, `.md` and `.csl` files. */
+  /** The project's YAML settings, Markdown documents and citation styles as text. */
   readonly texts: ReadonlyMap<string, string>;
   /** The collection folder the project goes into ("manuscripts/my-paper"). */
   readonly folder: string;
@@ -77,7 +77,7 @@ export function importQuartoProject(input: QuartoImportInput): QuartoImport {
   const text = (p: string) => input.texts.get(root ? `${root}/${p}` : p);
   const documents = paths.filter((p) => /\.(?:qmd|md)$/i.test(p) && !/(?:^|\/)README\.md$/i.test(p));
   const project = yamlMap(text("_quarto.yml") ?? text("_quarto.yaml"));
-  const projectMeta = mergeOptions(project, yamlMap(text("_metadata.yml")));
+  const projectMeta = mergeOptions(project, yamlMap(text("_metadata.yml") ?? text("_metadata.yaml")));
   const projectInfo = isMap(project["project"]) ? project["project"] : {};
   const book = projectInfo["type"] === "book" && isMap(project["book"]) ? project["book"] : undefined;
 

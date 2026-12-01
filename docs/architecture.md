@@ -178,7 +178,8 @@ filename allocator that reserves the book’s `index.qmd`. Top-level Reader
 highlights stay in the preface or preceding chapter and use the shared quotation
 formatter. `quarto-import.ts` reads a project back:
 `.qmd` files become records, includes and links become embeds and wikilinks,
-and `_quarto.yml`'s settings join the manuscript's frontmatter. The parity test
+and project settings are merged with root directory metadata (either
+`_metadata.yml` or `_metadata.yaml`, preferring `.yml`) before document frontmatter. The parity test
 (see the development guide) renders the export with Quarto and compares it
 with Writer's PDF.
 

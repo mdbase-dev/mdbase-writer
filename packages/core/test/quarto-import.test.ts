@@ -30,6 +30,26 @@ describe("importQuartoProject", () => {
     expect(result.problems).toEqual([]);
   });
 
+  it.each(["yml", "yaml"])("applies root _metadata.%s between project and document settings", (extension) => {
+    const result = importOf({
+      "_quarto.yml": "lang: en\n",
+      [`_metadata.${extension}`]: "lang: fr\nkeywords: [archives]\nsubtitle: Directory\n",
+      "paper.qmd": "---\nsubtitle: Document\n---\n\n# Paper\n",
+    });
+    expect(result.manuscript.frontmatter).toEqual({ title: "Paper", subtitle: "Document", lang: "fr", keywords: ["archives"] });
+    expect(result.files.size).toBe(0);
+  });
+
+  it("prefers _metadata.yml when both root metadata files exist", () => {
+    const result = importOf({
+      "_metadata.yaml": "lang: de\nkeywords: [ignored]\n",
+      "_metadata.yml": "lang: fr\n",
+      "paper.qmd": "# Paper\n",
+    });
+    expect(result.manuscript.frontmatter).toEqual({ title: "Paper", lang: "fr" });
+    expect(result.files.size).toBe(0);
+  });
+
   it("imports a book as a thesis embedding its chapters, appendices marked", () => {
     const result = importOf({
       "book/_quarto.yml": "project:\n  type: book\nbook:\n  title: A Book\n  author: Ada\n  site-url: https://example.org\n  chapters:\n    - index.qmd\n    - part: Theory\n      chapters: [one.qmd]\n    - two.qmd\n  appendices:\n    - extra.qmd\nformat: typst\n",
