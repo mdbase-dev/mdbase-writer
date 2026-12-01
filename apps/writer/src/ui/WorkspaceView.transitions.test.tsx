@@ -142,7 +142,7 @@ function seededOrder<T>(seed: number, items: readonly T[]): T[] {
 
 it.each(["failure", "success", "manual selection"] as const)("settles a delayed Continue chapter read after %s", async outcome => {
   const { collection } = await openWriter(true);
-  press(screen.getByRole("button", { name: /Opening chapter/ }));
+  press(await screen.findByRole("button", { name: /Opening chapter/ }));
   await screen.findByRole("textbox", { name: `Markdown for ${chapter}` });
   press(screen.getByRole("button", { name: "Manuscripts" }));
   const resume = await screen.findByRole("button", { name: /^Continue/ });
@@ -160,7 +160,7 @@ it.each(["failure", "success", "manual selection"] as const)("settles a delayed 
   press(resume);
   await screen.findByText("Opening…");
   if (outcome === "manual selection") {
-    press(within(screen.getByRole("complementary", { name: "Manuscript sidebar" })).getByRole("button", { name: /Ending chapter/ }));
+    press(await within(screen.getByRole("complementary", { name: "Manuscript sidebar" })).findByRole("button", { name: /Ending chapter/ }));
   }
   await act(async () => { release(); });
   const expectedChapter = outcome === "manual selection" ? "chapters/ending.md" : outcome === "success" ? chapter : main;
@@ -289,7 +289,7 @@ it.each([17, 1301])("announces offline recovery and preserves both versions acro
     collection.replica.editElsewhere(chapter, { body: remote });
   });
   await act(async () => { expect((await workspace.retrySave(chapter)).ok).toBe(false); });
-  press(screen.getByRole("button", { name: /Opening chapter/ }));
+  press(await screen.findByRole("button", { name: /Opening chapter/ }));
   const compare = await screen.findByRole("button", { name: "Compare versions" });
 
   for (const dismissal of seededOrder(seed, ["keyboard", "button"] as const)) {
