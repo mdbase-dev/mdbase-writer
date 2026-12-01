@@ -525,7 +525,7 @@ try {
     });
     await page.getByRole("button", { name: "Compare versions" }).waitFor();
     await page.getByRole("button", { name: "Manuscripts", exact: true }).click();
-    const activeGuard = page.getByRole("dialog", { name: "Some changes are not saved" }).and(page.locator('[data-open="true"]'));
+    const activeGuard = page.getByRole("dialog", { name: "Review local drafts" }).and(page.locator('[data-open="true"]'));
     await activeGuard.waitFor();
     await activeGuard.getByRole("button", { name: "Keep writing" }).click();
     await page.goBack();

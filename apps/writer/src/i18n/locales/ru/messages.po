@@ -445,10 +445,6 @@ msgstr "Изменено в другом месте"
 msgid "Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them."
 msgstr "Изменения сохраняются в метаданных рукописи по мере ввода, и предпросмотр обновляется вслед за ними."
 
-#: src/ui/connection-notice.ts
-msgid "Changes haven't reached the server"
-msgstr "Изменения не дошли до сервера"
-
 #: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
@@ -1625,10 +1621,6 @@ msgstr "По запросу «{query}» ничего не найдено."
 msgid "Number sections"
 msgstr "Нумеровать разделы"
 
-#: src/ui/connection-notice.ts
-msgid "Offline"
-msgstr "Не в сети"
-
 #: src/ui/records.ts
 msgid "Offline · waiting to sync"
 msgstr "Нет связи · ожидание синхронизации"
@@ -1914,10 +1906,6 @@ msgstr "Читать как рукопись"
 msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "Читать как рукопись<0>Если выключено, Markdown показывается как написан</0>"
 
-#: src/ui/connection-notice.ts
-msgid "Reconnecting…"
-msgstr "Переподключение…"
-
 #: src/ui/records.ts
 msgid "Recovering save…"
 msgstr "Восстановление сохранения…"
@@ -2058,7 +2046,9 @@ msgstr "Проверить черновики"
 msgid "Review export problems"
 msgstr "Проверка проблем экспорта"
 
+#: src/ui/Manuscripts.tsx
 #: src/ui/records.ts
+#: src/ui/WorkspaceView.tsx
 msgid "Review local drafts"
 msgstr "Проверить локальные черновики"
 
@@ -2266,11 +2256,6 @@ msgstr "Вход выполнен. Открываем «{0}»…"
 #: src/editor/insight.ts
 msgid "Solution"
 msgstr "Решение"
-
-#: src/ui/Manuscripts.tsx
-#: src/ui/WorkspaceView.tsx
-msgid "Some changes are not saved"
-msgstr "Некоторые изменения не сохранены"
 
 #: src/ui/MetadataNotice.tsx
 msgid "Some collection data could not be loaded."
@@ -2744,10 +2729,6 @@ msgstr "Ожидаем подтверждения на вкладке mdbase…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "Ожидание подтверждения…"
-
-#: src/ui/connection-notice.ts
-msgid "Waiting to sync"
-msgstr "Ожидание синхронизации"
 
 #: src/editor/insight.ts
 msgid "Warning"

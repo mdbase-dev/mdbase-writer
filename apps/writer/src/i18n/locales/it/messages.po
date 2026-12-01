@@ -445,10 +445,6 @@ msgstr "Modificato altrove"
 msgid "Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them."
 msgstr "Le modifiche vengono salvate nel frontmatter del manoscritto mentre scrivi e l'anteprima si aggiorna."
 
-#: src/ui/connection-notice.ts
-msgid "Changes haven't reached the server"
-msgstr "Le modifiche non sono arrivate al server"
-
 #: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
@@ -1625,10 +1621,6 @@ msgstr "Nessuna corrispondenza per «{query}»."
 msgid "Number sections"
 msgstr "Numera le sezioni"
 
-#: src/ui/connection-notice.ts
-msgid "Offline"
-msgstr "Non in linea"
-
 #: src/ui/records.ts
 msgid "Offline · waiting to sync"
 msgstr "Offline · sincronizzazione in attesa"
@@ -1914,10 +1906,6 @@ msgstr "Leggi come manoscritto"
 msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "Leggi come manoscritto<0>Se disattivato, mostra il Markdown così come è scritto</0>"
 
-#: src/ui/connection-notice.ts
-msgid "Reconnecting…"
-msgstr "Riconnessione…"
-
 #: src/ui/records.ts
 msgid "Recovering save…"
 msgstr "Recupero del salvataggio…"
@@ -2058,7 +2046,9 @@ msgstr "Esamina le bozze"
 msgid "Review export problems"
 msgstr "Esamina i problemi di esportazione"
 
+#: src/ui/Manuscripts.tsx
 #: src/ui/records.ts
+#: src/ui/WorkspaceView.tsx
 msgid "Review local drafts"
 msgstr "Esamina le bozze locali"
 
@@ -2266,11 +2256,6 @@ msgstr "Accesso effettuato. Apertura di {0}…"
 #: src/editor/insight.ts
 msgid "Solution"
 msgstr "Soluzione"
-
-#: src/ui/Manuscripts.tsx
-#: src/ui/WorkspaceView.tsx
-msgid "Some changes are not saved"
-msgstr "Alcune modifiche non sono state salvate"
 
 #: src/ui/MetadataNotice.tsx
 msgid "Some collection data could not be loaded."
@@ -2744,10 +2729,6 @@ msgstr "In attesa di approvazione nella scheda mdbase…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "In attesa di approvazione…"
-
-#: src/ui/connection-notice.ts
-msgid "Waiting to sync"
-msgstr "Sincronizzazione in attesa"
 
 #: src/editor/insight.ts
 msgid "Warning"

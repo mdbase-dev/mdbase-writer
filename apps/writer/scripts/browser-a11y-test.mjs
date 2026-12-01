@@ -196,7 +196,7 @@ try {
       await page.evaluate(() => window.finishRetry());
       await page.waitForFunction(() => !document.querySelector('.compare-actions [aria-disabled="true"]'));
       assert.ok(await retry.evaluate(el => el === document.activeElement), "A failed retry keeps focus");
-      await escapeTo(page, page.getByRole("dialog", { name: "Some changes are not saved", exact: true }), home);
+      await escapeTo(page, page.getByRole("dialog", { name: "Review local drafts", exact: true }), home);
       // The browser-local checkpoint survives a reload. Audit its home row,
       // the editor banner, and the comparison before choosing a version.
       await page.goto(`${base}?demo`);

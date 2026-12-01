@@ -7,7 +7,8 @@ import { CollectionGate, CollectionSwitcher, useCollectionUi, type CollectionApp
 import type { Mdbase, MdbaseApplicationConnection } from "@mdbase-dev/sdk";
 import manifest from "../generated/mdbase-app.json";
 import { SaveNotice } from "@mdbase-dev/ui/save-notice";
-import { ConnectionNoticeContext, connectionNoticeLabels } from "./connection-notice.js";
+import { connectionNoticeLabels } from "@mdbase-dev/ui/connection-notice";
+import { ConnectionNoticeContext, connectionNoticeTone } from "./connection-notice.js";
 import { InTopbar } from "./topbar.js";
 import "@mdbase-dev/ui/collections.css";
 import "./writer-collections.css";
@@ -40,6 +41,6 @@ export function WriterCollectionSwitcher({mdbase}: {mdbase: Mdbase}) {
   const notice = useContext(ConnectionNoticeContext);
   return <InTopbar>
     <CollectionSwitcher mdbase={mdbase} app={writerApp} variant="full" className="writer-collection-switcher" />
-    {notice && <SaveNotice tone="pending" label={connectionNoticeLabels[notice]} className="writer-connection-notice" />}
+    {notice && <SaveNotice tone={connectionNoticeTone(notice)} label={connectionNoticeLabels[notice]} className="writer-connection-notice" />}
   </InTopbar>;
 }

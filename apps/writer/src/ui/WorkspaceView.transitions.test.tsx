@@ -7,7 +7,8 @@ import { createDemoApp, demoRecord, DemoWriterBackend } from "../backend/demo-fi
 import { fail, ok } from "../backend/types.js";
 import { render } from "../test/render.js";
 import type { ManuscriptWorkspace } from "../workspace/workspace.js";
-import { ConnectionNoticeContext, useConnectionNotice } from "./connection-notice.js";
+import { useConnectionNotice } from "@mdbase-dev/ui/connection-notice";
+import { ConnectionNoticeContext } from "./connection-notice.js";
 import { Manuscripts } from "./Manuscripts.js";
 
 vi.mock("../compile/client.js", () => ({
@@ -34,7 +35,6 @@ const main = "first.md";
 const chapter = "chapters/opening.md";
 const originalChapter = "# Opening chapter\n\nOriginal text.\n";
 let backend: DemoWriterBackend | undefined;
-let online: boolean;
 const originalMethods: Array<[object, string, PropertyDescriptor | undefined]> = [];
 
 function supplyBrowserMethod(target: object, name: string, value: unknown) {
@@ -43,8 +43,6 @@ function supplyBrowserMethod(target: object, name: string, value: unknown) {
 }
 
 beforeEach(() => {
-  online = true;
-  vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
   // Supply the missing browser APIs. The shared Dialog still owns autofocus,
   // keyboard dismissal and restoration of focus to its actual invoker.
   supplyBrowserMethod(HTMLDialogElement.prototype, "showModal", function (this: HTMLDialogElement) {
@@ -121,13 +119,6 @@ async function openWriter(extraChapter = false) {
 function press(button: HTMLElement) {
   button.focus();
   fireEvent.click(button);
-}
-
-function setOnline(value: boolean) {
-  act(() => {
-    online = value;
-    window.dispatchEvent(new Event(value ? "online" : "offline"));
-  });
 }
 
 function seededOrder<T>(seed: number, items: readonly T[]): T[] {
@@ -271,14 +262,41 @@ it("retries metadata, dismisses an export error and switches manuscripts through
   expect(screen.queryByText("Fixture export failed.")).toBeNull();
 });
 
+it("offers the local draft while the SDK cannot confirm a receipt and clears the notice when it settles", async () => {
+  const { collection } = await openWriter();
+  const { fixture } = collection;
+  const client = fixture.client();
+  const ledger = client.ledger;
+  const original = ledger.getSnapshot();
+  const snapshot = vi.spyOn(client, "ledger", "get").mockReturnValue({
+    ...ledger,
+    getSnapshot: () => ({
+      ...original,
+      saveState: "rejected",
+      rejected: [{
+        mutationId: "11111111-1111-4111-8111-111111111111", records: [], createdAt: 0, state: "rejected",
+        problem: { code: "outcome_unknown", recovery: "resolve_outcome", message: "Missing receipt" },
+      }],
+    }),
+  });
+  act(() => fixture.controls.publishSnapshot(fixture.mdbase.getSnapshot()));
+  expect(screen.getByText("Can't confirm this change was saved yet. Keep your copy.").classList.contains("is-attention")).toBe(true);
+  expect(screen.getByRole("button", { name: "Download local drafts" })).toBeTruthy();
+
+  snapshot.mockRestore();
+  act(() => fixture.controls.publishSnapshot(fixture.mdbase.getSnapshot()));
+  expect(screen.queryByRole("button", { name: "Download local drafts" })).toBeNull();
+  expect(screen.getByText("Saved")).toBeTruthy();
+});
+
 it.each([17, 1301])("announces offline recovery and preserves both versions across dialog dismissal (seed %i)", async seed => {
   const { workspace, collection } = await openWriter();
-  setOnline(false);
+  act(() => collection.fixture.controls.publishSnapshot({ ...collection.fixture.mdbase.getSnapshot(), transport: { kind: "offline" } }));
   expect(screen.getByText("Offline").getAttribute("aria-live")).toBe("polite");
   const offlineDraft = originalChapter + "\nOffline draft.\n";
   act(() => workspace.setBody(chapter, offlineDraft));
   expect(screen.getByText("Offline · waiting to sync")).toBeTruthy();
-  setOnline(true);
+  act(() => collection.fixture.controls.publishSnapshot({ ...collection.fixture.mdbase.getSnapshot(), transport: null }));
   await act(async () => { expect((await workspace.retrySave()).ok).toBe(true); });
   expect(screen.queryByText(/^Offline(?: · waiting to sync)?$/)).toBeNull();
   expect(screen.getByText("Saved")).toBeTruthy();
@@ -312,7 +330,7 @@ it.each([17, 1301])("announces offline recovery and preserves both versions acro
 
   const manuscripts = screen.getByRole("button", { name: "Manuscripts" });
   press(manuscripts);
-  const guard = await screen.findByRole("dialog", { name: "Some changes are not saved" });
+  const guard = await screen.findByRole("dialog", { name: "Review local drafts" });
   press(within(guard).getByRole("button", { name: "Keep writing" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement).toBe(manuscripts);
