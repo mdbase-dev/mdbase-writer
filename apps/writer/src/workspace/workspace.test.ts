@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { parse as parseYaml } from "yaml";
+import { unzip } from "../export/unzip.js";
+import { parseBibliography } from "@mdbase-writer/core/bibliography";
 import { MemoryReplica } from "@mdbase-dev/sdk/testing";
 import { MdbaseClient, MdbaseError } from "@mdbase-dev/sdk";
 import { NextWriterRecords } from "../backend/next-records.js";
@@ -734,6 +737,24 @@ describe("workspace reliability", () => {
     expect(text).toContain("Mapped title");
     expect(text).toContain("media/chapters/image.svg");
     expect(backend.readFile).toHaveBeenCalledWith("chapters/image.svg");
+  });
+  it("resolves both cited entries from same-named bibliographies in the extracted Quarto project", async () => {
+    const { backend, replica, open } = await fixture();
+    const paths = ["history/refs.bib", "methods/refs.bib"];
+    const entries = ["@book{history, title={History}}", "@book{methods, title={Methods}}"];
+    replica.editElsewhere("main.md", { body: "See [@history; @methods].", frontmatter: { bibliography: paths } });
+    backend.index = async () => ok({ recordPaths: ["main.md"], filePaths: paths, notePaths: [] });
+    backend.readFile = async (path) => ok(new TextEncoder().encode(entries[paths.indexOf(path)]));
+    const workspace = open();
+    await ready(workspace);
+    const bundle = await workspace.exportBundle();
+    const files = await unzip(bundle.bytes);
+    const decode = (path: string) => new TextDecoder().decode(files.get(path));
+    const metadata = parseYaml(decode("manuscript.qmd").split("---")[1]!);
+    const names: string[] = metadata.bibliography.slice(1);
+    expect(names).toEqual(["bibliography/refs.bib", "bibliography/refs-2.bib"]);
+    expect(names.map(decode)).toEqual(entries);
+    expect(names.flatMap(name => parseBibliography(name, decode(name)).items.map(item => item.id))).toEqual(["history", "methods"]);
   });
   it("reports failed images on the Markdown range and lets a retry repair the export", async () => {
     const { backend, open } = await fixture();

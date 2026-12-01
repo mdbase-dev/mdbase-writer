@@ -110,6 +110,17 @@ function documentSettings(meta: ManuscriptMeta, frontmatter: Readonly<Record<str
 const yaml = (value: unknown) => yamlStringify(value, { lineWidth: 0 }).trimEnd();
 const frontmatter = (value: Record<string, unknown>) => `---\n${yaml(value)}\n---\n\n`;
 
+/** Reserve a filename within one export directory, including on case-insensitive filesystems. */
+function uniqueFilename(preferred: string, used: Set<string>): string {
+  const dot = preferred.lastIndexOf(".");
+  const stem = dot > 0 ? preferred.slice(0, dot) : preferred;
+  const extension = preferred.slice(stem.length);
+  let name = preferred;
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = `${stem}-${n}${extension}`;
+  used.add(name.toLowerCase());
+  return name;
+}
+
 /** Chapters and nested includes share the project root. The book owns index.qmd. */
 class ProjectDocumentNames {
   private readonly used = new Set<string>();
@@ -120,11 +131,7 @@ class ProjectDocumentNames {
   }
 
   allocate(path: string, included = false): string {
-    const preferred = qmdName(path, included);
-    let name = preferred;
-    for (let n = 2; this.used.has(name.toLowerCase()); n++) name = preferred.replace(/\.qmd$/, `-${n}.qmd`);
-    this.used.add(name.toLowerCase());
-    return name;
+    return uniqueFilename(qmdName(path, included), this.used);
   }
 
   readonly includeName = (path: string): string => {
@@ -149,8 +156,10 @@ export function quartoProject(input: MaterializeInput, options: QuartoProjectOpt
   // Bibliography files travel as they are; references.json holds the Reader sources.
   const bibliographies = new Map<string, string>();
   const fromFiles = new Set<string>();
-  for (const path of meta.bibliography) {
-    const target = `bibliography/${path.split("/").pop() ?? path}`;
+  const bibliographyNames = new Set<string>();
+  for (const path of new Set(meta.bibliography)) {
+    const name = uniqueFilename(path.split("/").pop() ?? path, bibliographyNames);
+    const target = `bibliography/${name}`;
     bibliographies.set(path, target);
     const text = input.texts?.get(path);
     if (text !== undefined) for (const item of parseBibliography(path, text).items) fromFiles.add(item.id);
