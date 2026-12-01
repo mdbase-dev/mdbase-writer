@@ -150,8 +150,7 @@ export function quartoProject(input: MaterializeInput, options: QuartoProjectOpt
   const bibliographies = new Map<string, string>();
   const fromFiles = new Set<string>();
   for (const path of meta.bibliography) {
-    const target = `bibliography/${path.split("/").pop() ?? path}`;
-    bibliographies.set(path, target);
+    bibliographies.set(path, `bibliography/${path}`);
     const text = input.texts?.get(path);
     if (text !== undefined) for (const item of parseBibliography(path, text).items) fromFiles.add(item.id);
   }
