@@ -16,6 +16,19 @@
 }
 /* The optional invitation must not cover the phone's primary navigation. */
 @media (max-width: 900px) {
+  body:has(.home):has(> .pwa-install) {
+    display: flex;
+    flex-direction: column;
+  }
+  body:has(.home):has(> .pwa-install) > #root {
+    flex: 1;
+    min-height: 0;
+  }
+  body:has(.home) > .pwa-install {
+    position: static;
+    align-self: center;
+    margin: 8px 16px max(8px, env(safe-area-inset-bottom));
+  }
   body:has(.workspace .pane-tabs) .pwa-install {
     bottom: calc(var(--pane-tab-height, 54px) + 1px + env(safe-area-inset-bottom) + 16px);
   }
