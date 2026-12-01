@@ -2823,6 +2823,10 @@ msgstr "Writer 명령"
 msgid "Writer could not complete this operation. Try again."
 msgstr "Writer에서 이 작업을 완료하지 못했습니다. 다시 시도하세요."
 
+#: src/backend/native.ts
+msgid "Writer could not confirm file access. Check the collection’s permissions."
+msgstr "Writer에서 파일 접근 권한을 확인할 수 없습니다. 컬렉션의 권한을 확인하세요."
+
 #: src/backend/index-problem.ts
 msgid "Writer could not load the library. Try again."
 msgstr "Writer에서 라이브러리를 불러오지 못했습니다. 다시 시도하세요."

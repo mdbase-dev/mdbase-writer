@@ -12,10 +12,6 @@ import { manifestContractDigest, nativeObject, sameDigest, nativeWriteFields, na
 import { NextWriterRecords } from "./next-records.js";
 import { fail, manuscriptBody, manuscriptSlug, numberedPath, ok, titleFromNote, type CollectionDelta, type CollectionIndex, type LibraryEntry, type ManuscriptListOptions, type ManuscriptLoadProgress, type ManuscriptSummary, type FileWriteAccess, type ImportedManuscript, type NewManuscript, type Result, type SourceAnnotation, type WriterBackend } from "./types.js";
 
-/** Remove this compatibility union when the pinned SDK exports the unavailable
- * result for both Private relay and unsynced collections. */
-type FileAccessResult = MdbaseAccessResult | {readonly status: "unavailable"; readonly reason: "private_relay" | "until_connected"};
-
 export interface NativeWriterOptions {
   readonly collectionName: string;
   readonly signal: AbortSignal;
@@ -23,7 +19,7 @@ export interface NativeWriterOptions {
   /** Reuses the SDK's original authorize gesture, never an app popup engine. */
   readonly authorize?: () => Promise<unknown>;
   /** The SDK's incremental consent (`mdbase.requestAccess`), for the optional files:add action. */
-  readonly requestAccess?: (request: MdbaseAccessRequest, options: MdbaseAccessRequestOptions) => Promise<FileAccessResult>;
+  readonly requestAccess?: (request: MdbaseAccessRequest, options: MdbaseAccessRequestOptions) => Promise<MdbaseAccessResult>;
 }
 interface NativeSchema {
   readonly catalog: DescribeResult;
@@ -843,7 +839,7 @@ export class NativeWriterBackend implements WriterBackend {
   allowFileWrites(reason: string): Promise<Result<FileWriteAccess>> {
     const request = this.options.requestAccess;
     if (!request) return Promise.resolve(ok("allowed"));
-    let asked: Promise<FileAccessResult>;
+    let asked: Promise<MdbaseAccessResult>;
     try {asked = request({files: ["add"]}, {reason: reason.slice(0, 140), signal: this.signal});}
     catch (error) {asked = Promise.reject(error);}
     return this.safely(async () => {
@@ -852,6 +848,9 @@ export class NativeWriterBackend implements WriterBackend {
         throw new OperationMessage(result.reason === "private_relay"
           ? t`Approve this Private collection again to allow Writer to add images, then try again.`
           : t`Connect this collection before requesting file access.`);
+      }
+      if (result.status === "outcome_unknown") {
+        throw new OperationMessage(t`Writer could not confirm file access. Check the collection’s permissions.`);
       }
       if (result.status !== "granted") return result.status;
       return result.actions.includes("add") ? "allowed" : "declined";

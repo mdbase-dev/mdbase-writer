@@ -2823,6 +2823,10 @@ msgstr "Comandos de Writer"
 msgid "Writer could not complete this operation. Try again."
 msgstr "Writer no pudo completar esta operación. Vuelve a intentarlo."
 
+#: src/backend/native.ts
+msgid "Writer could not confirm file access. Check the collection’s permissions."
+msgstr "Writer no pudo confirmar el acceso a los archivos. Revisa los permisos de la colección."
+
 #: src/backend/index-problem.ts
 msgid "Writer could not load the library. Try again."
 msgstr "Writer no pudo cargar la biblioteca. Vuelve a intentarlo."
