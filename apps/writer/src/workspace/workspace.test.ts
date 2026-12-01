@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { MemoryReplica } from "@mdbase-dev/sdk/testing";
 import { MdbaseClient, MdbaseError } from "@mdbase-dev/sdk";
+import { splitFrontmatter } from "@mdbase-writer/core/records";
+import { parseBibliography } from "@mdbase-writer/core/bibliography";
+import { unzip } from "../export/unzip.js";
 import { NextWriterRecords } from "../backend/next-records.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, ok, type CollectionDelta, type WriterBackend } from "../backend/types.js";
@@ -719,6 +722,26 @@ describe("workspace reliability", () => {
     expect((await client.get({path: "main.md"}, {include: {body: true}}))?.frontmatter).toMatchObject({ local_title: "New title", local_authors: [{ name: "Writer" }] });
     expect((await client.get({path: "main.md"}, {include: {body: true}}))?.frontmatter).not.toHaveProperty("title");
   });
+  it("exports both cited bibliographies when their filenames match", async () => {
+    const { backend, replica, open } = await fixture();
+    const sources = new Map([
+      ["history/refs.bib", "@book{past, title={History}}"],
+      ["methods/refs.bib", "@book{method, title={Methods}}"],
+    ]);
+    const paths = [...sources.keys()];
+    replica.editElsewhere("main.md", { frontmatter: { bibliography: paths }, body: "See [@past; @method]." });
+    backend.index = async () => ok({ recordPaths: ["main.md"], filePaths: paths, notePaths: [] });
+    backend.readFile = async (path) => ok(new TextEncoder().encode(sources.get(path)));
+    const workspace = open();
+    await ready(workspace);
+
+    const archive = await unzip((await workspace.exportBundle()).bytes);
+    const read = (path: string) => new TextDecoder().decode(archive.get(path));
+    const { frontmatter } = splitFrontmatter(read("manuscript.qmd"));
+    const bibliography = frontmatter["bibliography"] as string[];
+    expect(bibliography.flatMap((path) => parseBibliography(path, read(path)).items.map((item) => item.id))).toEqual(["past", "method"]);
+  });
+
   it("loads all nested chapters and images for an early export without a preview result", async () => {
     const { backend, open } = await fixture();
     const baseOpen = backend.records.open.bind(backend.records);
