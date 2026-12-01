@@ -1012,16 +1012,28 @@ describe("native Writer domain backend", () => {
   it.each([
     ["private_relay", "Approve this Private collection again to allow Writer to add images, then try again."],
     ["until_connected", "Connect this collection before requesting file access."],
-  ] as const)("explains unavailable file access for %s", async (reason, message) => {
+  ] as const)("explains unavailable file access for %s and accepts a later grant", async (reason, message) => {
+    const h = await fixture();
+    const requestAccess = vi.fn<() => Promise<MdbaseAccessResult>>()
+      .mockResolvedValueOnce({status: "unavailable", reason})
+      .mockResolvedValueOnce({status: "granted", actions: ["add"]});
+    const backend = new NativeWriterBackend(h.connection, {collectionName: "Writing", signal: h.caller.signal, requestAccess});
+    backends.push(backend);
+    expect(await backend.allowFileWrites("Add an image")).toEqual({ok: false, message});
+    expect(await backend.allowFileWrites("Add an image")).toEqual({ok: true, value: "allowed"});
+  });
+  it.each([null, "original-request"])("stops when the file-access receipt is unknown (%s)", async (requestId) => {
     const h = await fixture();
     const backend = new NativeWriterBackend(h.connection, {collectionName: "Writing", signal: h.caller.signal,
-      requestAccess: async () => ({status: "unavailable", reason})});
+      requestAccess: async () => ({status: "outcome_unknown", requestId})});
     backends.push(backend);
-    expect(await backend.allowFileWrites("Add an image")).toMatchObject({ok: false, message});
+    expect(await backend.allowFileWrites("Add an image")).toEqual({
+      ok: false, message: "Writer could not confirm file access. Check the collection’s permissions.",
+    });
   });
   it("asks for files:add through the SDK's incremental consent", async () => {
     const h = await fixture();
-    const outcomes: MdbaseAccessResult[] = [{status: "granted", actions: ["list", "read", "add"]}, {status: "declined"}, {status: "cancelled"}, {status: "granted", actions: ["list", "read"]}];
+    const outcomes: MdbaseAccessResult[] = [{status: "granted", actions: ["list", "read", "add"]}, {status: "declined"}, {status: "cancelled", reason: "closed"}, {status: "granted", actions: ["list", "read"]}];
     const requestAccess = vi.fn(async () => outcomes.shift()!);
     const backend = new NativeWriterBackend(h.connection, {collectionName: "Writing", signal: h.caller.signal, requestAccess}); backends.push(backend);
     const reason = "Writer stores the images you add to a manuscript in this collection. ".repeat(3);
