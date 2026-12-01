@@ -996,6 +996,16 @@ describe("native Writer domain backend", () => {
     const result = await h.backend.writeFile("figures/plot.png", new Uint8Array([1]));
     expect(result).toEqual({ok: false, message: "Writer is not allowed to add files to this collection."});
   });
+  it.each([
+    ["private_relay", "File access requests are unavailable on a Private relay collection."],
+    ["until_connected", "Connect this collection before requesting file access."],
+  ] as const)("explains unavailable file access for %s", async (reason, message) => {
+    const h = await fixture();
+    const backend = new NativeWriterBackend(h.connection, {collectionName: "Writing", signal: h.caller.signal,
+      requestAccess: async () => ({status: "unavailable", reason})});
+    backends.push(backend);
+    expect(await backend.allowFileWrites("Add an image")).toMatchObject({ok: false, message});
+  });
   it("asks for files:add through the SDK's incremental consent", async () => {
     const h = await fixture();
     const outcomes: MdbaseAccessResult[] = [{status: "granted", actions: ["list", "read", "add"]}, {status: "declined"}, {status: "cancelled"}, {status: "granted", actions: ["list", "read"]}];

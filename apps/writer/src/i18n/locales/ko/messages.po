@@ -655,6 +655,10 @@ msgstr "충돌"
 msgid "Conjecture"
 msgstr "추측"
 
+#: src/backend/native.ts
+msgid "Connect this collection before requesting file access."
+msgstr "파일 접근을 요청하려면 먼저 이 컬렉션을 연결하세요."
+
 #: src/ui/Home.tsx
 msgid "Continue writing"
 msgstr "계속 작성"
@@ -934,6 +938,18 @@ msgstr "그림은 PNG, JPEG, GIF, SVG 또는 WebP 이미지여야 합니다."
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "나란히 놓인 그림"
+
+#: src/backend/native.ts
+msgid "File access requests are unavailable on a Private relay collection."
+msgstr "비공개 릴레이로 연결된 컬렉션에서는 파일 접근을 요청할 수 없습니다."
+
+#: src/ui/Home.tsx
+msgid "File access was cancelled. Choose the project again to import it."
+msgstr "파일 접근이 취소되었습니다. 가져올 프로젝트를 다시 선택하세요."
+
+#: src/ui/WorkspaceView.tsx
+msgid "File access was cancelled. Try adding the image again."
+msgstr "파일 접근이 취소되었습니다. 이미지를 다시 추가해 보세요."
 
 #: src/editor/search-panel.ts
 msgid "Find"

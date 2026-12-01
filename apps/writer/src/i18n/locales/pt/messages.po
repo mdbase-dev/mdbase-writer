@@ -655,6 +655,10 @@ msgstr "Conflito"
 msgid "Conjecture"
 msgstr "Conjectura"
 
+#: src/backend/native.ts
+msgid "Connect this collection before requesting file access."
+msgstr "Conecte esta coleção antes de solicitar acesso aos arquivos."
+
 #: src/ui/Home.tsx
 msgid "Continue writing"
 msgstr "Continuar escrevendo"
@@ -934,6 +938,18 @@ msgstr "As figuras precisam ser imagens PNG, JPEG, GIF, SVG ou WebP."
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "Figuras lado a lado"
+
+#: src/backend/native.ts
+msgid "File access requests are unavailable on a Private relay collection."
+msgstr "Não é possível solicitar acesso aos arquivos de uma coleção privada conectada por retransmissão."
+
+#: src/ui/Home.tsx
+msgid "File access was cancelled. Choose the project again to import it."
+msgstr "O acesso aos arquivos foi cancelado. Selecione o projeto novamente para importá-lo."
+
+#: src/ui/WorkspaceView.tsx
+msgid "File access was cancelled. Try adding the image again."
+msgstr "O acesso aos arquivos foi cancelado. Tente adicionar a imagem novamente."
 
 #: src/editor/search-panel.ts
 msgid "Find"

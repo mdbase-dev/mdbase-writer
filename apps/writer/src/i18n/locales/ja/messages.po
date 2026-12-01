@@ -655,6 +655,10 @@ msgstr "競合"
 msgid "Conjecture"
 msgstr "予想"
 
+#: src/backend/native.ts
+msgid "Connect this collection before requesting file access."
+msgstr "ファイルへのアクセスをリクエストする前に、このコレクションを接続してください。"
+
 #: src/ui/Home.tsx
 msgid "Continue writing"
 msgstr "執筆を続ける"
@@ -934,6 +938,18 @@ msgstr "図には PNG、JPEG、GIF、SVG、WebP 形式の画像を指定して�
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "横並びの図"
+
+#: src/backend/native.ts
+msgid "File access requests are unavailable on a Private relay collection."
+msgstr "プライベートリレー経由のコレクションでは、ファイルへのアクセスをリクエストできません。"
+
+#: src/ui/Home.tsx
+msgid "File access was cancelled. Choose the project again to import it."
+msgstr "ファイルへのアクセスがキャンセルされました。インポートするプロジェクトをもう一度選択してください。"
+
+#: src/ui/WorkspaceView.tsx
+msgid "File access was cancelled. Try adding the image again."
+msgstr "ファイルへのアクセスがキャンセルされました。もう一度画像を追加してください。"
 
 #: src/editor/search-panel.ts
 msgid "Find"

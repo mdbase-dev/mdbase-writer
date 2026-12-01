@@ -750,6 +750,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     const access = await workspace.allowFileWrites(translate`Writer stores the images you add to a manuscript in this collection.`);
     if (!access.ok) { setNotice({ tone: "problem", text: access.message }); return false; }
     if (access.value === "declined") setNotice({ tone: "problem", text: translate`Writer was not allowed to add images to this collection.` });
+    if (access.value === "cancelled") setNotice({ tone: "problem", text: translate`File access was cancelled. Try adding the image again.` });
     return access.value === "allowed";
   }, [workspace]);
   /** Stores each image in the collection and writes a figure for it at the cursor. */
