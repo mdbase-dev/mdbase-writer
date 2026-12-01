@@ -2,6 +2,7 @@
 // code cells and the extra cross-reference kinds, through translation,
 // assembly, Word export and the Quarto project export.
 import { describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 
 import { ManuscriptAssembler, MAIN, quartoProject, resolveCrossReferences, translateRecord, type WriterRecord } from "../src/index.js";
 import { loadFixture, loadLibrary, loadStyles, locales } from "./helpers.js";
@@ -118,6 +119,21 @@ describe("Quarto project export", () => {
     const p = project("article", true);
     expect(p.files.get("manuscript.qmd")).toContain("{{< include _chapters-one.qmd >}}");
     expect(p.files.get("_chapters-one.qmd")).toContain("{{< include _chapters-sub.qmd >}}");
+  });
+
+  it.each(["thesis", "article"])("preserves chapters with colliding names in the %s layout", (template) => {
+    const chapters = ["part/a-b.md", "part-a/b.md", "index.md", "part-a-b-2.md"];
+    const records = new Map<string, WriterRecord>(chapters.map((path) => [path, { path, body: `# ${path}`, frontmatter: {} }]));
+    const body = ["Opening.", ...chapters.map((path) => `![[${path}]]`)].join("\n\n");
+    records.set("book.md", { path: "book.md", body, frontmatter: { template } });
+    const input = { main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: new Set<string>(), library: loadLibrary(), styles: loadStyles() };
+    const { files } = quartoProject(input, { includes: true });
+    const names: string[] = template === "thesis"
+      ? parseYaml(files.get("_quarto.yml")!).book.chapters.slice(1)
+      : Array.from(files.get("manuscript.qmd")!.matchAll(/\{\{< include (.+?) >\}\}/g), ([, name]) => name!);
+    expect(names.map((name) => files.get(name)?.trim())).toEqual(chapters.map((path) => `# ${path}`));
+    if (template === "thesis") expect(files.get("index.qmd")).toContain("Opening.");
+    expect(quartoProject(input, { includes: true }).files).toEqual(files);
   });
 
   it("exports a thesis as a Quarto book, chapters and appendices listed", () => {

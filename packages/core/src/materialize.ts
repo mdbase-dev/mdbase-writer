@@ -80,7 +80,7 @@ export interface Expander {
   readonly files: Map<string, string>;
 }
 
-export function createExpander(input: MaterializeInput, options: { files?: boolean } = {}): Expander {
+export function createExpander(input: MaterializeInput, options: { files?: boolean; includeName?: (path: string) => string } = {}): Expander {
   const problems: string[] = [];
   const problem = input.formatProblem ?? ((message: string) => message);
   const media = new Map<string, string>();
@@ -114,7 +114,7 @@ export function createExpander(input: MaterializeInput, options: { files?: boole
       edits.push({ from: node.from, to: node.to, text: expanded });
       return;
     }
-    const name = qmdName(resolved, true);
+    const name = options.includeName?.(resolved) ?? qmdName(resolved, true);
     files.set(name, `${expanded}\n`);
     edits.push({ from: node.from, to: node.to, text: `{{< include ${name} >}}` });
   };
