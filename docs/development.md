@@ -194,7 +194,7 @@ language; regenerate it from a Quarto release with
 | `packages/core`      | Markdown dialect (Lezer), per-record Typst translation with source maps, incremental citeproc with a Typst output format, manuscript assembly, layouts (Quarto Typst extensions in `assets/layouts`), and Quarto project export and import. No DOM. |
 | `apps/writer`        | Web app: SDK application, record-session workspace, compile worker, CodeMirror editor, and canvas preview.                                                                         |
 | `apps/writer/typst`  | Typst runtime: Writer's helper library (`writer/lib.typ`).                                                                                                                          |
-| `apps/writer/mdbase` | Type pack: the `dev.mdbase.writer.manuscript` contract and starter type, Reader's source contract and type, and the comment pack.                                                  |
+| `apps/writer/mdbase` | Type pack: the `dev.mdbase.writer.manuscript` contract (1.0.0-beta.3, and 1.0.0-beta.2 kept for older types) and starter type, Reader's source contract and type, and the comment pack. |
 
 ## Data and custom layouts
 

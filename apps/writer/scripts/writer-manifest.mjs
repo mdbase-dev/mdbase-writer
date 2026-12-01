@@ -23,6 +23,12 @@
 // beta.2 shipped Reader's beta.1 starter, its beta.3 Reader's beta.3 starter;
 // Reader's beta.2 starter is listed because a collection may hold it). They are
 // released bytes: never edit them.
+//
+// The writer-manuscript starter's baselines are named for the Writer pack that
+// first shipped them: version 1, implementing manuscript contract
+// 1.0.0-beta.2, shipped in beta.3 to beta.5. (Writer's beta.1 and beta.2
+// starters implemented contract 1.0.0-beta.1, which no released pack has
+// carried since beta.3.)
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -33,13 +39,30 @@ import { parse as parseYaml } from "yaml";
 import { writerDeployments } from "./deployment-environment.mjs";
 
 // beta.5 ships the same starters as beta.4 and lists every earlier starter as an upgrade baseline.
-export const WRITER_TYPE_PACK_VERSION = "1.0.0-beta.5";
+// beta.6 adds manuscript contract 1.0.0-beta.3, whose fields are Quarto's document options
+// (`author`, `affiliations`, `keywords`, `bibliography`, `nocite`, `number-sections`, `toc`,
+// `lof`, `lot`), and version 2 of the writer-manuscript starter, which implements it. The
+// 1.0.0-beta.2 contract stays in the pack, unchanged, for collections whose own manuscript
+// type still implements it; the app requires 1.0.0-beta.3 and reads either.
+export const WRITER_TYPE_PACK_VERSION = "1.0.0-beta.6";
 
 const projectRoot = resolve(import.meta.dirname, "..");
 export const packResources = [
   { kind: "contract", mode: "managed", source: "contracts/dev.mdbase.writer.manuscript.md", target: "_contracts/dev.mdbase.writer.manuscript.md" },
+  {
+    kind: "contract",
+    mode: "managed",
+    source: "contracts/dev.mdbase.writer.manuscript/1.0.0-beta.3.md",
+    target: "_contracts/dev.mdbase.writer.manuscript/1.0.0-beta.3.md",
+  },
   { kind: "contract", mode: "managed", source: "contracts/dev.mdbase.reader.source.md", target: "_contracts/dev.mdbase.reader.source.md" },
-  { kind: "type", mode: "seed", source: "types/writer-manuscript.md", target: "_types/writer-manuscript.md" },
+  {
+    kind: "type",
+    mode: "seed",
+    source: "types/writer-manuscript.md",
+    target: "_types/writer-manuscript.md",
+    upgradeFrom: ["baselines/1.0.0-beta.3/types/writer-manuscript.md"],
+  },
   {
     kind: "type",
     mode: "seed",
@@ -52,6 +75,9 @@ export const packResources = [
     ],
   },
 ];
+
+/** Earlier contract versions the pack keeps for collections whose types still implement them. */
+export const RETAINED_CONTRACTS = new Set(["contracts/dev.mdbase.writer.manuscript.md"]);
 
 /** The published comment pack: `{ manifest, resources, provides }`, as mdbase contracts builds it. */
 export const COMMENT_PACK = "packs/mdbase.comment-1.0.1.json";
@@ -76,8 +102,9 @@ export async function buildWriterManifest({ origin = "https://writer.mdbase.dev"
       };
     }),
   );
+  // The pack provides, and the app requires, each contract's newest version.
   const contracts = resources
-    .filter((r) => r.kind === "contract")
+    .filter((r) => r.kind === "contract" && !RETAINED_CONTRACTS.has(r.source))
     .map((r) => {
       const contract = parseFrontmatter(r.document);
       return { id: contract.id, version: contract.version, digest: r.contractDigest };
@@ -108,8 +135,8 @@ export async function buildWriterManifest({ origin = "https://writer.mdbase.dev"
         contract_version: 2,
         required: ["collection.read", "records.create", "records.edit", "records.delete"],
       },
-      // Add is requested only at image insertion through SDK incremental consent.
-      // Native upload stays disabled until that public capability is available.
+      // Add is requested through SDK incremental consent, in the gesture that
+      // adds an image or imports a Quarto project.
       // Next accounts approve each record capability together with its file
       // actions, so editing and deleting records also declare replace, move and delete.
       files: { required: ["list", "read", "replace", "move", "delete"], optional: ["add"], scope: { kind: "collection" } },

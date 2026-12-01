@@ -1,6 +1,6 @@
 import type { DescribeResult, JsonValue, JsonObject } from "@mdbase-dev/sdk";
 import manifest from "../generated/mdbase-app.json";
-import { annotationContracts, CollectionSchema, domainContract, unavailableTypeMessage, type Domain, type WriterSchemaDescription } from "./collection.js";
+import { annotationContracts, CollectionSchema, manuscriptContracts, domainContract, unavailableTypeMessage, type Domain, type WriterSchemaDescription } from "./collection.js";
 import type { UnavailableType } from "./types.js";
 
 const DOMAINS: readonly Domain[] = ["manuscript", "source", "annotation", "comment", "person"];
@@ -59,6 +59,7 @@ export function nativeWriterSchema(catalog: DescribeResult): CollectionSchema {
   }
   // Versions Writer reads for each contract, newest first.
   const supported = new Map<string, readonly string[]>([...required.map(contract => [contract.id, [contract.version]] as const),
+    [manuscriptContracts[0].id, manuscriptContracts.map(contract => contract.version)],
     [annotationContracts[0].id, annotationContracts.map(contract => contract.version)], ["mdbase.person", ["2.0.0"]]]);
   // An error-level issue on one of Writer's own type definitions makes only
   // that type unavailable. Issues elsewhere never hide Writer's records.

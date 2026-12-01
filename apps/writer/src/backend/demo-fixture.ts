@@ -7,7 +7,7 @@ import { NativeWriterBackend } from "./native.js";
 import { numberedPath, ok, type WriterBackend } from "./types.js";
 
 const definitions: readonly [Domain, string, readonly string[]][] = [
-  ["manuscript", "writer-manuscript", ["title", "template", "csl", "authors", "abstract", "date", "lang"]],
+  ["manuscript", "writer-manuscript", ["title", "subtitle", "author", "affiliations", "authors", "abstract", "date", "keywords", "lang", "csl", "bibliography", "nocite", "template", "number-sections", "toc", "lof", "lot"]],
   ["source", "reader-source", ["title", "csl"]],
   ["annotation", "reader-annotation", ["source", "locator"]],
   ["comment", "comment", ["document", "motivation", "status", "created_at", "created_by", "in_reply_to", "target", "suggestion", "resolved_at", "resolved_by", "modified_at", "deleted_at"]],
