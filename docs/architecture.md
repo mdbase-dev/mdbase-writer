@@ -218,7 +218,7 @@ perf harness in `apps/writer/scripts/perf/`.
   extensions) needs the optional `files:add` permission, asked for with the
   SDK's `requestAccess` in the click that adds them. When the person refuses,
   import lists the files to copy in. The Connect consent window has not been
-  exercised outside LAB.
+  exercised outside LAB. Figure uploads track their insertion point through edits in the originating editor. Once that editor closes, Writer reports the stored path and the intended chapter.
 - typst.ts 0.7.0 quirks worked around here: `renderToSvg` caches by container
   width and needs `window.typstProcessSvg`; `world.compile`/`world.vector`
   return nothing for `diagnostics: "none"`.

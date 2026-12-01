@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WriterShell } from "../App.js";
 import { createDemoApp, demoRecord, DemoWriterBackend } from "../backend/demo-fixture.js";
-import { fail } from "../backend/types.js";
+import { fail, ok } from "../backend/types.js";
 import { render } from "../test/render.js";
 import type { ManuscriptWorkspace } from "../workspace/workspace.js";
 import { ConnectionNoticeContext, useConnectionNotice } from "./connection-notice.js";
@@ -289,4 +290,43 @@ it.each([17, 1301])("announces offline recovery and preserves both versions acro
   press(within(screen.getByRole("dialog")).getByRole("button", { name: "Use collection version" }));
   await waitFor(() => expect(workspace.getSnapshot().records.get(chapter)?.snapshot).toMatchObject({ state: "saved", body: remote }));
   expect(screen.queryByRole("button", { name: "Compare versions" })).toBeNull();
+});
+
+it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its originating chapter (%s)", async navigation => {
+  const { collection, workspace } = await openWriter();
+  const sidebar = within(screen.getByRole("complementary", { name: "Manuscript sidebar" }));
+  press(await sidebar.findByRole("button", { name: /Opening chapter/ }));
+  const content = await screen.findByRole("textbox", { name: `Markdown for ${chapter}` });
+  const view = EditorView.findFromDOM(content)!;
+  act(() => view.dispatch({ selection: { anchor: originalChapter.indexOf("Original") } }));
+  const before = workspace.getSnapshot().records.get(main)!.snapshot.body;
+  let finish!: () => void;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  const write = vi.spyOn(collection, "writeFile").mockImplementation(async path => {
+    await gate;
+    return ok(path);
+  });
+  const input = document.querySelector<HTMLInputElement>('input[type=file][accept^="image/png"]')!;
+  const file = new File([new Uint8Array([1])], "sketch.png", { type: "image/png" });
+  const files = navigation === "stay" ? [file] : [file, new File([file], "map.png", { type: file.type })];
+  fireEvent.change(input, { target: { files } });
+  await waitFor(() => expect(write).toHaveBeenCalledOnce());
+  if (navigation === "stay") {
+    act(() => view.dispatch({ changes: { from: 0, insert: "Preface\n\n" }, selection: { anchor: 0 } }));
+  } else {
+    press(sidebar.getByRole("button", { name: /^First manuscript/ }));
+    await screen.findByRole("textbox", { name: `Markdown for ${main}` });
+  }
+  await act(async () => { finish(); });
+  expect(workspace.getSnapshot().records.get(main)!.snapshot.body).toBe(before);
+  const body = workspace.getSnapshot().records.get(chapter)!.snapshot.body;
+  if (navigation === "switch") {
+    expect(body).toBe(originalChapter);
+    const notice = screen.getByRole("alert").textContent;
+    expect(notice).toContain("figures/sketch.png");
+    expect(notice).toContain("figures/map.png");
+    expect(notice).toContain(chapter);
+  } else {
+    expect(body).toBe("Preface\n\n# Opening chapter\n\n![Caption](figures/sketch.png){#fig-sketch}\n\nOriginal text.\n");
+  }
 });
