@@ -855,12 +855,12 @@ export class NativeWriterBackend implements WriterBackend {
       const target = await this.availableFilePath(path);
       try {
         const upload = await this.connection.files.upload(target, bytes, {signal: this.signal}); this.check();
-        await upload.confirmed; this.check();
+        const file = await this.connection.files.settle(upload, {signal: this.signal}); this.check();
+        return file.path;
       } catch (error) {
         if (isMdbaseError(error) && error.code === "forbidden") throw new OperationMessage(t`Writer is not allowed to add files to this collection.`);
         throw error;
       }
-      return target;
     });
   }
   private async availableFilePath(path: string): Promise<string> {
