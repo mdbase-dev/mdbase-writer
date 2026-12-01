@@ -12,7 +12,8 @@ import { isMdbaseError, type JsonObject } from "@mdbase-dev/sdk";
 import { ManuscriptAssembler, translateRecord, type WriterRecord, type AssemblyInput, type AssemblyInspection } from "@mdbase-writer/core";
 import { materialize } from "@mdbase-writer/core/materialize";
 import { quartoProject, type QuartoProjectOptions } from "@mdbase-writer/core/quarto-project";
-import { isAnnotation } from "@mdbase-writer/core/annotations";
+import { annotationQuoteBody } from "@mdbase-writer/core/annotation-body";
+import { ANNOTATION_TYPE, isAnnotation } from "@mdbase-writer/core/annotations";
 import { IMAGE_EXTENSION, PathIndex, pathIndex, resolveLinkTarget, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
 import { STYLES } from "@mdbase-writer/core/styles";
 
@@ -119,7 +120,7 @@ export class ManuscriptWorkspace {
   private readonly retryTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly leases = new Map<string, { lease: RecordLease; unsubscribe: () => void }>();
   private readonly opening = new Map<string, Promise<boolean>>();
-  private readonly sent = new Map<string, { body: string; frontmatter: string; deleted: boolean }>();
+  private readonly assemblyRecords = new Map<string, WriterRecord>();
   /** One intent per unconfirmed comment (by its content): a retry after a lost reply re-sends it, so it lands once. */
   private readonly commentIntents = new Map<string, string>();
   private readonly translations = new Map<string, { body: string; translated: ReturnType<typeof translateRecord> }>();
@@ -281,7 +282,7 @@ export class ManuscriptWorkspace {
       if (!index.ok) return this.update({ indexLoad: failedLoad(index) });
       this.update({ ...(index.value.recordPaths !== this.current.recordPaths ? { recordPaths: index.value.recordPaths } : {}), ...(index.value.filePaths !== this.current.filePaths ? { filePaths: index.value.filePaths } : {}), indexLoad: READY });
       this.sendCollection();
-      for (const [path, view] of this.current.records) this.openEmbeds(path, view.snapshot.body);
+      for (const record of this.assemblyRecords.values()) this.openEmbeds(record.path, record.body);
     } catch (error) { if (generation === this.metadataGeneration && recordPaths === this.current.recordPaths && filePaths === this.current.filePaths) this.update({ indexLoad: failedLoad(indexProblem(error)) }); }
   }
 
@@ -364,7 +365,7 @@ export class ManuscriptWorkspace {
       this.workerAnnotationPaths = new Set(); this.workerSourceKeys = new Map();
       client.send({ type: "collection", recordPaths: this.current.recordPaths, filePaths: this.current.filePaths });
       client.send({ type: "main", path: this.main });
-      client.send({ type: "records", upsert: this.writerRecords() });
+      client.send({ type: "records", upsert: [...this.assemblyRecords.values()] });
       this.sendQuotations();
       this.sendAssets([...this.assetBytes]);
     } catch (error) {
@@ -393,10 +394,6 @@ export class ManuscriptWorkspace {
 
   canonicalFields(frontmatter: JsonObject, types: readonly string[]): JsonObject {
     return manuscriptFrontmatter(frontmatter, this.fieldsFor(types));
-  }
-
-  private writerRecords(): WriterRecord[] {
-    return [...this.current.records].filter(([, view]) => view.snapshot.state !== "deleted").map(([path, view]) => ({ path, body: view.snapshot.body, frontmatter: view.snapshot.frontmatter }));
   }
 
   private peopleCheckedAt = 0;
@@ -438,13 +435,19 @@ export class ManuscriptWorkspace {
       const paths = new Set(annotations.value);
       const changed = paths.size !== this.current.annotationPaths.size || [...paths].some((p) => !this.current.annotationPaths.has(p));
       this.update({ annotationPaths: paths, annotationVersion: this.current.annotationVersion + Number(changed), annotationsLoad: READY });
-      // Custom annotation sessions need the same canonical fields as per-source reads.
-      for (const [path, { lease }] of this.leases) this.onSession(path, lease.session.getSnapshot());
-      this.sendQuotations();
     } catch (error) {
       if (generation !== this.metadataGeneration || annotationGeneration !== this.annotationGeneration) return;
       this.update({ annotationsLoad: failedLoad(indexProblem(error)) });
+    } finally {
+      if (!this.disposed && generation === this.metadataGeneration && annotationGeneration === this.annotationGeneration) {
+        this.refreshEmbedRecords();
+        this.sendQuotations();
+      }
     }
+  }
+
+  private refreshEmbedRecords(): void {
+    for (const [path, { lease }] of this.leases) this.onSession(path, lease.session.getSnapshot());
   }
 
   private sendCollection(): void {
@@ -539,35 +542,43 @@ export class ManuscriptWorkspace {
     await mapConcurrent([...this.current.recordProblems.keys()], 4, (path) => this.open(path));
   }
 
-  private annotationFields(path: string, raw: SessionSnapshot): Readonly<Record<string, string>> {
-    const type = raw.frontmatter["type"];
-    return this.backend.annotationFields?.(path, [...raw.record.types, ...(typeof type === "string" ? [type] : [])]) ?? {};
+  /** Project once before a session body enters either the compile worker or an export. */
+  private assemblyRecord(path: string, snapshot: SessionSnapshot, annotationFields: Readonly<Record<string, string>> | null | undefined): WriterRecord {
+    const record = { path, body: snapshot.body, frontmatter: snapshot.frontmatter };
+    const quotation = Boolean(annotationFields?.["source"]) || snapshot.record.types.includes(ANNOTATION_TYPE) || isAnnotation(record, this.current.annotationPaths);
+    // A backend without schema information can classify other embeds only after discovery.
+    const unknown = annotationFields === undefined && path !== this.main && !quotation && this.current.annotationsLoad.phase !== "ready";
+    if (annotationFields === null || unknown) return { path, body: "", frontmatter: {}, annotation: "unavailable" };
+    return quotation ? { ...record, body: annotationQuoteBody(record.body), annotation: "quotation" } : record;
   }
 
   private onSession(path: string, raw: SessionSnapshot): void {
     if (this.disposed) return;
     const localSaved = this.persistDraft(path, raw);
-    const annotationFields = this.annotationFields(path, raw);
-    const annotation = raw.state !== "deleted" && annotationFields["source"] && !this.current.annotationPaths.has(path) ? { annotationPaths: new Set([...this.current.annotationPaths, path]) } : {};
+    const annotationFields = this.backend.annotationFields?.(path, raw.record.types, raw.frontmatter);
+    const annotation = raw.state !== "deleted" && annotationFields?.["source"] && !this.current.annotationPaths.has(path) ? { annotationPaths: new Set([...this.current.annotationPaths, path]) } : {};
     const snapshot = { ...raw, frontmatter: manuscriptFrontmatter(raw.frontmatter, { ...annotationFields, ...this.fieldsFor(raw.record.types) }) };
     const records = new Map(this.current.records);
     records.set(path, { path, snapshot, localSaved });
     // Forward only content changes; save-state transitions don't need a compile.
-    const prior = this.sent.get(path);
-    const frontmatter = JSON.stringify(snapshot.frontmatter);
+    const prior = this.assemblyRecords.get(path);
+    const record = this.assemblyRecord(path, snapshot, annotationFields);
     const deleted = snapshot.state === "deleted";
-    if (prior?.body === snapshot.body && prior.frontmatter === frontmatter && prior.deleted === deleted) {
+    const unchanged = prior?.body === record.body && prior.annotation === record.annotation
+      && JSON.stringify(prior.frontmatter) === JSON.stringify(record.frontmatter);
+    if (deleted ? !prior : unchanged) {
       this.update({ records, ...annotation });
       if (annotation.annotationPaths) this.sendQuotations();
       return;
     }
-    this.sent.set(path, { body: snapshot.body, frontmatter, deleted });
+    if (deleted) this.assemblyRecords.delete(path);
+    else this.assemblyRecords.set(path, record);
     // One update per edit: each re-renders the whole workspace.
     this.update({ records, ...annotation, compiling: !this.current.previewProblem });
-    if (this.previewInitialized) this.compile.send(snapshot.state === "deleted" ? { type: "records", upsert: [], remove: [path] } : { type: "records", upsert: [{ path, body: snapshot.body, frontmatter: snapshot.frontmatter }] });
+    if (this.previewInitialized) this.compile.send(snapshot.state === "deleted" ? { type: "records", upsert: [], remove: [path] } : { type: "records", upsert: [record] });
     if (annotation.annotationPaths) this.sendQuotations();
     // Opening chapters must not depend on a healthy compiler or renderer.
-    this.openEmbeds(path, snapshot.body);
+    this.openEmbeds(path, record.body);
     if (this.current.phase === "ready" && this.commentsScope !== this.readingOrder().join("\u0000")) {
       clearTimeout(this.commentsTimer);
       this.commentsTimer = setTimeout(() => void this.loadComments(), 50);
@@ -788,7 +799,7 @@ export class ManuscriptWorkspace {
     if (delta.index || delta.library) this.update({ ...(delta.index ? { ...(indexChanged ? { recordPaths: delta.index.recordPaths, filePaths: delta.index.filePaths } : {}), indexLoad: READY } : {}), ...(delta.library ? { library: delta.library, libraryLoad: READY } : {}) });
     if (indexChanged) {
       this.sendCollection();
-      for (const [path, view] of this.current.records) this.openEmbeds(path, view.snapshot.body);
+      for (const record of this.assemblyRecords.values()) this.openEmbeds(record.path, record.body);
     }
     if (delta.library) { this.sendLibrary(); this.sendQuotations(); }
     if (delta.annotations) {
@@ -833,6 +844,7 @@ export class ManuscriptWorkspace {
   }
 
   private async refreshCollection(): Promise<void> {
+    this.refreshEmbedRecords();
     this.loadMetadata(true);
     void this.loadComments();
     await Promise.all([this.metadataJobs.indexLoad, this.metadataJobs.libraryLoad]);
@@ -849,8 +861,8 @@ export class ManuscriptWorkspace {
 
   /** Whether a record is a Reader annotation (embedded, a quotation). */
   isQuotation(path: string): boolean {
-    const view = this.current.records.get(path);
-    return this.current.annotationPaths.has(path) || Boolean(view && isAnnotation({ path, body: view.snapshot.body, frontmatter: view.snapshot.frontmatter }));
+    // An unreadable embed is withheld from output. Its chapter slot still belongs to the editor.
+    return this.current.annotationPaths.has(path) || this.assemblyRecords.get(path)?.annotation === "quotation";
   }
 
   /** Whether an embed in the manuscript is a chapter (not a quotation). */
@@ -1176,7 +1188,7 @@ export class ManuscriptWorkspace {
       check();
       const snap = this.current;
       const input: AssemblyInput = {
-        main: this.main, records: new Map(this.writerRecords().map((record) => [record.path, record])),
+        main: this.main, records: new Map(this.assemblyRecords),
         recordPaths: snap.recordIndex, filePaths: snap.fileIndex,
         library: new Map(snap.library.map((entry) => [entry.key, entry.item])), styles, locales,
         texts: new Map(this.texts), annotationPaths: snap.annotationPaths, sourceKeys: sourceKeys(snap.library),

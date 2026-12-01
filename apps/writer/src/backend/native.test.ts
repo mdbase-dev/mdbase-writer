@@ -480,6 +480,19 @@ describe("native Writer domain backend", () => {
     expect(await h.backend.comments()).toMatchObject({ok: false, message: expect.stringContaining("native-comment")});
     expect(await h.backend.createComment({document: "manuscripts/original.md", text: "Hi"})).toMatchObject({ok: false, message: expect.stringContaining("native-comment")});
   });
+  it("recognizes an unavailable annotation by the collection's explicit type key", async () => {
+    const h = await fixture();
+    const contract = annotationContracts[0];
+    h.description.settings = { explicit_type_keys: ["kind"] };
+    h.description.contracts.push({ ...contract, path: "_contracts/highlight.md", digest: "3".repeat(64), contractType: "record", implementedBy: ["extract"] });
+    h.description.types.push({ name: "extract", path: "_types/extract.md", implements: [{ contract: contract.id, version: contract.version, fields: { source: "reading" } }] });
+    h.description.issues.push({ code: "type_invalid", severity: "error", message: "Unavailable definition", details: { path: "_types/extract.md" } });
+    expect((await h.backend.index()).ok).toBe(true);
+    expect(h.backend.annotationFields("a.md", [], { kind: ["Extract"] })).toBeNull();
+    expect(h.backend.annotationFields("a.md", [], { kind: "unresolved" })).toBeNull();
+    expect(h.backend.annotationFields("a.md", [], {})).toEqual({});
+  });
+
   it("an error in the manuscript type leaves notes and sources usable", async () => {
     const h = await fixture();
     h.description.issues.push({code: "type_invalid", severity: "error", message: "Bad manuscript type", details: {path: "_types/native-manuscript.md"}});

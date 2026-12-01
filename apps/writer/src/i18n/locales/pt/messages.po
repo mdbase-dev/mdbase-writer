@@ -2823,6 +2823,10 @@ msgstr "O Writer não conseguiu acessar a coleção. Verifique sua conexão e te
 msgid "Writer could not read this zip file. Choose a zip file of a Quarto project."
 msgstr "O Writer não conseguiu ler este arquivo zip. Escolha o arquivo zip de um projeto Quarto."
 
+#: src/i18n/diagnostics.ts
+msgid "Writer could not verify the type of {value} and left out the embed."
+msgstr "O Writer não conseguiu verificar o tipo de {value} e omitiu a incorporação."
+
 #. placeholder {0}: missing.join(", ")
 #: src/workspace/import-quarto.ts
 msgid "Writer did not add these files to the collection; copy them in from the project: {0}"

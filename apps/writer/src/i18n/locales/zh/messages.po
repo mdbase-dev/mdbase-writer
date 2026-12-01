@@ -2823,6 +2823,10 @@ msgstr "Writer 无法连接到此集合。请检查网络连接并重试。"
 msgid "Writer could not read this zip file. Choose a zip file of a Quarto project."
 msgstr "Writer 无法读取此 zip 文件。请选择 Quarto 项目的 zip 文件。"
 
+#: src/i18n/diagnostics.ts
+msgid "Writer could not verify the type of {value} and left out the embed."
+msgstr "Writer 无法确认 {value} 的类型，已略过此嵌入内容。"
+
 #. placeholder {0}: missing.join(", ")
 #: src/workspace/import-quarto.ts
 msgid "Writer did not add these files to the collection; copy them in from the project: {0}"
