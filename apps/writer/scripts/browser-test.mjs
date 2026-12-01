@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 
 import { chromium } from "playwright";
+import { expect } from "playwright/test";
 
 const base = process.argv[2] ?? process.env.BASE ?? "http://127.0.0.1:5320/";
 const executablePath = process.env.CHROME;
@@ -590,8 +591,12 @@ async function clickSourceInPreview(mark) {
     const heightPt = Number(element.style.aspectRatio.split("/")[1]);
     return { x: element.clientWidth / 2, y: ((top + 1) / heightPt) * element.clientHeight };
   }, mark.top);
-  await sheet.hover({ position });
-  assert.equal(await canvas.getAttribute("title"), "Show in Sources");
+  // Cursor-follow scrolling can move the passage under a stationary pointer.
+  // Re-aim the real hover until the canvas confirms the hit before clicking.
+  await expect.poll(async () => {
+    await sheet.hover({ position });
+    return canvas.getAttribute("title");
+  }, { timeout: 5_000 }).toBe("Show in Sources");
   await sheet.click({ position });
 }
 
