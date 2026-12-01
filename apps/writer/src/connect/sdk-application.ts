@@ -1,4 +1,4 @@
-import { createMdbase, type Mdbase, type MdbaseApplicationDeclaration } from "@mdbase-dev/sdk";
+import { createMdbase, type Mdbase } from "@mdbase-dev/sdk";
 import manifest from "../generated/mdbase-app.json";
 
 /** The explicit build environments that select the native SDK entry. */
@@ -49,16 +49,6 @@ export function selectWriterBuildEnvironment(
   return { environment, origin };
 }
 
-/** TODO(mdbase-next PR #941): the pinned SDK archive (0ecbef41) types — and at
- * runtime admits — only "lab" | "production" | "local". PR #941 adds
- * "staging" to the SDK's application packaging. This adapter is the one place
- * that gap is bridged; remove it when Writer repins to the per-environment
- * staging/production SDK archives. Until then a staging build constructs
- * nothing against staging trust: the pinned SDK refuses it. */
-function sdkEnvironment(environment: WriterBuildEnvironment): MdbaseApplicationDeclaration["environment"] {
-  return environment as MdbaseApplicationDeclaration["environment"];
-}
-
 /** App declaration only. The logical manifest ID is not a registration receipt;
  * SDK registration resolves the genuine native binding. An explicit registered
  * ID, when supplied, must match that binding. No app runtime/storage callbacks. */
@@ -67,7 +57,7 @@ export function createWriterMdbase(input: {
   environment: WriterBuildEnvironment;
 }): Mdbase {
   return createMdbase({ id: input.registeredApplicationId ?? manifest.id, name: manifest.name,
-    origin: new URL(manifest.homepage).origin, environment: sdkEnvironment(input.environment), manifest },
+    origin: new URL(manifest.homepage).origin, environment: input.environment, manifest },
   {readiness: {typeIssues: "degrade"}});
 }
 

@@ -16,6 +16,8 @@ pnpm check               # typecheck and tests (core, app, manifest)
 pnpm build:production    # or: pnpm --filter @mdbase-writer/app build:staging | build:lab
 ```
 
+The SDK application declaration type checks Writer’s complete set of build environments, including staging.
+
 A Writer build must name its environment (`VITE_MDBASE_ENV=lab|staging|production`); plain
 `pnpm build` refuses rather than default to production. Each SDK original packages exactly one
 environment's Connect trust, so the lab, staging and production originals are installed side by
