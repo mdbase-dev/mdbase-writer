@@ -70,9 +70,13 @@
 - **Images** are collection files, referenced relative to the record
   (`![Caption](figures/plot.png){#fig-plot}`) or by wikilink (`![[plot.png]]`).
 
-The manifest declares capability groups `collection.read`, `records.create`
-and `records.edit` (v2) and file `list`/`read`. The writer never deletes or
-renames records.
+Writer opens real Connect collections in production. Its manifest declares the
+following collection access, including permission to delete a document after
+confirmation.
+
+- Required capability groups (v2): `collection.read`, `records.create`, `records.edit`, `records.delete`.
+- Required file actions: `list`, `read`, `replace`, `move`, `delete`.
+- Optional file actions: `add`, requested when inserting an image or importing project files.
 
 ## Pipeline
 
@@ -203,7 +207,6 @@ perf harness in `apps/writer/scripts/perf/`.
 
 ## Known limits
 
-- Not yet run against a real Connect collection (see the README).
 - Deleting a citation, or adding a footnote before existing citations, still
   rebuilds citeproc (about 1 s at 1,000 clusters); inserting or changing a
   citation is incremental.

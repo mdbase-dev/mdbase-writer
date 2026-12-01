@@ -38,6 +38,20 @@ test("the manifest declares exactly the contracts its pack provides", async () =
   assert.deepEqual(manifest.requirements.capabilities.required, ["collection.read", "records.create", "records.edit", "records.delete"]);
 });
 
+test("the architecture guide lists the current required and optional permissions", async () => {
+  const { requirements } = await buildWriterManifest();
+  const lines = readFileSync(resolve(root, "../../docs/architecture.md"), "utf8").split("\n");
+  for (const [label, expected] of [
+    ["Required capability groups (v2)", requirements.capabilities.required],
+    ["Required file actions", requirements.files.required],
+    ["Optional file actions", requirements.files.optional],
+  ]) {
+    const line = lines.find(line => line.startsWith(`- ${label}:`));
+    assert.ok(line, `Missing ${label} in the architecture guide`);
+    assert.deepEqual(Array.from(line.matchAll(/`([^`]+)`/g), match => match[1]), expected);
+  }
+});
+
 const publishedCommentPack = resolve(root, "../../../mdbase-contracts/dist", COMMENT_PACK.replace("packs/mdbase.comment-", "packs/mdbase.comment/"));
 
 test("the comment pack is byte-identical to the one mdbase contracts publishes", { skip: !existsSync(publishedCommentPack) }, () => {
