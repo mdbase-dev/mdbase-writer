@@ -110,10 +110,37 @@ function documentSettings(meta: ManuscriptMeta, frontmatter: Readonly<Record<str
 const yaml = (value: unknown) => yamlStringify(value, { lineWidth: 0 }).trimEnd();
 const frontmatter = (value: Record<string, unknown>) => `---\n${yaml(value)}\n---\n\n`;
 
+/** Chapters and nested includes share the project root. The book owns index.qmd. */
+class ProjectDocumentNames {
+  private readonly used = new Set<string>();
+  private readonly includes = new Map<string, string>();
+
+  constructor(book: boolean) {
+    if (book) this.used.add("index.qmd");
+  }
+
+  allocate(path: string, included = false): string {
+    const preferred = qmdName(path, included);
+    let name = preferred;
+    for (let n = 2; this.used.has(name.toLowerCase()); n++) name = preferred.replace(/\.qmd$/, `-${n}.qmd`);
+    this.used.add(name.toLowerCase());
+    return name;
+  }
+
+  readonly includeName = (path: string): string => {
+    const existing = this.includes.get(path);
+    if (existing) return existing;
+    const name = this.allocate(path, true);
+    this.includes.set(path, name);
+    return name;
+  };
+}
+
 export function quartoProject(input: MaterializeInput, options: QuartoProjectOptions = {}): QuartoProject {
   const { meta, library } = manuscriptSettings(input);
   const book = meta.template === "thesis";
-  const expander = createExpander({ ...input, library }, { files: book || Boolean(options.includes) });
+  const names = new ProjectDocumentNames(book);
+  const expander = createExpander({ ...input, library }, { files: book || Boolean(options.includes), includeName: names.includeName });
   const problems = expander.problems;
   const files = new Map<string, string>();
   const layout = layoutFiles(input, meta, problems);
@@ -135,7 +162,7 @@ export function quartoProject(input: MaterializeInput, options: QuartoProjectOpt
 
   let main: string;
   if (book) {
-    const chapters = bookChapters(input, expander);
+    const chapters = bookChapters(input, expander, names);
     for (const [name, text] of chapters.files) files.set(name, text);
     files.set("_quarto.yml", `${yaml({
       project: { type: "book" },
@@ -177,7 +204,7 @@ function dateValue(value: unknown): unknown {
  * file), followed by any text up to the next embed. A chapter whose first
  * heading is `{.appendix}` and every one after it are appendices.
  */
-function bookChapters(input: MaterializeInput, expander: ReturnType<typeof createExpander>) {
+function bookChapters(input: MaterializeInput, expander: ReturnType<typeof createExpander>, names: ProjectDocumentNames) {
   const main = input.records.get(input.main);
   const body = main?.body ?? "";
   const tree = exportMarkdownParser.parse(body);
@@ -202,7 +229,7 @@ function bookChapters(input: MaterializeInput, expander: ReturnType<typeof creat
   // Each piece of the main record is expanded as the main record's text (its links resolve from there).
   const expandText = (text: string) => {
     const record = { path: input.main, body: text, frontmatter: {} };
-    const sub = createExpander({ ...input, records: new Map([...input.records, [input.main, record]]) }, { files: true });
+    const sub = createExpander({ ...input, records: new Map([...input.records, [input.main, record]]) }, { files: true, includeName: names.includeName });
     const out = sub.expand(input.main, []);
     for (const [k, v] of sub.media) expander.media.set(k, v);
     for (const k of sub.cited) expander.cited.add(k);
@@ -220,7 +247,7 @@ function bookChapters(input: MaterializeInput, expander: ReturnType<typeof creat
     const path = segment.embed as string;
     const chapter = expander.expand(path, [input.main]).trim();
     const after = expandText(segment.text);
-    const name = !opening && i === 0 ? "index.qmd" : qmdName(path);
+    const name = !opening && i === 0 ? "index.qmd" : names.allocate(path);
     files.set(name, `${chapter}${after ? `\n\n${after}` : ""}\n`);
     if (/^#\s[^\n]*\{[^}]*\.appendix/m.test(chapter.split("\n").find((l) => l.startsWith("# ")) ?? "")) inAppendix = true;
     (inAppendix ? appendices : chapters).push(name);
