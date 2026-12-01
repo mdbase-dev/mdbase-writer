@@ -349,6 +349,10 @@ msgstr "APA, 7-е издание"
 msgid "appearance dark light"
 msgstr "внешний вид тёмная светлая"
 
+#: src/backend/native.ts
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "Подтвердите доступ к этой частной коллекции ещё раз, чтобы Writer мог добавлять изображения, и повторите попытку."
+
 #: src/ui/names.ts
 msgid "Article"
 msgstr "Статья"
@@ -938,10 +942,6 @@ msgstr "Рисунки должны быть изображениями PNG, JPE
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "Рисунки рядом"
-
-#: src/backend/native.ts
-msgid "Approve this Private collection again to allow Writer to add images, then try again."
-msgstr "Подтвердите доступ к этой частной коллекции ещё раз, чтобы Writer мог добавлять изображения, и повторите попытку."
 
 #: src/ui/Home.tsx
 msgid "File access was cancelled. Choose the project again to import it."

@@ -349,6 +349,10 @@ msgstr "APA 제7판"
 msgid "appearance dark light"
 msgstr "모양 어둡게 밝게"
 
+#: src/backend/native.ts
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "Writer에서 이미지를 추가할 수 있도록 이 비공개 컬렉션을 다시 승인한 후 다시 시도하세요."
+
 #: src/ui/names.ts
 msgid "Article"
 msgstr "논문"
@@ -938,10 +942,6 @@ msgstr "그림은 PNG, JPEG, GIF, SVG 또는 WebP 이미지여야 합니다."
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "나란히 놓인 그림"
-
-#: src/backend/native.ts
-msgid "Approve this Private collection again to allow Writer to add images, then try again."
-msgstr "Writer에서 이미지를 추가할 수 있도록 이 비공개 컬렉션을 다시 승인한 후 다시 시도하세요."
 
 #: src/ui/Home.tsx
 msgid "File access was cancelled. Choose the project again to import it."

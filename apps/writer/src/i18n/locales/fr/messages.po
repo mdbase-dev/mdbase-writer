@@ -349,6 +349,10 @@ msgstr "APA, 7e édition"
 msgid "appearance dark light"
 msgstr "apparence sombre claire"
 
+#: src/backend/native.ts
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "Autorisez de nouveau cette collection privée pour permettre à Writer d’ajouter des images, puis réessayez."
+
 #: src/ui/names.ts
 msgid "Article"
 msgstr "Article"
@@ -938,10 +942,6 @@ msgstr "Les figures doivent être des images PNG, JPEG, GIF, SVG ou WebP."
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "Figures côte à côte"
-
-#: src/backend/native.ts
-msgid "Approve this Private collection again to allow Writer to add images, then try again."
-msgstr "Autorisez de nouveau cette collection privée pour permettre à Writer d’ajouter des images, puis réessayez."
 
 #: src/ui/Home.tsx
 msgid "File access was cancelled. Choose the project again to import it."

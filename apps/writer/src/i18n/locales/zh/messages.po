@@ -349,6 +349,10 @@ msgstr "APA 第 7 版"
 msgid "appearance dark light"
 msgstr "外观 深色 浅色"
 
+#: src/backend/native.ts
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "请重新批准此私有集合，允许 Writer 添加图片，然后重试。"
+
 #: src/ui/names.ts
 msgid "Article"
 msgstr "文章"
@@ -938,10 +942,6 @@ msgstr "插图必须使用 PNG、JPEG、GIF、SVG 或 WebP 图片。"
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "并排图片"
-
-#: src/backend/native.ts
-msgid "Approve this Private collection again to allow Writer to add images, then try again."
-msgstr "请重新批准此私有集合，允许 Writer 添加图片，然后重试。"
 
 #: src/ui/Home.tsx
 msgid "File access was cancelled. Choose the project again to import it."
