@@ -6,6 +6,8 @@ export type Frontmatter = Readonly<Record<string, unknown>>;
 
 export interface WriterRecord {
   readonly path: string;
+  /** Set on assembly inputs whose body is restricted to the quotation, or omitted. */
+  readonly annotation?: "quotation" | "unavailable";
   readonly body: string;
   readonly frontmatter: Frontmatter;
 }

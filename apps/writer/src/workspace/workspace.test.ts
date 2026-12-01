@@ -4,6 +4,9 @@ import { MdbaseClient, MdbaseError } from "@mdbase-dev/sdk";
 import { splitFrontmatter } from "@mdbase-writer/core/records";
 import { parseBibliography } from "@mdbase-writer/core/bibliography";
 import { unzip } from "../export/unzip.js";
+import { createDemoApp, demoContracts, demoRecord } from "../backend/demo-fixture.js";
+import { NativeWriterBackend } from "../backend/native.js";
+import { toDocx } from "../export/pandoc.js";
 import { NextWriterRecords } from "../backend/next-records.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, ok, type CollectionDelta, type WriterBackend } from "../backend/types.js";
@@ -649,10 +652,15 @@ describe("workspace reliability", () => {
     await workspace.retryMetadata();
     expect(workspace.getSnapshot().annotationsLoad).toEqual({ phase: "failed", problem: "Temporary annotation failure" });
     expect(workspace.getSnapshot().previewProblem).toBeUndefined();
-    expect((await workspace.exportBundle()).problems.join("\n")).toContain("Temporary annotation failure");
+    const incomplete = await workspace.exportBundle();
+    expect(incomplete.problems.join("\n")).toContain("Temporary annotation failure");
+    expect(incomplete.problems.join("\n")).toContain("could not verify the type of chapters/one.md");
+    expect(new TextDecoder().decode(incomplete.bytes)).not.toContain("Complete text.");
     await workspace.retryMetadata();
     expect(workspace.getSnapshot().annotationsLoad.phase).toBe("ready");
-    expect((await workspace.exportBundle()).problems).toEqual([]);
+    const recovered = await workspace.exportBundle();
+    expect(recovered.problems).toEqual([]);
+    expect(new TextDecoder().decode(recovered.bytes)).toContain("Complete text.");
   });
 
   it("normalizes custom embedded annotations without loading unrelated bodies", async () => {
@@ -675,6 +683,14 @@ describe("workspace reliability", () => {
     const bundle = new TextDecoder().decode((await workspace.exportBundle()).bytes);
     expect(bundle).toContain("Quoted evidence.");
     expect(bundle).not.toContain("Private annotation note");
+    await vi.waitFor(() => expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "init" })));
+    workspace.setBody("quotes/custom.md", "> Revised evidence.\nContinued line.\n\nCommentary.");
+    await vi.waitFor(() => {
+      const records = vi.mocked(workspace["compile"].send).mock.calls.flatMap(([message]) =>
+        message.type === "records" ? message.upsert.filter(record => record.path === "quotes/custom.md") : []);
+      expect(records.map(record => record.body)).toEqual(expect.arrayContaining(["> Quoted evidence.", "> Revised evidence.\nContinued line."]));
+      expect(records.every(record => !record.body.includes("note") && !record.body.includes("Commentary"))).toBe(true);
+    });
     expect(backend.annotationsForSource).not.toHaveBeenCalled();
   });
 
@@ -710,6 +726,51 @@ describe("workspace reliability", () => {
     expect(text).toContain("Public quotation");
     expect(text).not.toContain("Private reading note");
     expect(result.problems.join("\n")).toContain("Discovery temporarily unavailable");
+  });
+
+  it("applies the quotation rule across manuscript outputs for an unread Reader format", async () => {
+    const path = "extracts/one.md";
+    const app = await createDemoApp({ name: "Manuscript", contracts: demoContracts.map(contract =>
+      contract.type === "reader-annotation" ? { ...contract, type: "extract", version: "9.0.0" } : contract),
+      records: [
+        demoRecord("main.md", { type: "writer-manuscript", csl: "ieee" }, "# Opening\n\n![[extracts/one]]\n\n![[chapter]]"),
+        demoRecord("chapter.md", {}, "# Chapter\n\nOrdinary passage."),
+        { path, types: ["extract"], frontmatter: { kind: "extract" }, body: "> Sample quotation.\n\nSample commentary." },
+      ] });
+    const connection = app.mdbase.connection(app.client().collection)!;
+    const backend = new NativeWriterBackend(connection, { collectionName: "Manuscript", signal: new AbortController().signal });
+    const workspace = new ManuscriptWorkspace(backend, "main.md");
+    try {
+      await ready(workspace);
+      const check = (text: string, problems: readonly string[]) => {
+        expect(text).toContain("Ordinary passage");
+        expect(text).not.toContain("Sample quotation");
+        expect(text).not.toContain("Sample commentary");
+        expect(problems.join("\n")).toContain(`could not verify the type of ${path}`);
+      };
+      const pdf = await workspace.exportPdf();
+      const [sources] = vi.mocked(workspace["compile"].exportPdf).mock.calls.at(-1)!;
+      check(JSON.stringify(sources), pdf.problems);
+      const word = await workspace.exportDocx();
+      check(vi.mocked(toDocx).mock.calls.at(-1)![0], word.problems);
+      for (const includes of [false, true]) {
+        const article = await workspace.exportBundle(undefined, { includes });
+        check(new TextDecoder().decode(article.bytes), article.problems);
+      }
+      workspace.patchFrontmatter("main.md", { template: "thesis" });
+      const book = await workspace.exportBundle();
+      const text = new TextDecoder().decode(book.bytes);
+      expect(text).toContain("type: book");
+      check(text, book.problems);
+      const sent = vi.mocked(workspace["compile"].send).mock.calls.flatMap(([message]) =>
+        message.type === "records" ? message.upsert.filter(record => record.path === path) : []);
+      expect(sent.length).toBeGreaterThan(0);
+      expect(sent.every(record => record.body === "")).toBe(true);
+    } finally {
+      await workspace.dispose();
+      backend.dispose();
+      await app.close();
+    }
   });
 
   it("normalizes custom fields for the editor and compiler and maps settings back", async () => {

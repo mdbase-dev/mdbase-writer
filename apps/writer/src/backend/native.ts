@@ -689,8 +689,30 @@ export class NativeWriterBackend implements WriterBackend {
   index(): Promise<Result<CollectionIndex>> {return this.safely(async () => (await this.metadata()).store.index, "index");}
   library(): Promise<Result<LibraryEntry[]>> {return this.safely(async () => (await this.metadata()).store.library, "index");}
   annotationPaths(): Promise<Result<readonly string[]>> {return this.safely(async () => [...(await this.metadata()).store.annotations.keys()], "index");}
-  annotationFields(path: string, types: readonly string[] = []): Readonly<Record<string, string>> {
-    return this.cached?.store.annotations.get(path)?.fields ?? this.cachedSchema?.schema.annotationFields(types) ?? {};
+  annotationFields(path: string, types: readonly string[], frontmatter: JsonObject): Readonly<Record<string, string>> | null {
+    if (!this.cachedSchema) return null;
+    const { catalog, schema } = this.cachedSchema;
+    const settings = catalog.settings;
+    const keys = settings && typeof settings === "object" && !Array.isArray(settings) ? settings["explicit_type_keys"] : undefined;
+    const names = new Set(types);
+    // A damaged definition may no longer contribute its declared type to the SDK view.
+    for (const key of Array.isArray(keys) ? keys : ["type", "types"]) {
+      if (typeof key !== "string" || !(key in frontmatter)) continue;
+      const declared = frontmatter[key];
+      const values = Array.isArray(declared) ? declared : [declared];
+      if (!values.length) return null;
+      for (const value of values) {
+        if (typeof value !== "string" || !value.trim()) return null;
+        names.add(value);
+      }
+    }
+    const resolved: string[] = [];
+    for (const name of names) {
+      const definition = catalog.types.find(type => type.name.toLowerCase() === name.toLowerCase());
+      if (!definition || schema.unreadAnnotationTypes.has(definition.name)) return null;
+      resolved.push(definition.name);
+    }
+    return this.cached?.store.annotations.get(path)?.fields ?? schema.annotationFields(resolved);
   }
   /** An annotation's or a comment's fields were projected with the collection
    * at the revision its identity records, so a body read at that revision

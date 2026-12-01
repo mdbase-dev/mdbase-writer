@@ -1,6 +1,7 @@
 // Reader annotations — a quotation and/or a note on a source — and embedding
 // one as a quotation. `![[annotation]]` renders only the quotation, cited from
 // the annotation's source and locator; the note stays private.
+import { annotationBodyText } from "./annotation-body.js";
 import type { DiagnosticCopy } from "./diagnostics.js";
 import { parseCiteItem } from "./cite-items.js";
 import { PathIndex, resolveLinkTarget, type Frontmatter, type WriterRecord } from "./records.js";
@@ -38,12 +39,7 @@ export function annotationLocator(frontmatter: Frontmatter | undefined): string 
  * rest is the note (as Reader's annotationBodyText splits it).
  */
 export function annotationFromBody(path: string, source: string, locator: string | undefined, body: string): SourceAnnotation | null {
-  const lines = body.replace(/\r\n?/g, "\n").split("\n");
-  const start = lines.findIndex((l) => /^ {0,3}>/.test(l));
-  let end = start;
-  if (start >= 0) while (end < lines.length && /^ {0,3}>/.test(lines[end] ?? "")) end++;
-  const quote = start >= 0 ? lines.slice(start, end).map((l) => l.replace(/^ {0,3}> ?/, "")).join("\n").trim() || null : null;
-  const note = (start >= 0 ? [...lines.slice(0, start), ...lines.slice(end)] : lines).join("\n").trim();
+  const { quote, note } = annotationBodyText(body);
   if (!quote && !note) return null;
   return { path, source, quote, note, ...(locator ? { locator } : {}) };
 }
@@ -58,7 +54,7 @@ export function sourceAnnotation(path: string, frontmatter: Frontmatter | undefi
 
 /** Whether a record is a Reader annotation: listed as one by the collection, or of Reader's starter type. */
 export function isAnnotation(record: WriterRecord, annotationPaths?: ReadonlySet<string>): boolean {
-  if (annotationPaths?.has(record.path)) return true;
+  if (record.annotation || annotationPaths?.has(record.path)) return true;
   const type = record.frontmatter["type"];
   return type === ANNOTATION_TYPE || (Array.isArray(type) && type.includes(ANNOTATION_TYPE));
 }
@@ -114,6 +110,9 @@ export interface EmbeddedQuotation {
 
 /** What an embedded annotation renders as: its quotation as a block quote, cited. */
 export function embeddedQuotation(record: WriterRecord, sourceKeys: ReadonlyMap<string, string>): EmbeddedQuotation {
+  if (record.annotation === "unavailable") {
+    return { markdown: "", problem: { severity: "error", message: `Writer could not verify the type of ${record.path} and left out the embed.`, copy: { code: "embed-type-unavailable", values: [record.path] } } };
+  }
   const annotation = sourceAnnotation(record.path, record.frontmatter, record.body);
   if (!annotation?.quote) return { markdown: "", problem: { severity: "error", metadata: "annotations", message: `The annotation ${record.path} has no quotation to embed.`, copy: { code: "annotation-empty", values: [record.path] } } };
   const key = annotationKey(annotation, sourceKeys);

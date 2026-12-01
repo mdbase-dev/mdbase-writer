@@ -90,7 +90,17 @@ export function nativeWriterSchema(catalog: DescribeResult): CollectionSchema {
     return !contracts.find(contract => contract.id === id)?.implementations.length
       && catalog.contracts.some(contract => contract.id === id && contract.contractType === "record" && !supported.get(id)?.includes(contract.version) && contract.implementedBy.length > 0);
   });
-  const schema = new CollectionSchema({contracts, unavailableTypes, unreadDomains});
+  // Keep type identity across all versions, including definitions omitted from the
+  // selected binding table. This also covers mixed-version collections.
+  const annotationId = annotationContracts[0].id;
+  const unreadAnnotationTypes = new Set([
+    ...catalog.contracts.filter(contract => contract.id === annotationId).flatMap(contract => contract.implementedBy),
+    ...catalog.types.filter(type => type.implements.some(binding => binding.contract === annotationId)).map(type => type.name),
+  ]);
+  for (const binding of contracts.find(contract => contract.id === annotationId)?.implementations ?? []) {
+    unreadAnnotationTypes.delete(binding.typeName);
+  }
+  const schema = new CollectionSchema({contracts, unavailableTypes, unreadDomains}, unreadAnnotationTypes);
   const manuscripts = schema.bindings("manuscript", true);
   if (!manuscripts.ok && !schema.unavailableMessage("manuscript")) throw new Error(manuscripts.message);
   return schema;

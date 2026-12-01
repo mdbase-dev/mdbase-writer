@@ -43,8 +43,11 @@
   contract falls back to Reader's starter type, if that type exists; collections
   without Reader have an empty, ready set. Bodies for expanded sources use paged
   implementing-type queries restricted to bounded path lists; embedded annotation
-  sessions open normally. The first blockquote is
-  the quotation; `locator.label` ("p. 12") becomes the citation's locator.
+  sessions open normally. The workspace projects each session into the record map
+  used by the preview worker and all exports. An annotation supplies its first
+  authored blockquote under Reader's fence and lazy-continuation rules. An
+  unreadable annotation binding supplies an empty embed with a diagnostic.
+  For readable annotations, `locator.label` ("p. 12") becomes the citation's locator.
 - **Comments** are records implementing `mdbase.comment` (from mdbase
   contracts, whose published pack the writer's manifest embeds unchanged).
   A thread's first comment carries its anchor, a quote of the record's body
