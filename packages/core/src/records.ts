@@ -25,6 +25,8 @@ export function splitFrontmatter(text: string): { body: string; frontmatter: Fro
 }
 
 export const IMAGE_EXTENSION = /\.(png|jpe?g|gif|svg|webp)$/i;
+/** Collection files read as text: styles, layouts and their manifests, and bibliographies. */
+export const TEXT_FILE_EXTENSION = /\.(csl|typ|bib|bibtex|json|ya?ml)$/i;
 
 /** Shared missing-image guidance for the preview and every export format. */
 export function missingImageMessage(target: string): string {

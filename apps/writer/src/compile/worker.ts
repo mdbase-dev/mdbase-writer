@@ -17,7 +17,7 @@ import {
   type WriterRecord,
 } from "@mdbase-writer/core";
 
-import { PathIndex } from "@mdbase-writer/core/records";
+import { PathIndex, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
 import { sourceMarks, type RawMark } from "./marks.js";
 import { fetchPreviewAsset } from "../async.js";
 import type { BlockPosition, CompileResult, FromWorker, ToWorker, SourceMark, WriterDiagnostic } from "./protocol.js";
@@ -383,7 +383,9 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       break;
     case "assets":
       for (const [path, data] of message.files) {
-        if (/\.(csl|typ)$/i.test(path)) texts.set(path, new TextDecoder().decode(data));
+        // The same files the workspace reads as text: a bibliography or a layout's
+        // manifest the worker cannot read typesets without it.
+        if (TEXT_FILE_EXTENSION.test(path)) texts.set(path, new TextDecoder().decode(data));
         assetData.set(path, data);
         compiler?.mapShadow(`/${path}`, data);
         loadedAssets.add(path);
