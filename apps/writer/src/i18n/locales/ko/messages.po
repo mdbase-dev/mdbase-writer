@@ -349,6 +349,10 @@ msgstr "APA 제7판"
 msgid "appearance dark light"
 msgstr "모양 어둡게 밝게"
 
+#: src/backend/native.ts
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "Writer에서 이미지를 추가할 수 있도록 이 비공개 컬렉션을 다시 승인한 후 다시 시도하세요."
+
 #: src/ui/names.ts
 msgid "Article"
 msgstr "논문"
@@ -655,6 +659,10 @@ msgstr "충돌"
 msgid "Conjecture"
 msgstr "추측"
 
+#: src/backend/native.ts
+msgid "Connect this collection before requesting file access."
+msgstr "파일 접근을 요청하려면 먼저 이 컬렉션을 연결하세요."
+
 #: src/ui/Home.tsx
 msgid "Continue writing"
 msgstr "계속 작성"
@@ -934,6 +942,14 @@ msgstr "그림은 PNG, JPEG, GIF, SVG 또는 WebP 이미지여야 합니다."
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "나란히 놓인 그림"
+
+#: src/ui/Home.tsx
+msgid "File access was cancelled. Choose the project again to import it."
+msgstr "파일 접근이 취소되었습니다. 가져올 프로젝트를 다시 선택하세요."
+
+#: src/ui/WorkspaceView.tsx
+msgid "File access was cancelled. Try adding the image again."
+msgstr "파일 접근이 취소되었습니다. 이미지를 다시 추가해 보세요."
 
 #: src/editor/search-panel.ts
 msgid "Find"

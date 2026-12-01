@@ -323,6 +323,19 @@ it.each([17, 1301])("announces offline recovery and preserves both versions acro
   expect(screen.queryByRole("button", { name: "Compare versions" })).toBeNull();
 });
 
+it.each([
+  [ok("cancelled" as const), "File access was cancelled. Try adding the image again."],
+  [fail<never>("Approve this Private collection again to allow Writer to add images, then try again."), "Approve this Private collection again to allow Writer to add images, then try again."],
+] as const)("explains a stopped file access request for a chosen image", async (access, message) => {
+  const {collection, workspace} = await openWriter();
+  vi.spyOn(workspace, "allowFileWrites").mockResolvedValue(access);
+  const write = vi.spyOn(collection, "writeFile");
+  const input = document.querySelector<HTMLInputElement>('input[type=file][accept^="image/png"]')!;
+  fireEvent.change(input, {target: {files: [new File(["image"], "sketch.png", {type: "image/png"})]}});
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(write).not.toHaveBeenCalled();
+});
+
 it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its originating chapter (%s)", async navigation => {
   const { collection, workspace } = await openWriter();
   const sidebar = within(screen.getByRole("complementary", { name: "Manuscript sidebar" }));

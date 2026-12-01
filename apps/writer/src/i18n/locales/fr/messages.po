@@ -349,6 +349,10 @@ msgstr "APA, 7e édition"
 msgid "appearance dark light"
 msgstr "apparence sombre claire"
 
+#: src/backend/native.ts
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "Autorisez de nouveau cette collection privée pour permettre à Writer d’ajouter des images, puis réessayez."
+
 #: src/ui/names.ts
 msgid "Article"
 msgstr "Article"
@@ -655,6 +659,10 @@ msgstr "Conflit"
 msgid "Conjecture"
 msgstr "Conjecture"
 
+#: src/backend/native.ts
+msgid "Connect this collection before requesting file access."
+msgstr "Connectez cette collection avant de demander l’accès aux fichiers."
+
 #: src/ui/Home.tsx
 msgid "Continue writing"
 msgstr "Continuer à écrire"
@@ -934,6 +942,14 @@ msgstr "Les figures doivent être des images PNG, JPEG, GIF, SVG ou WebP."
 #: src/ui/WorkspaceView.tsx
 msgid "Figures side by side"
 msgstr "Figures côte à côte"
+
+#: src/ui/Home.tsx
+msgid "File access was cancelled. Choose the project again to import it."
+msgstr "L’accès aux fichiers a été annulé. Sélectionnez à nouveau le projet pour l’importer."
+
+#: src/ui/WorkspaceView.tsx
+msgid "File access was cancelled. Try adding the image again."
+msgstr "L’accès aux fichiers a été annulé. Essayez à nouveau d’ajouter l’image."
 
 #: src/editor/search-panel.ts
 msgid "Find"

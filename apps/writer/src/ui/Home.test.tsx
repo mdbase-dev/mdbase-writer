@@ -66,6 +66,17 @@ function backend(index: CollectionIndex, manuscripts: Result<ManuscriptSummary[]
   };
 }
 
+it("explains when file access is cancelled before choosing a Quarto project", async () => {
+  const fixture = backend({recordPaths: [], filePaths: [], notePaths: []});
+  fixture.allowFileWrites = async () => ok("cancelled");
+  fixture.importManuscript = vi.fn();
+  render(<Home backend={fixture} onOpen={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", {name: "New manuscript"}));
+  fireEvent.click(screen.getByRole("button", {name: "Choose a zip file…"}));
+  expect(await screen.findByText("File access was cancelled. Choose the project again to import it.")).toBeTruthy();
+  expect(fixture.importManuscript).not.toHaveBeenCalled();
+});
+
 it("lists untyped records with a calm No type label and opens them", async () => {
   const onOpen = vi.fn();
   render(<Home backend={backend({recordPaths: ["notes/loose.md", "notes/typed.md"], filePaths: [], notePaths: ["notes/loose.md", "notes/typed.md"], untypedPaths: ["notes/loose.md"]})} onOpen={onOpen} />);

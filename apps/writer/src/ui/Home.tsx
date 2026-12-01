@@ -535,7 +535,10 @@ function NewManuscriptDialog({ backend, open, onClose, onOpen, candidates }: {
     if (!asking) { input.current?.click(); return; }
     void asking.then((access) => {
       if (!access.ok) { setProblem(access.message); return; }
-      if (access.value === "cancelled") return;
+      if (access.value === "cancelled") {
+        setImportNote(t`File access was cancelled. Choose the project again to import it.`);
+        return;
+      }
       // Refused: the import goes ahead and lists the files to copy in.
       if (access.value === "declined") setImportNote(t`Writer was not allowed to add files, so it will list the project's files for you to copy in.`);
       if (hasUserActivation()) input.current?.click();
