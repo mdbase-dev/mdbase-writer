@@ -34,7 +34,8 @@
   contract and starter type, so setting up a collection for the writer also
   makes it Reader-compatible, and doing so where Reader already runs is a
   no-op. `apps/writer/scripts/manifest.test.mjs` checks the copies still match
-  Reader's.
+  Reader's. CI compares the contract, starter and upgrade baselines against the
+  Reader commit pinned in Writer's CI workflow.
 - **Annotations** are Reader's `dev.mdbase.reader.annotation` records. Writer
   reads every version listed in `annotationContracts` and uses the one the
   collection's types implement; add a version there when Reader publishes one,

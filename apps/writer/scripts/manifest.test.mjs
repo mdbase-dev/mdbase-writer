@@ -14,14 +14,17 @@ const root = resolve(import.meta.dirname, "..");
 // The exact released beta.5 pack, the last whose manuscript starter implements contract 1.0.0-beta.2.
 const releasedBeta5 = JSON.parse(readFileSync(resolve(import.meta.dirname, "fixtures/writer-pack-beta5.json"), "utf8"));
 
-// Compare against Reader's published main, not whatever branch the sibling checkout is on.
-const reader = resolve(root, "../../../mdbase-reader");
-const readerMain = (source) => execFileSync("git", ["-C", reader, "show", `origin/main:apps/reader/mdbase/${source}`], { encoding: "utf8" });
-test("the Reader resources are byte-identical to Reader's main", { skip: !existsSync(resolve(reader, ".git")) }, () => {
+// CI supplies a pinned checkout. Locally, compare against a sibling Reader's published main.
+const pinnedReader = process.env.WRITER_READER_CHECKOUT;
+const reader = pinnedReader || resolve(root, "../../../mdbase-reader");
+test("the Reader resources are byte-identical to Reader's published resources", {
+  skip: !pinnedReader && !existsSync(resolve(reader, ".git")),
+}, () => {
+  const ref = pinnedReader ? "HEAD" : "origin/main";
   for (const r of packResources.filter((p) => p.source.includes("reader"))) {
     for (const source of [r.source, ...(r.upgradeFrom ?? [])]) {
-      const ours = readFileSync(resolve(root, "mdbase", source), "utf8");
-      assert.equal(ours, readerMain(source), `${source} differs from Reader's main`);
+      const expected = execFileSync("git", ["-C", reader, "show", `${ref}:apps/reader/mdbase/${source}`]);
+      assert.deepEqual(readFileSync(resolve(root, "mdbase", source)), expected, source);
     }
   }
 });
