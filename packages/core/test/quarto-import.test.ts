@@ -56,6 +56,33 @@ describe("importQuartoProject", () => {
     expect(result.records.map((r) => r.path)).toEqual(["manuscripts/paper/b.md"]);
   });
 
+  it.each(["article", "thesis"])("keeps Reader quotations in the surrounding %s text", (template) => {
+    const key = "badiouBeing07";
+    const source = "sources/book.md";
+    const main = { path: "book.md", frontmatter: { template }, body: "![[first]]\n\n![[chapter]]\n\n![[second]]" };
+    const records = new Map<string, WriterRecord>([
+      [main.path, main],
+      ["chapter.md", { path: "chapter.md", body: "# A chapter", frontmatter: {} }],
+      ...["first", "second"].map((name): [string, WriterRecord] => {
+        const path = `${name}.md`;
+        return [path, { path, frontmatter: { type: "highlight", source, locator: { label: "p. 12" } },
+          body: `> The ${name} passage.\n\nMy reading note.` }];
+      }),
+    ]);
+    const project = quartoProject({ main: main.path, records, recordPaths: new Set(records.keys()),
+      filePaths: new Set(), annotationPaths: new Set(["first.md", "second.md"]),
+      sourceKeys: new Map([[source, key]]), library: loadLibrary(), styles: loadStyles() });
+    expect(project.problems).toEqual([]);
+    const opening = project.files.get(template === "thesis" ? "index.qmd" : "manuscript.qmd");
+    const chapter = template === "thesis" ? project.files.get("chapter.qmd") : opening;
+    expect(opening).toContain(`> The first passage. [@${key}, p. 12]`);
+    expect(chapter).toContain(`# A chapter\n\n> The second passage. [@${key}, p. 12]`);
+    expect([...project.files.keys()].filter(path => path.endsWith(".qmd")).sort())
+      .toEqual(template === "thesis" ? ["chapter.qmd", "index.qmd"] : ["manuscript.qmd"]);
+    expect([...project.files.values()].join("\n")).not.toContain("My reading note.");
+    expect(JSON.parse(project.files.get("references.json")!)).toEqual([expect.objectContaining({ id: key })]);
+  });
+
   for (const template of ["article", "thesis"]) {
     it(`reads back a ${template} Writer exported`, () => {
       const { records, files } = loadFixture("quarto-parity");

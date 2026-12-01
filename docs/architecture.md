@@ -173,7 +173,9 @@ leaves cross-references to Quarto. It writes `_quarto.yml`, the layout as a
 format extension (`_extensions/writer-<layout>/`), the manuscript as `.qmd`
 (chapters inlined, as `{{< include >}}` files, or, for a thesis, as a Quarto
 book's chapter files), the cited Reader sources as CSL-JSON, bibliography
-files, the style and the images. `quarto-import.ts` reads a project back:
+files, the style and the images. Top-level Reader highlights stay in the
+preface or preceding chapter and use the shared quotation formatter.
+`quarto-import.ts` reads a project back:
 `.qmd` files become records, includes and links become embeds and wikilinks,
 and `_quarto.yml`'s settings join the manuscript's frontmatter. The parity test
 (see the development guide) renders the export with Quarto and compares it
