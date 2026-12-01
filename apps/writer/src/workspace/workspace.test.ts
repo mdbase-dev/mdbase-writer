@@ -655,6 +655,7 @@ describe("workspace reliability", () => {
     const incomplete = await workspace.exportBundle();
     expect(incomplete.problems.join("\n")).toContain("Temporary annotation failure");
     expect(incomplete.problems.join("\n")).toContain("could not verify the type of chapters/one.md");
+    expect(workspace.chapterPaths()).toEqual(["chapters/one.md"]);
     expect(new TextDecoder().decode(incomplete.bytes)).not.toContain("Complete text.");
     await workspace.retryMetadata();
     expect(workspace.getSnapshot().annotationsLoad.phase).toBe("ready");

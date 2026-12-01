@@ -575,23 +575,24 @@ await step("the sources list moves with the arrow keys and cites with Enter", as
   await page.keyboard.press("ArrowDown");
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.key), "lyellPrinciples30");
   await page.keyboard.press("ArrowUp");
+  const before = (await snapshot()).revision;
   await page.keyboard.press("Enter");
   await page.locator(".cm-content", { hasText: "[@darwinStructure42]" }).first().waitFor({ timeout: 5_000 });
+  // The next pointer interaction uses the pages and source marks from this edit.
+  await waitForRevisionAfter(before);
 });
 
-/** Moves the pointer down page `n` (1-based) until the preview offers to show a source there, and clicks. */
-async function clickSourceInPreview(n, from = 0) {
-  const canvas = page.locator(`.preview-pages canvas[data-page="${n - 1}"]`);
-  await canvas.scrollIntoViewIfNeeded();
-  const box = await canvas.boundingBox();
-  for (let y = box.y + from * box.height; y < box.y + box.height; y += 4) {
-    await page.mouse.move(box.x + box.width / 2, y);
-    if ((await canvas.getAttribute("title")) === "Show in Sources") {
-      await page.mouse.click(box.x + box.width / 2, y);
-      return;
-    }
-  }
-  throw new Error(`nothing on page ${n} offers to show a source`);
+/** Hover and click the marked passage relative to its page, including after a preview scroll. */
+async function clickSourceInPreview(mark) {
+  const canvas = page.locator(`.preview-pages canvas[data-page="${mark.page - 1}"]`);
+  const sheet = canvas.locator("..");
+  const position = await sheet.evaluate((element, top) => {
+    const heightPt = Number(element.style.aspectRatio.split("/")[1]);
+    return { x: element.clientWidth / 2, y: ((top + 1) / heightPt) * element.clientHeight };
+  }, mark.top);
+  await sheet.hover({ position });
+  assert.equal(await canvas.getAttribute("title"), "Show in Sources");
+  await sheet.click({ position });
 }
 
 await step("a bibliography entry or citation note in the preview shows its source", async () => {
@@ -601,11 +602,11 @@ await step("a bibliography entry or citation note in the preview shows its sourc
   const note = marks.find((m) => m.kind === "note" && m.record === "chapters/reefs.md");
   assert.ok(entry && note, `marks: ${JSON.stringify(marks).slice(0, 300)}`);
   // The first bibliography entry: its source opens in Sources.
-  await clickSourceInPreview(entry.page);
+  await clickSourceInPreview(entry);
   await page.locator(`.sources li.is-open .source-row[data-key="${entry.keys[0]}"]`).waitFor({ timeout: 5_000 });
   // A citation note: its source opens, and the editor goes to the citation.
   await page.getByRole("tab", { name: "Outline" }).click();
-  await clickSourceInPreview(note.page, 0.5);
+  await clickSourceInPreview(note);
   await page.locator(".sources li.is-open .source-row").waitFor({ timeout: 5_000 });
   await page.locator(".pane-path", { hasText: "chapters/reefs.md" }).waitFor({ timeout: 5_000 });
 });

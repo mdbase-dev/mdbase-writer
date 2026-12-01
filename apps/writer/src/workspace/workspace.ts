@@ -861,7 +861,8 @@ export class ManuscriptWorkspace {
 
   /** Whether a record is a Reader annotation (embedded, a quotation). */
   isQuotation(path: string): boolean {
-    return this.current.annotationPaths.has(path) || Boolean(this.assemblyRecords.get(path)?.annotation);
+    // An unreadable embed is withheld from output. Its chapter slot still belongs to the editor.
+    return this.current.annotationPaths.has(path) || this.assemblyRecords.get(path)?.annotation === "quotation";
   }
 
   /** Whether an embed in the manuscript is a chapter (not a quotation). */
