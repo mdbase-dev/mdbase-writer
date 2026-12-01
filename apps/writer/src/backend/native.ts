@@ -1,12 +1,12 @@
 // Writer's domain repository over one borrowed public SDK connection. No
 // legacy backend facade, SDK runtime/setup engine, copied client or app journal.
-import { isMdbaseError, type Change, type JsonObject, type MdbaseAccessRequest, type MdbaseAccessRequestOptions, type MdbaseAccessResult, type MdbaseApplicationConnection, type MdbaseClient, type ContractRecordView, type ContractSelector, type DescribeResult, type FileView, type Receipt, type RecordView, type Write } from "@mdbase-dev/sdk";
+import { isMdbaseError, type Change, type JsonObject, type JsonValue, type MdbaseAccessRequest, type MdbaseAccessRequestOptions, type MdbaseAccessResult, type MdbaseApplicationConnection, type MdbaseClient, type ContractRecordView, type ContractSelector, type DescribeResult, type FileView, type Receipt, type RecordView, type Write } from "@mdbase-dev/sdk";
 import { t } from "@lingui/core/macro";
 import { changeFields, commentFromRecord, commentPath, newCommentFields, type CommentChange, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { CollectionCache } from "./cache.js";
 import { CollectionBodies, type ReadBodies } from "./bodies.js";
 import { IndexDiagnostic, indexProblem, problemDetails, recordProblem, SnapshotChanged, staleContinuation } from "./index-problem.js";
-import { CollectionStore, commentContract, manuscriptContract, type Binding, type CollectionRow, type CollectionSchema, type Domain } from "./collection.js";
+import { CollectionStore, commentContract, manuscriptContracts, type Binding, type CollectionRow, type CollectionSchema, type Domain } from "./collection.js";
 import { NO_PEOPLE, peopleFromDirectory, type NewComment, type People } from "./comments.js";
 import { manifestContractDigest, nativeObject, sameDigest, nativeWriteFields, nativeWriterSchema } from "./native-schema.js";
 import { NextWriterRecords } from "./next-records.js";
@@ -107,12 +107,36 @@ function sameTypes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((type, i) => type === b[i]);
 }
 
-/** Manuscript contract fields (1.0.0-beta.2) that hold text. */
+/** Manuscript contract fields (1.0.0-beta.2 and later) that hold text. */
 const CONTRACT_TEXT_FIELDS = new Set(["title", "subtitle", "abstract", "date", "csl", "template", "lang"]);
 
-/** Authors the manuscript contract (1.0.0-beta.2) accepts: names, or a name and one affiliation. */
+/** Authors the manuscript contract accepts as `authors`: names, or a name and one affiliation. */
 const contractAuthors = (value: unknown) => Array.isArray(value) && value.every(a => (typeof a === "string" && a.trim() !== "")
   || (a && typeof a === "object" && !Array.isArray(a) && typeof (a as Record<string, unknown>)["name"] === "string" && Object.entries(a).every(([k, v]) => (k === "name" || k === "affiliation") && typeof v === "string")));
+const isText = (value: unknown): value is string => typeof value === "string";
+const isTextOrObject = (value: unknown) => isText(value) || (typeof value === "object" && value !== null && !Array.isArray(value));
+/** One value or a list of them, as Quarto's schema says (`maybeArrayOf`). */
+const maybeArrayOf = (item: (value: unknown) => boolean) => (value: unknown) => item(value) || (Array.isArray(value) && value.every(item));
+const isBoolean = (value: unknown) => typeof value === "boolean";
+/** Quarto's options that manuscript contract 1.0.0-beta.3 adds, with the values it accepts. */
+const QUARTO_CONTRACT_FIELDS: Readonly<Record<string, (value: unknown) => boolean>> = {
+  author: maybeArrayOf(isTextOrObject),
+  affiliations: maybeArrayOf(isTextOrObject),
+  keywords: maybeArrayOf(isText),
+  bibliography: maybeArrayOf(isText),
+  nocite: maybeArrayOf(isText),
+  "number-sections": isBoolean,
+  toc: isBoolean,
+  lof: isBoolean,
+  lot: isBoolean,
+};
+/** Whether a manuscript field goes through the contract in `version`, and as what. */
+function contractField(version: string, key: string, value: JsonValue): {value: JsonValue} | undefined {
+  if (CONTRACT_TEXT_FIELDS.has(key)) return (typeof value === "string" || typeof value === "number") && String(value).trim() ? {value: String(value)} : undefined;
+  if (key === "authors") return contractAuthors(value) ? {value} : undefined;
+  if (version === manuscriptContracts[1].version) return undefined;
+  return QUARTO_CONTRACT_FIELDS[key]?.(value) ? {value} : undefined;
+}
 
 export class NativeWriterBackend implements WriterBackend {
   readonly kind: WriterBackend["kind"] = "connect";
@@ -997,19 +1021,20 @@ export class NativeWriterBackend implements WriterBackend {
     return this.write(() => this.createManuscriptRecord(input.path, input.body, input.frontmatter, input.intent), input.intent);
   }
   /**
-   * A manuscript record: the contract's fields go through the contract, and
-   * Quarto's other settings (which the manuscript contract does not define)
-   * become the record's own fields in a second write.
+   * A manuscript record: the contract's fields go through the contract, in the
+   * version the collection's manuscript type implements, and settings that
+   * version does not define, or the type does not map, become the record's own
+   * fields in a second write.
    */
   private async createManuscriptRecord(path: string, body: string, frontmatter: JsonObject, intent?: string): Promise<string> {
     const binding = await this.binding("manuscript");
-    const contract = {...manuscriptContract, type: binding.name};
+    const contract = {...(await this.schema()).schema.contract("manuscript"), type: binding.name};
     const fields: JsonObject = {};
     const rest: JsonObject = {};
     for (const [key, value] of Object.entries(frontmatter)) {
       if (value === undefined) continue;
-      if (CONTRACT_TEXT_FIELDS.has(key) && (typeof value === "string" || typeof value === "number") && String(value).trim()) fields[key] = String(value);
-      else if (key === "authors" && contractAuthors(value)) fields[key] = value;
+      const field = Object.hasOwn(binding.fields, key) ? contractField(contract.version, key, value) : undefined;
+      if (field) fields[key] = field.value;
       else rest[key] = value;
     }
     const created = await this.create(path, body, fields, contract, intent);
@@ -1075,10 +1100,10 @@ export class NativeWriterBackend implements WriterBackend {
       const original = await this.client.get({path}, {include: {body: true, document: true}, signal: this.signal}); this.check();
       if (!unprotected(original) || original.document === undefined) throw new Error("Writer's note is protected or lacks its full source.");
       if (original.types.length && !original.types.includes(binding.name)) throw new Error("Writer can only use notes with no type as manuscripts. This note already has a type.");
-      const contract = {...manuscriptContract, type: binding.name};
+      const contract = {...(await this.schema()).schema.contract("manuscript"), type: binding.name};
       const patch = {title: titleFromNote(path, original.body ?? "")};
       const write = await this.nativeWrite(ids => this.client.update(original, {contract, promote: true, patch, ifRevision: original.revision}, {...ids, signal: this.signal, include: {body: true, document: true}}));
-      const current = await this.confirmed(write, original.id, {...manuscriptContract, type: binding.name});
+      const current = await this.confirmed(write, original.id, contract);
       if (current.body !== original.body || !current.types.includes(binding.name)) throw new Error("Writer's adopted note did not confirm the original content and type.");
       return current.path;
     });

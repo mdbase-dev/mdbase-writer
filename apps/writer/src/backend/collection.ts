@@ -5,7 +5,17 @@ import { commentFromRecord, linkPath, personKey, type CommentRecord } from "@mdb
 import { PathIndex, pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
 import { fail, libraryEntry, ok, type CollectionDelta, type CollectionIndex, type LibraryEntry, type ManuscriptSummary, type UnavailableType } from "./types.js";
 
-export const manuscriptContract = { id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2" } as const;
+/**
+ * Writer's manuscript contract in every version Writer reads, newest first.
+ * beta.3 adds Quarto's document options to beta.2's fields. Writer requires
+ * beta.3 and writes the version the collection's manuscript type implements:
+ * a type the collection kept from before beta.3 still implements beta.2.
+ */
+export const manuscriptContracts = [
+  { id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.3" },
+  { id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2" },
+] as const;
+export const manuscriptContract = manuscriptContracts[0];
 export const sourceContract = { id: "dev.mdbase.reader.source", version: "1.0.0-beta.1" } as const;
 /**
  * Reader's annotation contract in every version Writer reads, newest first.

@@ -13,19 +13,27 @@ import { byRecentlyEdited } from "../ui/names.js";
 const clients: MdbaseClient[] = [];
 const backends: NativeWriterBackend[] = [];
 afterEach(() => {for (const backend of backends.splice(0)) backend.dispose(); for (const client of clients.splice(0)) client.close(); vi.restoreAllMocks();});
-function catalog(): DescribeResult {
-  const definitions = manifest.requirements.contracts.map((contract, index) => ({contract, type: ["native-manuscript", "native-source", "native-comment"][index] ?? "unknown"}));
+/** The collection's manuscript type: the contract version it implements and the fields it maps. */
+interface ManuscriptTypeOptions {readonly version?: string; readonly fields?: Readonly<Record<string, string>>}
+// Manuscript contract 1.0.0-beta.2 is not in the manifest (Writer requires beta.3); any digest stands in for it.
+const MANUSCRIPT_BETA_2 = {id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2", digest: `sha256:${"2".repeat(64)}`};
+function catalog(manuscriptType: ManuscriptTypeOptions = {}): DescribeResult {
+  const required = manifest.requirements.contracts.map((contract, index) => ({contract, type: ["native-manuscript", "native-source", "native-comment"][index] ?? "unknown"}));
+  // A collection that kept its manuscript type from before beta.3 declares both versions, and its type implements beta.2.
+  const definitions = manuscriptType.version === MANUSCRIPT_BETA_2.version
+    ? [{contract: MANUSCRIPT_BETA_2, type: "native-manuscript"}, ...required.map(entry => entry.type === "native-manuscript" ? {...entry, type: ""} : entry)]
+    : required;
   const mappings: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-    "native-manuscript": {title: "/meta/heading", template: "layout", csl: "style"},
+    "native-manuscript": manuscriptType.fields ?? {title: "/meta/heading", template: "layout", csl: "style"},
     "native-source": {title: "heading", csl: "citation"},
     "native-comment": {document: "document", motivation: "motivation", status: "/review/state", created_at: "created_at", created_by: "created_by", in_reply_to: "in_reply_to", target: "target", suggestion: "suggestion", resolved_at: "resolved_at", resolved_by: "resolved_by", modified_at: "/review/modified", deleted_at: "/review/deleted"},
   };
   return {specVersion: "0.3.0", settings: {explicit_type_keys: ["type"]}, inclusion: {include: ["image"]}, issues: [],
-    contracts: definitions.map(({contract, type}) => ({...contract, path: `_contracts/${contract.id}.md`, contractType: "record", implementedBy: [type]})),
-    types: definitions.map(({contract, type}) => ({name: type, path: `_types/${type}.md`, implements: [{contract: contract.id, version: contract.version, fields: {...mappings[type]}}]}))};
+    contracts: definitions.map(({contract, type}) => ({...contract, path: `_contracts/${contract.id}/${contract.version}.md`, contractType: "record", implementedBy: type ? [type] : []})),
+    types: definitions.filter(({type}) => type).map(({contract, type}) => ({name: type, path: `_types/${type}.md`, implements: [{contract: contract.id, version: contract.version, fields: {...mappings[type]}}]}))};
 }
-async function fixture(beforeBackend?: (client: MdbaseClient) => void) {
-  const description = catalog();
+async function fixture(beforeBackend?: (client: MdbaseClient) => void, manuscriptType?: ManuscriptTypeOptions) {
+  const description = catalog(manuscriptType);
   const contracts: MemoryContract[] = description.types.flatMap(type => (type.implements ?? []).map(implementation => {
     const contract = description.contracts.find(candidate => candidate.id === implementation.contract && candidate.version === implementation.version);
     if (!contract || !implementation.version) throw new Error("Missing exact fixture contract");
@@ -247,7 +255,7 @@ describe("native Writer domain backend", () => {
 
   it("discovers mapped manuscripts/library/index without bodies or identity requests", async () => {
     const h = await fixture(); const query = vi.spyOn(h.client, "query"); const get = vi.spyOn(h.client, "get");
-    const projected = await h.client.queryContract({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2"}, {pageSize: 128});
+    const projected = await h.client.queryContract({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.3"}, {pageSize: 128});
     expect(projected.records[0]?.implementations[0]?.fields["title"]).toBe("Original");
     const manuscripts = await h.backend.listManuscripts();
     expect(manuscripts).toEqual({ok: true, value: [{path: "manuscripts/original.md", title: "Original", template: "article", style: "apa"}]});
@@ -309,7 +317,7 @@ describe("native Writer domain backend", () => {
     expect(h.backend.setupStatus).toEqual({sources: true, annotations: false, comments: true, annotationsUnread: false});
     expect(describeSpy).toHaveBeenCalledTimes(1);
     expect(queryContract).toHaveBeenCalledTimes(1);
-    expect(queryContract).toHaveBeenCalledWith({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2"}, expect.objectContaining({pageSize: 200, signal: expect.any(AbortSignal)}));
+    expect(queryContract).toHaveBeenCalledWith({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.3"}, expect.objectContaining({pageSize: 200, signal: expect.any(AbortSignal)}));
     expect(pages).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
     expect(listPage).not.toHaveBeenCalled();
@@ -553,7 +561,7 @@ describe("native Writer domain backend", () => {
     const h = await fixture();
     const query = vi.spyOn(h.client, "queryContract").mockRejectedValue(new MdbaseError({code: "upgrade_required", recovery: "upgrade", message: "Contract queries unsupported", reason: "contract_query_unsupported"}));
     expect(await h.backend.listManuscripts()).toEqual({ok: false, message: "Update mdbase Connect, then try again.", details: "upgrade_required: contract_query_unsupported"});
-    expect(query).toHaveBeenCalledWith({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2"}, expect.objectContaining({pageSize: 200, signal: expect.any(AbortSignal)}));
+    expect(query).toHaveBeenCalledWith({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.3"}, expect.objectContaining({pageSize: 200, signal: expect.any(AbortSignal)}));
   });
   it("discovers all records across actual SDK pages rather than truncating the native index", async () => {
     const h = await fixture();
@@ -901,6 +909,37 @@ describe("native Writer domain backend", () => {
     expect(fields).not.toHaveProperty("title");
     expect(actual.body).toBe("# Intro\n\n![[methods]]\n");
   });
+  it("writes Quarto's options through manuscript contract 1.0.0-beta.3 where the type maps them", async () => {
+    const quarto = {author: "author", affiliations: "affiliations", keywords: "keywords", bibliography: "bibliography", nocite: "nocite", "number-sections": "number-sections", toc: "toc"};
+    const h = await fixture(undefined, {fields: {title: "/meta/heading", template: "layout", csl: "style", ...quarto}});
+    const create = vi.spyOn(h.client, "create");
+    const frontmatter = {
+      title: "Paper", csl: "apa", author: [{name: "Ada", affiliations: [{ref: "uni"}]}], affiliations: [{id: "uni", name: "Somewhere"}],
+      bibliography: ["refs.bib"], nocite: "@*", "number-sections": true, keywords: "reefs",
+      // Not values the contract accepts, or not fields it defines: the record's own fields.
+      toc: "yes", lof: true, crossref: {chapters: true},
+    };
+    expect(await h.backend.importManuscript({path: "manuscripts/paper.md", body: "Text\n", frontmatter})).toEqual({ok: true, value: "manuscripts/paper.md"});
+    const sent = create.mock.calls[0]![0];
+    expect(sent.contract).toEqual({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.3", type: "native-manuscript"});
+    expect(sent.frontmatter).toEqual({title: "Paper", csl: "apa", author: frontmatter.author, affiliations: frontmatter.affiliations, bibliography: ["refs.bib"], nocite: "@*", "number-sections": true, keywords: "reefs"});
+    const record = await h.client.get({path: "manuscripts/paper.md"});
+    const projected = await h.client.getContract(record.id, {id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.3", type: "native-manuscript"});
+    expect(nativeObject(projected.fields)).toMatchObject({title: "Paper", author: frontmatter.author, bibliography: ["refs.bib"], "number-sections": true, keywords: "reefs"});
+    const actual = nativeObject(record.frontmatter);
+    expect(actual).toMatchObject({toc: "yes", lof: true, crossref: {chapters: true}});
+  });
+  it("reads and writes a collection whose manuscript type still implements contract 1.0.0-beta.2", async () => {
+    const h = await fixture(undefined, {version: "1.0.0-beta.2", fields: {title: "/meta/heading", template: "layout", csl: "style", author: "author"}});
+    const query = vi.spyOn(h.client, "queryContract"); const create = vi.spyOn(h.client, "create");
+    expect(await h.backend.listManuscripts()).toEqual({ok: true, value: [{path: "manuscripts/original.md", title: "Original", template: "article", style: "apa"}]});
+    expect(query).toHaveBeenCalledWith({id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2"}, expect.anything());
+    const frontmatter = {title: "Paper", author: ["Ada"], "number-sections": true};
+    expect(await h.backend.importManuscript({path: "manuscripts/paper.md", body: "Text\n", frontmatter})).toEqual({ok: true, value: "manuscripts/paper.md"});
+    // beta.2 defines neither, so both are the record's own fields, whatever the type maps.
+    expect(create.mock.calls[0]![0]).toMatchObject({contract: {id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2", type: "native-manuscript"}, frontmatter: {title: "Paper"}});
+    expect(nativeObject((await h.client.get({path: "manuscripts/paper.md"})).frontmatter)).toMatchObject({author: ["Ada"], "number-sections": true});
+  });
   it("creates a manuscript when the confirmed receipt still carries the optimistic pending view", async () => {
     // UX-001 (LAB): the confirmed receipt had no records, so write.records kept the
     // submit-time pending view and Writer reported a failed create that had succeeded.
@@ -923,7 +962,7 @@ describe("native Writer domain backend", () => {
     expect(changed.frontmatter["custom"]).toBe("keep"); expect(changed.types).toContain("native-manuscript");
     expect(nativeObject(changed.frontmatter)["meta"]).toMatchObject({heading: "A chapter"});
     expect(update).toHaveBeenCalledTimes(1);
-    expect(update.mock.calls[0]?.[1]).toMatchObject({contract: {id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.2", type: "native-manuscript"}, promote: true, patch: {title: "A chapter"}, ifRevision: original.revision});
+    expect(update.mock.calls[0]?.[1]).toMatchObject({contract: {id: "dev.mdbase.writer.manuscript", version: "1.0.0-beta.3", type: "native-manuscript"}, promote: true, patch: {title: "A chapter"}, ifRevision: original.revision});
   });
   it("refuses typed-note adoption clearly before submitting any write", async () => {
     const h = await fixture();

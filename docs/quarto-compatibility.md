@@ -172,7 +172,10 @@ in a project it exported are recognised and not copied.
 - **Raw Typst** (```` ```{=typst} ````) is the only raw format Writer
   typesets; other raw blocks are left out of the PDF.
 - **Unnumbered sections by default** — see `number-sections` above.
-- **The manuscript contract** (`dev.mdbase.writer.manuscript` 1.0.0-beta.2)
-  still defines only the fields it always has (`title`, `subtitle`,
-  `authors`, `abstract`, `date`, `csl`, `template`, `lang`). Quarto's other
-  settings are ordinary fields of the record, which the starter type allows.
+- **The manuscript contract** (`dev.mdbase.writer.manuscript` 1.0.0-beta.3)
+  defines the document options other apps are likely to read, under Quarto's
+  names: `title`, `subtitle`, `author`, `affiliations`, `abstract`, `date`,
+  `keywords`, `lang`, `csl`, `bibliography`, `nocite`, `number-sections`,
+  `toc`, `lof`, `lot`, and Writer's own `template` and earlier `authors`.
+  Quarto's other settings are ordinary fields of the record, which the
+  starter type allows.

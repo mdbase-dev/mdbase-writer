@@ -2,17 +2,21 @@
 
 ## Data
 
-- **Manuscripts** implement `dev.mdbase.writer.manuscript` (title, subtitle,
-  authors, abstract, date, `csl` style, `template`, `lang`). The body is
-  Markdown. `csl` and `template` name a bundled style or layout, a Quarto
-  Typst extension in the collection, or a `.csl` or `.typ` file in the
-  collection, loaded like images. Quarto's other settings (`author`,
-  `bibliography`, `nocite`, `number-sections`, `toc`, `crossref`, `format`, …)
-  are plain fields of the record: the contract (1.0.0-beta.2) is unchanged,
-  because Writer requires the exact contract digests it ships and a new version
-  would need every collection's pack upgraded and both versions read. New and
-  imported manuscripts write their contract fields through the contract and the
-  rest as raw fields. See [quarto-compatibility.md](quarto-compatibility.md).
+- **Manuscripts** implement `dev.mdbase.writer.manuscript` 1.0.0-beta.3:
+  title, subtitle, `author` and `affiliations` (Quarto's author schema),
+  `authors` (Writer's earlier form), abstract, date, keywords, `lang`, `csl`
+  style, `bibliography`, `nocite`, `template`, `number-sections`, `toc`, `lof`
+  and `lot`, under Quarto's names and in the shapes Quarto's schema accepts.
+  The body is Markdown. `csl` and `template` name a bundled style or layout, a
+  Quarto Typst extension in the collection, or a `.csl` or `.typ` file in the
+  collection, loaded like images. Quarto's other settings (`crossref`,
+  `format`, …) are plain fields of the record. Writer requires beta.3, so a
+  collection takes pack 1.0.0-beta.6 before Writer opens it; the pack keeps
+  contract 1.0.0-beta.2 for a manuscript type the collection kept from before,
+  and Writer reads and writes either (`manuscriptContracts`). New and imported
+  manuscripts write through the contract the fields its version defines and
+  the type maps, and the rest as raw fields. See
+  [quarto-compatibility.md](quarto-compatibility.md).
   A record is a manuscript because it declares the type
   (`type: writer-manuscript`, or in a list with its other types), not because
   of where it lives: the starter type has no path rule, only

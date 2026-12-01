@@ -5,12 +5,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 
-import { loadCatalog, validateRecord } from "@mdbase-dev/mdbase";
+import { applyTypePack, assessTypePack, loadCatalog, validateRecord } from "@mdbase-dev/mdbase";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 import { buildWriterManifest, COMMENT_PACK, packResources } from "./writer-manifest.mjs";
 
 const root = resolve(import.meta.dirname, "..");
+// The exact released beta.5 pack, the last whose manuscript starter implements contract 1.0.0-beta.2.
+const releasedBeta5 = JSON.parse(readFileSync(resolve(import.meta.dirname, "fixtures/writer-pack-beta5.json"), "utf8"));
 
 // Compare against Reader's published main, not whatever branch the sibling checkout is on.
 const reader = resolve(root, "../../../mdbase-reader");
@@ -28,6 +30,11 @@ test("the manifest declares exactly the contracts its pack provides", async () =
   const manifest = await buildWriterManifest();
   assert.deepEqual(manifest.requirements.contracts.map((c) => c.id), ["dev.mdbase.writer.manuscript", "dev.mdbase.reader.source", "mdbase.comment"]);
   assert.deepEqual(manifest.provisions.type_packs.flatMap((p) => p.provides), manifest.requirements.contracts);
+  assert.equal(manifest.requirements.contracts[0].version, "1.0.0-beta.3");
+  // The earlier manuscript contract stays in the pack for types that still implement it.
+  const pack = manifest.provisions.type_packs.find((p) => p.manifest.id === "dev.mdbase.writer");
+  const contracts = pack.resources.filter(({ source }) => source.startsWith("contracts/dev.mdbase.writer.manuscript")).map(({ document }) => frontmatter(document).version);
+  assert.deepEqual(contracts, ["1.0.0-beta.2", "1.0.0-beta.3"]);
   assert.deepEqual(manifest.requirements.capabilities.required, ["collection.read", "records.create", "records.edit", "records.delete"]);
 });
 
@@ -74,10 +81,13 @@ test("image insertion declares add OPTIONAL without widening startup file access
 const releasedDigests = {
   "1.0.0-beta.4": "sha256:b8334c4a7b602b7a84737450c33a5de645f4c5c15e49f445dbfc568ec6542689",
   "1.0.0-beta.5": "sha256:21dfd856f03330244d2675ef0dc983461adf6ad71262a570256c7dd706dcf4e4",
+  "1.0.0-beta.6": "sha256:ef4eb3f3ad5ba5315932eb1b0319d44805b1fdfd47e4a0bd9ac5350d9b5a0cf7",
 };
-// Every earlier reader-source starter, newest first, by the Reader pack that first shipped it:
-// Reader's (and Writer's) beta.3, Reader's beta.2, and Reader's beta.1 (Writer's beta.1 and beta.2).
+// Every earlier starter, newest first. writer-manuscript: version 1, which Writer's beta.3 to
+// beta.5 shipped. reader-source, by the Reader pack that first shipped it: Reader's (and
+// Writer's) beta.3, Reader's beta.2, and Reader's beta.1 (Writer's beta.1 and beta.2).
 const earlierStarters = {
+  "types/writer-manuscript.md": ["sha256:5481b8a06765d5d4098baf131bb3fb19cdccb576b7203707dcae717916ab6660"],
   "types/reader-source.md": [
     "sha256:82869c12234662297cc273aab993732d35827b8a2ba8ad74bec18975cadf0c1a",
     "sha256:54f46e7c3bb70e1cea5a37afa458406a0acf2be7f195c8893160782d87254990",
@@ -120,7 +130,7 @@ test("the released Writer pack digest stays immutable and is independent of depl
   assert.deepEqual(staging.provisions.type_packs[0], pack);
 });
 
-test("the reader-source seed lists every earlier starter, newest first, as exact bytes", async () => {
+test("each seed lists every earlier starter, newest first, as exact bytes", async () => {
   const pack = await writerPack();
   const documents = new Map(pack.resources.map(({ source, document }) => [source, document]));
   const seeds = pack.manifest.resources.filter((resource) => resource.upgrade_from);
@@ -142,9 +152,30 @@ test("the reader-source seed lists every earlier starter, newest first, as exact
   }
 });
 
+// What beta.6 added: manuscript contract 1.0.0-beta.3 and version 2 of the manuscript starter.
+const manuscriptContract = "contracts/dev.mdbase.writer.manuscript/1.0.0-beta.3.md";
+const manuscriptStarter = "types/writer-manuscript.md";
+
+// A pack as it was before beta.6: no manuscript contract 1.0.0-beta.3, and the version-1 starter.
+function beforeBeta6(manifest) {
+  const pack = structuredClone(manifest);
+  pack.resources = pack.resources.filter(({ source }) => source !== manuscriptContract);
+  const seed = pack.resources.find(({ source }) => source === manuscriptStarter);
+  seed.digest = seed.upgrade_from[0].digest;
+  delete seed.upgrade_from;
+  return pack;
+}
+
+test("the beta.5 pack is the current one without what beta.6 added", async () => {
+  assert.equal(sha256(canonicalJson(releasedBeta5.manifest)), releasedDigests["1.0.0-beta.5"]);
+  const pack = beforeBeta6((await writerPack()).manifest);
+  pack.version = "1.0.0-beta.5";
+  assert.deepEqual(pack, releasedBeta5.manifest);
+});
+
 // Rebuilt from its baseline, beta.4 (one baseline object, no version) keeps its released pin.
 test("the beta.4 pack is reproducible from the listed beta.3 baseline", async () => {
-  const pack = structuredClone((await writerPack()).manifest);
+  const pack = beforeBeta6((await writerPack()).manifest);
   pack.version = "1.0.0-beta.4";
   for (const resource of pack.resources.filter(({ upgrade_from }) => upgrade_from)) {
     const { digest, document } = resource.upgrade_from[0];
@@ -198,3 +229,67 @@ for (const typeKeys of ["[type]", "[mdbase_type]"]) {
     assert.deepEqual(result.issues, []);
   });
 }
+
+// A collection is its files by collection path; apply returns the writes and deletes.
+const packInput = (pack) => ({
+  manifest: JSON.stringify(pack.manifest),
+  sources: Object.fromEntries(pack.resources.map(({ source, document }) => [source, document])),
+});
+const installOptions = { installed_by: "dev.mdbase.writer" };
+async function assess(files, pack) {
+  return await assessTypePack({ pack: packInput(pack), resources: files, options: installOptions });
+}
+async function apply(files, pack, assessment) {
+  assert.equal(assessment.applicable, true);
+  const applied = await applyTypePack({ pack: packInput(pack), resources: files, options: installOptions, expectedDigest: assessment.assessment_digest });
+  for (const { path, document } of applied.writes) files[path] = document;
+  for (const path of applied.deletes) delete files[path];
+}
+
+for (const edited of [false, true]) {
+  test(`upgrades ${edited ? "an edited" : "an unedited"} beta.5 manuscript starter to contract 1.0.0-beta.3`, async () => {
+    const files = { "mdbase.yaml": "spec_version: 0.3.0\n" };
+    await apply(files, releasedBeta5, await assess(files, releasedBeta5));
+    const target = "_types/writer-manuscript.md";
+    if (edited) files[target] = files[target].replace("\ndescription: ", "\ndescription: Collection edit. ");
+    const manuscript = "manuscripts/paper.md";
+    files[manuscript] = "---\ntype: writer-manuscript\ntitle: Paper\nauthors: [Ada]\n---\n\nText.\n";
+    const current = await writerPack();
+    const upgrade = await assess(files, current);
+    assert.equal(upgrade.status, "upgrade");
+    const actions = Object.fromEntries(upgrade.resources.map(({ source, action }) => [source, action]));
+    assert.equal(actions[manuscriptContract], "create");
+    assert.equal(actions[manuscriptStarter], "update");
+    assert.equal(actions["contracts/dev.mdbase.writer.manuscript.md"], "unchanged");
+    await apply(files, current, upgrade);
+    const type = frontmatter(files[target]);
+    assert.equal(type.version, 2);
+    assert.deepEqual(type.implements.map(({ version }) => version), ["1.0.0-beta.3"]);
+    if (edited) assert.match(type.description, /^Collection edit\. /u);
+    assert.equal((await assess(files, current)).status, "current");
+    const catalog = await loadCatalog(files);
+    assert.equal(catalog.valid, true, JSON.stringify(catalog.issues));
+    // The existing manuscript is still valid, and so is one with Quarto's options.
+    for (const source of [files[manuscript], `---\n${stringifyYaml(quartoManuscript)}---\n`]) {
+      const result = await validateRecord({ resources: files, path: manuscript, source });
+      assert.deepEqual(result.types, ["writer-manuscript"]);
+      assert.deepEqual(result.issues, []);
+    }
+  });
+}
+
+const quartoManuscript = {
+  type: "writer-manuscript",
+  title: "Paper",
+  author: [{ name: { given: "Ada", family: "Lovelace" }, affiliations: [{ ref: "uni" }], corresponding: true }, "Grace Hopper"],
+  affiliations: [{ id: "uni", name: "Somewhere" }],
+  keywords: "reefs",
+  bibliography: ["refs.bib", "more.json"],
+  nocite: "@*",
+  "number-sections": true,
+  toc: true,
+  lof: false,
+  lot: false,
+  crossref: { chapters: true },
+  format: { "writer-thesis-typst": { papersize: "a4" } },
+};
