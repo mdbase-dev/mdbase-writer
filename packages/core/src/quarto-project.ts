@@ -9,6 +9,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { stringify as yamlStringify } from "yaml";
 
+import { isAnnotation } from "./annotations.js";
 import { parseBibliography } from "./bibliography.js";
 import { BUNDLED_LAYOUTS } from "./bundled-layouts.js";
 import { exportMarkdownParser } from "./export-markdown.js";
@@ -186,7 +187,10 @@ function bookChapters(input: MaterializeInput, expander: ReturnType<typeof creat
     if (c.name !== "EmbedBlock") continue;
     const target = /^!\[\[([^\]|#]+)/.exec(body.slice(c.from, c.to))?.[1]?.trim() ?? "";
     const resolved = resolveLinkTarget(target, input.main, input.recordPaths);
-    if (!resolved || !input.records.has(resolved)) continue;
+    if (!resolved) continue;
+    const record = input.records.get(resolved);
+    // Leave highlights in the surrounding text for the ordinary quotation expander.
+    if (!record || isAnnotation(record, input.annotationPaths)) continue;
     (segments[segments.length - 1] as { text: string }).text += body.slice(pos, c.from);
     segments.push({ embed: resolved, text: "" });
     pos = c.to;
