@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, expectTypeOf, it, vi } from "vitest";
 import { createWriterMdbase, deliverWriterGrantReturn, isWriterGrantReturn, selectWriterBuildEnvironment, writerMdbaseForBuild } from "./sdk-application.js";
+import type { MdbaseApplicationDeclaration } from "@mdbase-dev/sdk";
+import type { WriterBuildEnvironment } from "./sdk-application.js";
 import manifest from "../generated/mdbase-app.json";
 
 afterEach(() => {vi.restoreAllMocks(); vi.unstubAllGlobals();});
@@ -20,6 +22,7 @@ const manifestFor = (origin: string) => ({
 });
 
 it("selects the native entry for lab, staging and production from the explicit build environment", () => {
+  expectTypeOf<WriterBuildEnvironment>().toExtend<MdbaseApplicationDeclaration["environment"]>();
   expect(selectWriterBuildEnvironment("lab", manifestFor(ORIGINS.lab)))
     .toEqual({ environment: "lab", origin: ORIGINS.lab });
   expect(selectWriterBuildEnvironment("staging", manifestFor(ORIGINS.staging)))
