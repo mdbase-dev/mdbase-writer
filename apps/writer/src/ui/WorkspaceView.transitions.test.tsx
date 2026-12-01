@@ -95,9 +95,10 @@ function TestWriter({ collection }: { collection: DemoWriterBackend }) {
   </ConnectionNoticeContext.Provider>;
 }
 
-async function openWriter() {
+async function openWriter(extraChapter = false) {
   const app = await createDemoApp({ name: "Writing", records: [
-    demoRecord(main, { type: "writer-manuscript", title: "First manuscript" }, "# First\n\n![[chapters/opening]]\n"),
+    demoRecord(main, { type: "writer-manuscript", title: "First manuscript" }, "# First\n\n![[chapters/opening]]\n" + (extraChapter ? "\n![[chapters/ending]]\n" : "")),
+    ...(extraChapter ? [demoRecord("chapters/ending.md", {}, "# Ending chapter\n")] : []),
     demoRecord("second.md", { type: "writer-manuscript", title: "Second manuscript" }, "# Second\n\nOther text.\n"),
     demoRecord(chapter, {}, originalChapter),
     demoRecord("source.md", { type: "reader-source", csl: { id: "reference", type: "book", title: "Reference book" } }, ""),
@@ -138,6 +139,36 @@ function seededOrder<T>(seed: number, items: readonly T[]): T[] {
   }
   return order;
 }
+
+it.each(["failure", "success", "manual selection"] as const)("settles a delayed Continue chapter read after %s", async outcome => {
+  const { collection } = await openWriter(true);
+  press(screen.getByRole("button", { name: /Opening chapter/ }));
+  await screen.findByRole("textbox", { name: `Markdown for ${chapter}` });
+  press(screen.getByRole("button", { name: "Manuscripts" }));
+  const resume = await screen.findByRole("button", { name: /^Continue/ });
+
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const open = collection.records.open.bind(collection.records);
+  vi.spyOn(collection.records, "open").mockImplementation(async (path, options) => {
+    if (path === chapter) {
+      await gate;
+      if (outcome !== "success") throw new Error("Chapter read failed");
+    }
+    return open(path, options);
+  });
+  press(resume);
+  await screen.findByText("Opening…");
+  if (outcome === "manual selection") {
+    press(within(screen.getByRole("complementary", { name: "Manuscript sidebar" })).getByRole("button", { name: /Ending chapter/ }));
+  }
+  await act(async () => { release(); });
+  const expectedChapter = outcome === "manual selection" ? "chapters/ending.md" : outcome === "success" ? chapter : main;
+  await screen.findByRole("textbox", { name: `Markdown for ${expectedChapter}` });
+  expect(document.querySelector(".toast[role=alert]")?.textContent ?? "").toEqual(
+    outcome === "failure" ? expect.stringContaining(chapter) : "",
+  );
+});
 
 it.each([17, 291, 1301])("keeps pane, panel and chapter state coherent (seed %i)", async seed => {
   const { workspace } = await openWriter();

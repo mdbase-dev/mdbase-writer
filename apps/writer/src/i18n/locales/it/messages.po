@@ -445,6 +445,7 @@ msgstr "Le modifiche vengono salvate nel frontmatter del manoscritto mentre scri
 msgid "Changes haven't reached the server"
 msgstr "Le modifiche non sono arrivate al server"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "Impossibile caricare il capitolo: {problem}"

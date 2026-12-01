@@ -445,6 +445,7 @@ msgstr "Changes are saved to the manuscript’s frontmatter as you type, and the
 msgid "Changes haven't reached the server"
 msgstr "Changes haven't reached the server"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "Chapter could not be loaded: {problem}"

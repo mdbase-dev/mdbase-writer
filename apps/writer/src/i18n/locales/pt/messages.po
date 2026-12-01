@@ -445,6 +445,7 @@ msgstr "As alterações são salvas nos metadados iniciais do manuscrito enquant
 msgid "Changes haven't reached the server"
 msgstr "As alterações não chegaram ao servidor"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "Não foi possível carregar o capítulo: {problem}"

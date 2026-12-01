@@ -445,6 +445,7 @@ msgstr "Los cambios se guardan en la cabecera (frontmatter) del manuscrito mient
 msgid "Changes haven't reached the server"
 msgstr "Los cambios no han llegado al servidor"
 
+#: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
 msgstr "No se pudo cargar el capítulo: {problem}"
