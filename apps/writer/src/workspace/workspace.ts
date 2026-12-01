@@ -13,7 +13,7 @@ import { ManuscriptAssembler, translateRecord, type WriterRecord, type AssemblyI
 import { materialize } from "@mdbase-writer/core/materialize";
 import { quartoProject, type QuartoProjectOptions } from "@mdbase-writer/core/quarto-project";
 import { isAnnotation } from "@mdbase-writer/core/annotations";
-import { IMAGE_EXTENSION, PathIndex, pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
+import { IMAGE_EXTENSION, PathIndex, pathIndex, resolveLinkTarget, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
 import { STYLES } from "@mdbase-writer/core/styles";
 
 import { NO_PEOPLE, type NewComment, type People } from "../backend/comments.js";
@@ -716,7 +716,7 @@ export class ManuscriptWorkspace {
       this.assetBytes.set(path, read.value);
       const shown = this.imageUrls.get(path);
       if (shown) { URL.revokeObjectURL(shown); this.imageUrls.delete(path); }
-      if (/\.(csl|typ|bib|bibtex|json|ya?ml)$/i.test(path)) this.texts.set(path, new TextDecoder().decode(read.value));
+      if (TEXT_FILE_EXTENSION.test(path)) this.texts.set(path, new TextDecoder().decode(read.value));
       const assetProblems = new Map(this.current.assetProblems);
       assetProblems.delete(path);
       this.update({ assetProblems, assetVersion: this.current.assetVersion + 1 });
