@@ -445,10 +445,6 @@ msgstr "Changed elsewhere"
 msgid "Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them."
 msgstr "Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them."
 
-#: src/ui/connection-notice.ts
-msgid "Changes haven't reached the server"
-msgstr "Changes haven't reached the server"
-
 #: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
@@ -1625,10 +1621,6 @@ msgstr "Nothing matches “{query}”."
 msgid "Number sections"
 msgstr "Number sections"
 
-#: src/ui/connection-notice.ts
-msgid "Offline"
-msgstr "Offline"
-
 #: src/ui/records.ts
 msgid "Offline · waiting to sync"
 msgstr "Offline · waiting to sync"
@@ -1914,10 +1906,6 @@ msgstr "Read as the manuscript"
 msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "Read as the manuscript<0>Off shows the Markdown as written</0>"
 
-#: src/ui/connection-notice.ts
-msgid "Reconnecting…"
-msgstr "Reconnecting…"
-
 #: src/ui/records.ts
 msgid "Recovering save…"
 msgstr "Recovering save…"
@@ -2058,7 +2046,9 @@ msgstr "Review drafts"
 msgid "Review export problems"
 msgstr "Review export problems"
 
+#: src/ui/Manuscripts.tsx
 #: src/ui/records.ts
+#: src/ui/WorkspaceView.tsx
 msgid "Review local drafts"
 msgstr "Review local drafts"
 
@@ -2266,11 +2256,6 @@ msgstr "Signed in. Opening {0}…"
 #: src/editor/insight.ts
 msgid "Solution"
 msgstr "Solution"
-
-#: src/ui/Manuscripts.tsx
-#: src/ui/WorkspaceView.tsx
-msgid "Some changes are not saved"
-msgstr "Some changes are not saved"
 
 #: src/ui/MetadataNotice.tsx
 msgid "Some collection data could not be loaded."
@@ -2744,10 +2729,6 @@ msgstr "Waiting for approval in the mdbase tab…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "Waiting for approval…"
-
-#: src/ui/connection-notice.ts
-msgid "Waiting to sync"
-msgstr "Waiting to sync"
 
 #: src/editor/insight.ts
 msgid "Warning"

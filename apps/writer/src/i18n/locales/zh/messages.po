@@ -445,10 +445,6 @@ msgstr "已在其他位置更改"
 msgid "Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them."
 msgstr "更改会在输入时保存到手稿的前置元数据中，预览也会随之更新。"
 
-#: src/ui/connection-notice.ts
-msgid "Changes haven't reached the server"
-msgstr "更改尚未到达服务器"
-
 #: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
@@ -1625,10 +1621,6 @@ msgstr "没有匹配“{query}”的内容。"
 msgid "Number sections"
 msgstr "为章节编号"
 
-#: src/ui/connection-notice.ts
-msgid "Offline"
-msgstr "离线"
-
 #: src/ui/records.ts
 msgid "Offline · waiting to sync"
 msgstr "离线 · 等待同步"
@@ -1914,10 +1906,6 @@ msgstr "按手稿方式阅读"
 msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "按手稿方式阅读<0>关闭后将显示原始 Markdown</0>"
 
-#: src/ui/connection-notice.ts
-msgid "Reconnecting…"
-msgstr "正在重新连接…"
-
 #: src/ui/records.ts
 msgid "Recovering save…"
 msgstr "正在恢复保存内容…"
@@ -2058,7 +2046,9 @@ msgstr "审阅草稿"
 msgid "Review export problems"
 msgstr "检查导出问题"
 
+#: src/ui/Manuscripts.tsx
 #: src/ui/records.ts
+#: src/ui/WorkspaceView.tsx
 msgid "Review local drafts"
 msgstr "审阅本地草稿"
 
@@ -2266,11 +2256,6 @@ msgstr "已登录。正在打开 {0}…"
 #: src/editor/insight.ts
 msgid "Solution"
 msgstr "解答"
-
-#: src/ui/Manuscripts.tsx
-#: src/ui/WorkspaceView.tsx
-msgid "Some changes are not saved"
-msgstr "部分更改尚未保存"
 
 #: src/ui/MetadataNotice.tsx
 msgid "Some collection data could not be loaded."
@@ -2744,10 +2729,6 @@ msgstr "正在等待 mdbase 标签页中的批准…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "正在等待批准…"
-
-#: src/ui/connection-notice.ts
-msgid "Waiting to sync"
-msgstr "等待同步"
 
 #: src/editor/insight.ts
 msgid "Warning"

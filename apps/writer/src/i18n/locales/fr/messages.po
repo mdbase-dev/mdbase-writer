@@ -445,10 +445,6 @@ msgstr "Modifié ailleurs"
 msgid "Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them."
 msgstr "Les modifications sont enregistrées dans le frontmatter du manuscrit au fil de la saisie, et l’aperçu les suit."
 
-#: src/ui/connection-notice.ts
-msgid "Changes haven't reached the server"
-msgstr "Les modifications n’ont pas atteint le serveur"
-
 #: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
@@ -1625,10 +1621,6 @@ msgstr "Aucun résultat pour « {query} »."
 msgid "Number sections"
 msgstr "Numéroter les sections"
 
-#: src/ui/connection-notice.ts
-msgid "Offline"
-msgstr "Hors ligne"
-
 #: src/ui/records.ts
 msgid "Offline · waiting to sync"
 msgstr "Hors ligne · synchronisation en attente"
@@ -1914,10 +1906,6 @@ msgstr "Afficher comme le manuscrit"
 msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "Afficher comme le manuscrit<0>Désactivé : le Markdown s’affiche tel qu’il est écrit</0>"
 
-#: src/ui/connection-notice.ts
-msgid "Reconnecting…"
-msgstr "Reconnexion…"
-
 #: src/ui/records.ts
 msgid "Recovering save…"
 msgstr "Récupération de l’enregistrement…"
@@ -2058,7 +2046,9 @@ msgstr "Examiner les brouillons"
 msgid "Review export problems"
 msgstr "Examiner les problèmes d’export"
 
+#: src/ui/Manuscripts.tsx
 #: src/ui/records.ts
+#: src/ui/WorkspaceView.tsx
 msgid "Review local drafts"
 msgstr "Examiner les brouillons locaux"
 
@@ -2266,11 +2256,6 @@ msgstr "Connecté. Ouverture de {0}…"
 #: src/editor/insight.ts
 msgid "Solution"
 msgstr "Solution"
-
-#: src/ui/Manuscripts.tsx
-#: src/ui/WorkspaceView.tsx
-msgid "Some changes are not saved"
-msgstr "Certaines modifications ne sont pas enregistrées"
 
 #: src/ui/MetadataNotice.tsx
 msgid "Some collection data could not be loaded."
@@ -2744,10 +2729,6 @@ msgstr "En attente d’approbation dans l’onglet mdbase…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "En attente d’approbation…"
-
-#: src/ui/connection-notice.ts
-msgid "Waiting to sync"
-msgstr "Synchronisation en attente"
 
 #: src/editor/insight.ts
 msgid "Warning"

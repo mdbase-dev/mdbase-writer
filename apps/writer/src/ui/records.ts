@@ -4,7 +4,8 @@ import { formatNumber } from "../i18n/presentation.js";
 import type { SaveTone } from "@mdbase-dev/ui/save-notice";
 
 import type { RecordView, SessionSnapshot } from "../workspace/workspace.js";
-import { connectionNoticeLabels, type ConnectionNotice } from "./connection-notice.js";
+import { connectionNoticeLabels, type ConnectionNotice } from "@mdbase-dev/ui/connection-notice";
+import { connectionNoticeTone } from "./connection-notice.js";
 
 export const STATE_LABEL: Record<SessionSnapshot["state"], string> = {
   get saved() { return t`Saved`; },
@@ -33,6 +34,7 @@ export const STATE_TONE: Record<SessionSnapshot["state"], SaveTone> = {
 /** A recovered checkpoint is not an acknowledged save until it is reviewed. */
 export function workspaceSaveNotice(state: SessionSnapshot["state"], hasRecoveredDrafts: boolean, connection: ConnectionNotice | null = null, locallySaved = false): { tone: SaveTone; label: string; shortLabel: string | undefined } {
   if (hasRecoveredDrafts) return { tone: "attention", label: t`Review local drafts`, shortLabel: t`Review drafts` };
+  if (connection === "outcome_unknown") return { tone: "attention", label: connectionNoticeLabels.outcome_unknown, shortLabel: connectionNoticeLabels.attention };
   if (STATE_TONE[state] === "attention") return { tone: "attention", label: STATE_LABEL[state], shortLabel: STATE_SHORT_LABEL[state] };
   if (connection === "sync_delayed") return { tone: "attention", label: connectionNoticeLabels.sync_delayed, shortLabel: t`Not on server` };
   if (state === "recovery") return { tone: STATE_TONE[state], label: STATE_LABEL[state], shortLabel: STATE_SHORT_LABEL[state] };
@@ -40,7 +42,7 @@ export function workspaceSaveNotice(state: SessionSnapshot["state"], hasRecovere
   if (localPending && connection === "offline") return {
     tone: "pending", label: t`Offline · waiting to sync`, shortLabel: t`Offline · waiting to sync`,
   };
-  if (connection && connection !== "saved_on_device") return { tone: "pending", label: connectionNoticeLabels[connection], shortLabel: connectionNoticeLabels[connection] };
+  if (connection && connection !== "saved_on_device") return { tone: connectionNoticeTone(connection), label: connectionNoticeLabels[connection], shortLabel: connectionNoticeLabels[connection] };
   if (locallySaved && (state === "saved_on_device" || connection === "saved_on_device")) return {
     tone: "pending",
     label: STATE_LABEL.saved_on_device,

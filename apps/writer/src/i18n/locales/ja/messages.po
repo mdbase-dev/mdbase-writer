@@ -445,10 +445,6 @@ msgstr "別の場所で変更されました"
 msgid "Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them."
 msgstr "入力すると変更内容が原稿のメタデータに保存され、プレビューにも反映されます。"
 
-#: src/ui/connection-notice.ts
-msgid "Changes haven't reached the server"
-msgstr "変更がサーバーに届いていません"
-
 #: src/ui/WorkspaceView.tsx
 #: src/workspace/workspace.ts
 msgid "Chapter could not be loaded: {problem}"
@@ -1625,10 +1621,6 @@ msgstr "「{query}」に一致するものはありません。"
 msgid "Number sections"
 msgstr "節に番号を付ける"
 
-#: src/ui/connection-notice.ts
-msgid "Offline"
-msgstr "オフライン"
-
 #: src/ui/records.ts
 msgid "Offline · waiting to sync"
 msgstr "オフライン · 同期待ち"
@@ -1914,10 +1906,6 @@ msgstr "原稿として読む"
 msgid "Read as the manuscript<0>Off shows the Markdown as written</0>"
 msgstr "原稿として読む<0>オフにすると、Markdownをそのまま表示します</0>"
 
-#: src/ui/connection-notice.ts
-msgid "Reconnecting…"
-msgstr "再接続中…"
-
 #: src/ui/records.ts
 msgid "Recovering save…"
 msgstr "保存内容を復元しています…"
@@ -2058,7 +2046,9 @@ msgstr "下書きを確認"
 msgid "Review export problems"
 msgstr "エクスポートの問題を確認"
 
+#: src/ui/Manuscripts.tsx
 #: src/ui/records.ts
+#: src/ui/WorkspaceView.tsx
 msgid "Review local drafts"
 msgstr "ローカル下書きを確認"
 
@@ -2266,11 +2256,6 @@ msgstr "サインインしました。{0}を開いています…"
 #: src/editor/insight.ts
 msgid "Solution"
 msgstr "解答"
-
-#: src/ui/Manuscripts.tsx
-#: src/ui/WorkspaceView.tsx
-msgid "Some changes are not saved"
-msgstr "一部の変更は保存されていません"
 
 #: src/ui/MetadataNotice.tsx
 msgid "Some collection data could not be loaded."
@@ -2744,10 +2729,6 @@ msgstr "mdbase タブでの承認を待っています…"
 #: src/ui/CommentSigning.tsx
 msgid "Waiting for approval…"
 msgstr "承認を待っています…"
-
-#: src/ui/connection-notice.ts
-msgid "Waiting to sync"
-msgstr "同期待ち"
 
 #: src/editor/insight.ts
 msgid "Warning"

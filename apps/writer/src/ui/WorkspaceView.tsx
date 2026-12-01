@@ -1184,7 +1184,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             {saveNotice.tone === writeTone
               ? <SaveNotice tone={writeTone} label={saveLabel} />
               : <span className={`mdbase-save-notice is-${saveNotice.tone}`} aria-live="polite">{saveLabel}</span>}
-            {connection === "sync_delayed" && <button type="button" className="sync-status link small" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button>}
+            {(connection === "sync_delayed" || connection === "outcome_unknown") && <button type="button" className="sync-status link small" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button>}
             <span className="bar-words" title={icuPlural(order.length, { one: "In # chapter; citations, code and math are not counted", other: "In # chapters; citations, code and math are not counted" })}>
               {countLabel(stats.words, "word")}
             </span>
@@ -1517,7 +1517,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         else workspace.resolveConflict(comparisonPath, choice);
         setComparisonPath(null);
       }} />
-      <Dialog open={Boolean(leaveProblem)} onClose={() => setLeaveProblem(null)} title={translate`Some changes are not saved`}>
+      <Dialog open={Boolean(leaveProblem)} onClose={() => setLeaveProblem(null)} title={translate`Review local drafts`}>
         <p className="problem">{leaveProblem?.message}</p>
         <p><Trans>Your local drafts are backed up in this browser when storage is available. Download a copy before leaving if you need an independent backup.</Trans></p>
         <div className="compare-actions">

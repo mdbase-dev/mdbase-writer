@@ -114,7 +114,7 @@ try {
   await page.keyboard.press("Control+k");
   await page.locator('.mdbase-command-palette input').fill("New manuscript");
   await page.locator('.mdbase-command-palette [role="option"]').filter({ has: page.getByText("New manuscript", { exact: true }) }).click();
-  await page.getByRole("dialog", { name: "Some changes are not saved", exact: true }).waitFor();
+  await page.getByRole("dialog", { name: "Review local drafts", exact: true }).waitFor();
   assert.equal(await page.getByRole("dialog", { name: "New manuscript", exact: true }).count(), 0);
   await page.evaluate(() => { window.writer.workspace.retrySave = window.roundSevenRetrySave; });
   await page.getByRole("button", { name: "Retry saving", exact: true }).click();

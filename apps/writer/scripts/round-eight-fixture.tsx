@@ -6,7 +6,8 @@ import { createDemoBackend } from "../src/backend/demo.js";
 import { ManuscriptWorkspace } from "../src/workspace/workspace.js";
 import { AppI18nProvider } from "../src/i18n/provider.js";
 import { WorkspaceView } from "../src/ui/WorkspaceView.js";
-import { ConnectionNoticeContext, type ConnectionNotice } from "../src/ui/connection-notice.js";
+import type { ConnectionNotice } from "@mdbase-dev/ui/connection-notice";
+import { ConnectionNoticeContext } from "../src/ui/connection-notice.js";
 import { AppSwitcher } from "../src/ui/AppSwitcher.js";
 import { TopbarSlot } from "../src/ui/topbar.js";
 

@@ -5,7 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Mdbase, MdbaseApplicationConnection, MdbaseClient } from "@mdbase-dev/sdk";
 import { ConnectLayout } from "@mdbase-dev/ui/screens";
 import { NextWriterRecords } from "../backend/next-records.js";
-import { ConnectionNoticeContext, useConnectionNotice } from "./connection-notice.js";
+import { useConnectionNotice } from "@mdbase-dev/ui/connection-notice";
+import { ConnectionNoticeContext } from "./connection-notice.js";
 import { NativeWriterView } from "./NativeWriterView.js";
 import { WriterCollectionGate, WriterCollectionSwitcher } from "./writer-collections.js";
 
