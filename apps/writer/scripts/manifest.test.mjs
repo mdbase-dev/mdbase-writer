@@ -14,14 +14,17 @@ const root = resolve(import.meta.dirname, "..");
 // The exact released beta.5 pack, the last whose manuscript starter implements contract 1.0.0-beta.2.
 const releasedBeta5 = JSON.parse(readFileSync(resolve(import.meta.dirname, "fixtures/writer-pack-beta5.json"), "utf8"));
 
-// Compare against Reader's published main, not whatever branch the sibling checkout is on.
-const reader = resolve(root, "../../../mdbase-reader");
-const readerMain = (source) => execFileSync("git", ["-C", reader, "show", `origin/main:apps/reader/mdbase/${source}`], { encoding: "utf8" });
-test("the Reader resources are byte-identical to Reader's main", { skip: !existsSync(resolve(reader, ".git")) }, () => {
+// CI supplies a pinned checkout. Locally, compare against a sibling Reader's published main.
+const pinnedReader = process.env.WRITER_READER_CHECKOUT;
+const reader = pinnedReader || resolve(root, "../../../mdbase-reader");
+test("the Reader resources are byte-identical to Reader's published resources", {
+  skip: !pinnedReader && !existsSync(resolve(reader, ".git")),
+}, () => {
+  const ref = pinnedReader ? "HEAD" : "origin/main";
   for (const r of packResources.filter((p) => p.source.includes("reader"))) {
     for (const source of [r.source, ...(r.upgradeFrom ?? [])]) {
-      const ours = readFileSync(resolve(root, "mdbase", source), "utf8");
-      assert.equal(ours, readerMain(source), `${source} differs from Reader's main`);
+      const expected = execFileSync("git", ["-C", reader, "show", `${ref}:apps/reader/mdbase/${source}`]);
+      assert.deepEqual(readFileSync(resolve(root, "mdbase", source)), expected, source);
     }
   }
 });
@@ -36,6 +39,20 @@ test("the manifest declares exactly the contracts its pack provides", async () =
   const contracts = pack.resources.filter(({ source }) => source.startsWith("contracts/dev.mdbase.writer.manuscript")).map(({ document }) => frontmatter(document).version);
   assert.deepEqual(contracts, ["1.0.0-beta.2", "1.0.0-beta.3"]);
   assert.deepEqual(manifest.requirements.capabilities.required, ["collection.read", "records.create", "records.edit", "records.delete"]);
+});
+
+test("the architecture guide lists the current required and optional permissions", async () => {
+  const { requirements } = await buildWriterManifest();
+  const lines = readFileSync(resolve(root, "../../docs/architecture.md"), "utf8").split("\n");
+  for (const [label, expected] of [
+    ["Required capability groups (v2)", requirements.capabilities.required],
+    ["Required file actions", requirements.files.required],
+    ["Optional file actions", requirements.files.optional],
+  ]) {
+    const line = lines.find(line => line.startsWith(`- ${label}:`));
+    assert.ok(line, `Missing ${label} in the architecture guide`);
+    assert.deepEqual(Array.from(line.matchAll(/`([^`]+)`/g), match => match[1]), expected);
+  }
 });
 
 const publishedCommentPack = resolve(root, "../../../mdbase-contracts/dist", COMMENT_PACK.replace("packs/mdbase.comment-", "packs/mdbase.comment/"));

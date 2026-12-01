@@ -44,7 +44,17 @@ try {
   assert.equal(await page.locator(".pwa-install").evaluate(e => getComputedStyle(e).bottom), "16px");
   await page.setViewportSize({width: 390, height: 844});
   await page.getByRole("button", {name: "Manuscripts", exact: true}).click();
-  assert.equal(await page.locator(".pwa-install").evaluate(e => getComputedStyle(e).bottom), "16px");
+  const resume = page.getByRole("button", {name: "Continue", exact: true});
+  for (const height of [575, 440]) {
+    await page.setViewportSize({width: 390, height});
+    await resume.scrollIntoViewIfNeeded();
+    assert.ok(await resume.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }), `The install invitation covers Continue at 390x${height}`);
+  }
+  await resume.click();
+  await page.locator(".workspace").waitFor();
   await page.getByRole("button", {name: "Not now", exact: true}).click();
   assert.equal(await page.locator(".pwa-install").count(), 0);
   console.log("PASS desktop/home positioning and dismissal");

@@ -940,8 +940,8 @@ msgid "Figures side by side"
 msgstr "Abbildungen nebeneinander"
 
 #: src/backend/native.ts
-msgid "File access requests are unavailable on a Private relay collection."
-msgstr "Für Sammlungen mit privater Relay-Verbindung kann kein Dateizugriff angefordert werden."
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "Genehmige diese private Sammlung erneut, damit Writer Bilder hinzufügen darf, und versuche es dann noch einmal."
 
 #: src/ui/Home.tsx
 msgid "File access was cancelled. Choose the project again to import it."
@@ -2838,6 +2838,10 @@ msgstr "Writer konnte die Sammlung nicht erreichen. Überprüfen Sie Ihre Verbin
 #: src/workspace/import-quarto.ts
 msgid "Writer could not read this zip file. Choose a zip file of a Quarto project."
 msgstr "Writer konnte diese ZIP-Datei nicht lesen. Wählen Sie die ZIP-Datei eines Quarto-Projekts."
+
+#: src/i18n/diagnostics.ts
+msgid "Writer could not verify the type of {value} and left out the embed."
+msgstr "Writer konnte den Typ von {value} nicht ermitteln und hat die Einbettung ausgelassen."
 
 #. placeholder {0}: missing.join(", ")
 #: src/workspace/import-quarto.ts

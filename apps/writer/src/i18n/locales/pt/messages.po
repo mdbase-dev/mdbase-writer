@@ -940,8 +940,8 @@ msgid "Figures side by side"
 msgstr "Figuras lado a lado"
 
 #: src/backend/native.ts
-msgid "File access requests are unavailable on a Private relay collection."
-msgstr "Não é possível solicitar acesso aos arquivos de uma coleção privada conectada por retransmissão."
+msgid "Approve this Private collection again to allow Writer to add images, then try again."
+msgstr "Aprove esta coleção privada novamente para permitir que o Writer adicione imagens e tente de novo."
 
 #: src/ui/Home.tsx
 msgid "File access was cancelled. Choose the project again to import it."
@@ -2838,6 +2838,10 @@ msgstr "O Writer não conseguiu acessar a coleção. Verifique sua conexão e te
 #: src/workspace/import-quarto.ts
 msgid "Writer could not read this zip file. Choose a zip file of a Quarto project."
 msgstr "O Writer não conseguiu ler este arquivo zip. Escolha o arquivo zip de um projeto Quarto."
+
+#: src/i18n/diagnostics.ts
+msgid "Writer could not verify the type of {value} and left out the embed."
+msgstr "O Writer não conseguiu verificar o tipo de {value} e omitiu a incorporação."
 
 #. placeholder {0}: missing.join(", ")
 #: src/workspace/import-quarto.ts

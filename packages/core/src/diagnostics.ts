@@ -2,7 +2,7 @@
  * consumers; applications localize only their presentation, never manuscript text. */
 export interface DiagnosticCopy {
   readonly code:
-    | "embed-missing" | "embed-cycle" | "label-duplicate" | "label-missing"
+    | "embed-type-unavailable" | "embed-missing" | "embed-cycle" | "label-duplicate" | "label-missing"
     | "citekey-missing" | "citation-mixed" | "image-remote" | "image-missing"
     | "footnote-unused" | "footnote-missing" | "footnote-duplicate"
     | "html-unsupported" | "block-unsupported" | "math-unclosed"

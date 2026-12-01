@@ -34,7 +34,8 @@
   contract and starter type, so setting up a collection for the writer also
   makes it Reader-compatible, and doing so where Reader already runs is a
   no-op. `apps/writer/scripts/manifest.test.mjs` checks the copies still match
-  Reader's.
+  Reader's. CI compares the contract, starter and upgrade baselines against the
+  Reader commit pinned in Writer's CI workflow.
 - **Annotations** are Reader's `dev.mdbase.reader.annotation` records. Writer
   reads every version listed in `annotationContracts` and uses the one the
   collection's types implement; add a version there when Reader publishes one,
@@ -43,8 +44,11 @@
   contract falls back to Reader's starter type, if that type exists; collections
   without Reader have an empty, ready set. Bodies for expanded sources use paged
   implementing-type queries restricted to bounded path lists; embedded annotation
-  sessions open normally. The first blockquote is
-  the quotation; `locator.label` ("p. 12") becomes the citation's locator.
+  sessions open normally. The workspace projects each session into the record map
+  used by the preview worker and all exports. An annotation supplies its first
+  authored blockquote under Reader's fence and lazy-continuation rules. An
+  unreadable annotation binding supplies an empty embed with a diagnostic.
+  For readable annotations, `locator.label` ("p. 12") becomes the citation's locator.
 - **Comments** are records implementing `mdbase.comment` (from mdbase
   contracts, whose published pack the writer's manifest embeds unchanged).
   A thread's first comment carries its anchor, a quote of the record's body
@@ -70,9 +74,13 @@
 - **Images** are collection files, referenced relative to the record
   (`![Caption](figures/plot.png){#fig-plot}`) or by wikilink (`![[plot.png]]`).
 
-The manifest declares capability groups `collection.read`, `records.create`
-and `records.edit` (v2) and file `list`/`read`. The writer never deletes or
-renames records.
+Writer opens real Connect collections in production. Its manifest declares the
+following collection access, including permission to delete a document after
+confirmation.
+
+- Required capability groups (v2): `collection.read`, `records.create`, `records.edit`, `records.delete`.
+- Required file actions: `list`, `read`, `replace`, `move`, `delete`.
+- Optional file actions: `add`, requested when inserting an image or importing project files.
 
 ## Pipeline
 
@@ -178,7 +186,8 @@ filename allocator that reserves the book’s `index.qmd`. Top-level Reader
 highlights stay in the preface or preceding chapter and use the shared quotation
 formatter. `quarto-import.ts` reads a project back:
 `.qmd` files become records, includes and links become embeds and wikilinks,
-and `_quarto.yml`'s settings join the manuscript's frontmatter. The parity test
+and project settings are merged with root directory metadata (either
+`_metadata.yml` or `_metadata.yaml`, preferring `.yml`) before document frontmatter. The parity test
 (see the development guide) renders the export with Quarto and compares it
 with Writer's PDF.
 
@@ -203,7 +212,6 @@ perf harness in `apps/writer/scripts/perf/`.
 
 ## Known limits
 
-- Not yet run against a real Connect collection (see the README).
 - Deleting a citation, or adding a footnote before existing citations, still
   rebuilds citeproc (about 1 s at 1,000 clusters); inserting or changing a
   citation is incremental.

@@ -325,7 +325,7 @@ it.each([17, 1301])("announces offline recovery and preserves both versions acro
 
 it.each([
   [ok("cancelled" as const), "File access was cancelled. Try adding the image again."],
-  [fail<never>("File access requests are unavailable on a Private relay collection."), "File access requests are unavailable on a Private relay collection."],
+  [fail<never>("Approve this Private collection again to allow Writer to add images, then try again."), "Approve this Private collection again to allow Writer to add images, then try again."],
 ] as const)("explains a stopped file access request for a chosen image", async (access, message) => {
   const {collection, workspace} = await openWriter();
   vi.spyOn(workspace, "allowFileWrites").mockResolvedValue(access);

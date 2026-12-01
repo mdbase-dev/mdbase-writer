@@ -7,6 +7,7 @@ export function diagnosticMessage(message: string, copy?: DiagnosticCopy): strin
   if (!copy) return message;
   const [value = "", other = ""] = copy.values ?? [];
   switch (copy.code) {
+    case "embed-type-unavailable": return t`Writer could not verify the type of ${value} and left out the embed.`;
     case "embed-missing": return t`No chapter matches ![[${value}]].`;
     case "embed-cycle": return t`Embedding ${value} here would include it inside itself.`;
     case "label-duplicate": return t`The label ${value} is used more than once.`;

@@ -99,7 +99,7 @@ const equal = (a: unknown, b: unknown) => a === b || (a !== undefined && b !== u
 export class CollectionSchema {
   private readonly byType = new Map<string, Map<Domain, RoleBinding>>();
   private readonly roleCache = new Map<string, ReadonlyMap<Domain, RoleBinding>>();
-  constructor(readonly description: WriterSchemaDescription) {
+  constructor(readonly description: WriterSchemaDescription, readonly unreadAnnotationTypes: ReadonlySet<string> = new Set()) {
     for (const domain of Object.keys(domains) as Domain[]) {
       const rule = domains[domain];
       const implementations = description.contracts.find((c) => c.id === rule.contract.id)?.implementations ?? [];

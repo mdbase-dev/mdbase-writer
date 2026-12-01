@@ -169,8 +169,8 @@ export interface WriterBackend {
   library(): Promise<Result<LibraryEntry[]>>;
   /** Annotation identity discovery, without reading any bodies. */
   annotationPaths(): Promise<Result<readonly string[]>>;
-  /** Discovered mappings for embedded annotation sessions (whose bodies stay lazy). */
-  annotationFields?(path: string, types?: readonly string[]): Readonly<Record<string, string>>;
+  /** Annotation mappings for this session, empty for ordinary records, null for unreadable membership. */
+  annotationFields?(path: string, types: readonly string[], frontmatter: JsonObject): Readonly<Record<string, string>> | null;
   /** How many Reader annotations each annotated source has, by the source's path, without reading any bodies. */
   annotationCounts?(): Promise<Result<ReadonlyMap<string, number>>>;
   /** Only this source's Reader annotations (including relative and bare source links). */

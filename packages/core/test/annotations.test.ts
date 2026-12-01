@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blockQuotation, embeddedQuotation, ManuscriptAssembler, mapToRecord, materialize, splitFrontmatter, typstPathFor, type WriterRecord } from "../src/index.js";
+import { annotationFromBody, blockQuotation, embeddedQuotation, ManuscriptAssembler, mapToRecord, materialize, splitFrontmatter, typstPathFor, type WriterRecord } from "../src/index.js";
 import { loadLibrary, loadStyles, locales } from "./helpers.js";
 
 const record = (path: string, text: string): WriterRecord => ({ path, ...splitFrontmatter(text) });
@@ -10,6 +10,18 @@ const annotation = record(
   "---\ntype: reader-annotation\nsource: \"[[sources/badiou-being|Being and Event]]\"\nlocator:\n  label: p. 178\n---\n\n> The event is *supernumerary*.\n>\n> It belongs to the situation.\n\nMy private note about this.\n",
 );
 const sourceKeys = new Map([["sources/badiou-being.md", "badiouBeing07"]]);
+
+// Reader's annotationBodyText cases. Keep both sides of the split in sync.
+it.each([
+  ["> A corrected quotation\n> across two lines.\n>\n> A second paragraph.\n\nMy note.", "A corrected quotation\nacross two lines.\n\nA second paragraph.", "My note."],
+  ["> Primary quote.\n\nA comparison:\n\n> Secondary quote.", "Primary quote.", "A comparison:\n\n> Secondary quote."],
+  ["```md\n> example\n```\n\nCommentary only.", null, "```md\n> example\n```\n\nCommentary only."],
+  ["> First line\ncontinued line\n\nCommentary.", "First line\ncontinued line", "Commentary."],
+  ["~~~~md\n~~~\n> example\n~~~~\n  >\tPassage\r\ncontinued\r\n# Heading", "Passage\ncontinued", "~~~~md\n~~~\n> example\n~~~~\n# Heading"],
+  ["Notes only.\r\nSecond line.", null, "Notes only.\r\nSecond line."],
+] as const)("splits an authored body like Reader (%#)", (body, quote, note) => {
+  expect(annotationFromBody("a.md", "s.md", undefined, body)).toMatchObject({ quote, note });
+});
 
 describe("embeddedQuotation", () => {
   it("quotes an annotation as a block quote, cited from its source and locator, without its note", () => {
