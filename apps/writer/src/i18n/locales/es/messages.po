@@ -2316,6 +2316,11 @@ msgstr "Empieza a escribir. Escribe / para insertar o @ para citar."
 
 #. placeholder {0}: stored.value
 #: src/ui/WorkspaceView.tsx
+msgid "Stored {0}. The figure could not be inserted in {active}."
+msgstr "Se guardó {0}. No se pudo insertar la figura en {active}."
+
+#. placeholder {0}: stored.value
+#: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "Se guardó {0}. Escribe el pie de foto."
 

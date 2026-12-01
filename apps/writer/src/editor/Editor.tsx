@@ -48,6 +48,8 @@ export interface EditorHandle {
   replace(from: number, to: number, text: string): void;
   /** Inserts a block (a figure, a table) on lines of its own at the cursor, selecting the snippet's placeholder. */
   insertBlock(snippet: Snippet): void;
+  /** Tracks the cursor through edits for an upload. Insertion fails once this view closes. */
+  trackBlockInsertion(): { insert(snippet: Snippet): boolean; release(): void };
   /** Puts a footnote marker at the cursor and its definition at the end of the record, ready to write. */
   insertFootnote(): void;
   /** The main selection (UTF-16 offsets) and the text it is in. */
@@ -144,6 +146,7 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
       const files = [...(list ?? [])].filter((f) => /^image\//.test(f.type));
       return files.length ? files : null;
     };
+    const insertionPoints = new Set<{ offset: number }>();
     const extensions = [
           preview.current.extension,
           EditorView.domEventHandlers({
@@ -197,6 +200,9 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
           EditorView.editable.of(!readOnly),
           language.current.of(translatedExtensions()),
           EditorView.updateListener.of((u) => {
+            if (u.docChanged) {
+              for (const point of insertionPoints) point.offset = u.changes.mapPos(point.offset, 1);
+            }
             if ((u.selectionSet || u.docChanged) && !u.transactions.some((tr) => tr.annotation(remote))) latest.current.onCursor?.(u.state.selection.main.head, u.docChanged);
             if (!u.docChanged || u.transactions.some((tr) => tr.annotation(remote))) return;
             const next = u.state.doc.toString();
@@ -221,6 +227,24 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
     view.current = v;
     latest.current.onCursor?.(v.state.selection.main.head);
     shownDiagnostics.current = retained ? "" : "[]";
+    function insertBlock(snippet: Snippet, from = v.state.selection.main.to): boolean {
+      if (view.current !== v || v.state.readOnly) return false;
+      // A block goes after whatever is selected; it never replaces text.
+      const to = from;
+      const line = v.state.doc.lineAt(from);
+      const after = line;
+      // On lines of its own: blank lines open before and after as needed.
+      const before = line.from === from ? (line.number > 1 && v.state.doc.line(line.number - 1).text.trim() ? "\n" : "") : (line.text.slice(0, from - line.from).trim() ? "\n\n" : "\n");
+      const rest = after.text.slice(to - after.from);
+      const next = after.number < v.state.doc.lines ? v.state.doc.line(after.number + 1).text : "";
+      const trailing = rest.trim() ? "\n\n" : next.trim() ? "\n" : "";
+      const text = `${before}${snippet.text}${trailing}`;
+      const start = from + before.length + snippet.select[0];
+      const end = from + before.length + snippet.select[1];
+      v.dispatch({ changes: { from, to, insert: text }, selection: EditorSelection.range(start, end), scrollIntoView: true, userEvent: "input" });
+      v.focus();
+      return true;
+    }
     onReady?.({
       search: () => { openSearchPanel(v); },
       rememberPosition: () => savePosition(),
@@ -277,23 +301,14 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
         v.dispatch({ changes: { from: start, to: end, insert: text }, selection: { anchor: start + text.length }, scrollIntoView: true, userEvent: "input" });
         v.focus();
       },
-      insertBlock(snippet) {
-        if (v.state.readOnly) return;
-        // A block goes after whatever is selected; it never replaces text.
-        const from = v.state.selection.main.to;
-        const to = from;
-        const line = v.state.doc.lineAt(from);
-        const after = line;
-        // On lines of its own: blank lines open before and after as needed.
-        const before = line.from === from ? (line.number > 1 && v.state.doc.line(line.number - 1).text.trim() ? "\n" : "") : (line.text.slice(0, from - line.from).trim() ? "\n\n" : "\n");
-        const rest = after.text.slice(to - after.from);
-        const next = after.number < v.state.doc.lines ? v.state.doc.line(after.number + 1).text : "";
-        const trailing = rest.trim() ? "\n\n" : next.trim() ? "\n" : "";
-        const text = `${before}${snippet.text}${trailing}`;
-        const start = from + before.length + snippet.select[0];
-        const end = from + before.length + snippet.select[1];
-        v.dispatch({ changes: { from, to, insert: text }, selection: EditorSelection.range(start, end), scrollIntoView: true, userEvent: "input" });
-        v.focus();
+      insertBlock,
+      trackBlockInsertion() {
+        const point = { offset: v.state.selection.main.to };
+        insertionPoints.add(point);
+        return {
+          insert: snippet => insertBlock(snippet, point.offset),
+          release: () => insertionPoints.delete(point),
+        };
       },
       insertFootnote() {
         if (v.state.readOnly) return;

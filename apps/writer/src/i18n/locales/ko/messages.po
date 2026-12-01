@@ -2316,6 +2316,11 @@ msgstr "글을 작성하세요. /로 삽입하거나 @로 인용할 수 있습�
 
 #. placeholder {0}: stored.value
 #: src/ui/WorkspaceView.tsx
+msgid "Stored {0}. The figure could not be inserted in {active}."
+msgstr "{0} 파일을 저장했습니다. {active}에 그림을 삽입할 수 없습니다."
+
+#. placeholder {0}: stored.value
+#: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "{0}을(를) 저장했습니다. 캡션을 작성하세요."
 

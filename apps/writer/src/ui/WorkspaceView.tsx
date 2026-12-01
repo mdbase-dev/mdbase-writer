@@ -754,16 +754,29 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   }, [workspace]);
   /** Stores each image in the collection and writes a figure for it at the cursor. */
   const addFigures = useCallback(async (files: readonly File[]) => {
-    if (!(await allowImages())) return;
-    for (const file of files) {
-      setNotice({ tone: "busy", text: translate`Storing ${file.name}…` });
-      const stored = signalFailure(await workspace.addFigure({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), type: file.type }));
-      if (!stored.ok) { setNotice({ tone: "problem", text: translate`${file.name} could not be stored: ${stored.message}` }); return; }
-      setPane("write");
-      editor.current?.insertBlock(figureSnippet(stored.value, labels.current));
-      setNotice({ tone: "ok", text: translate`Stored ${stored.value}. Write the caption.` });
+    const insertion = editor.current?.trackBlockInsertion();
+    try {
+      if (!(await allowImages())) return;
+      const skipped: string[] = [];
+      for (const file of files) {
+        setNotice({ tone: "busy", text: translate`Storing ${file.name}…` });
+        const stored = signalFailure(await workspace.addFigure({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), type: file.type }));
+        if (!stored.ok) {
+          setNotice({ tone: "problem", text: [...skipped, translate`${file.name} could not be stored: ${stored.message}`].join(" ") });
+          return;
+        }
+        if (!insertion?.insert(figureSnippet(stored.value, labels.current))) {
+          skipped.push(translate`Stored ${stored.value}. The figure could not be inserted in ${active}.`);
+          setNotice({ tone: "problem", text: skipped.join(" ") });
+          continue;
+        }
+        setPane("write");
+        setNotice({ tone: "ok", text: translate`Stored ${stored.value}. Write the caption.` });
+      }
+    } finally {
+      insertion?.release();
     }
-  }, [workspace, allowImages]);
+  }, [workspace, allowImages, active]);
   const insertFigure = useCallback(() => {
     if (!workspace.canStoreFiles) { setNotice({ tone: "problem", text: translate`Image upload is coming soon. Existing image links still work.` }); return; }
     // Asking may open Connect; the picker opens only while the click still counts.

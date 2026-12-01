@@ -2316,6 +2316,11 @@ msgstr "开始写作。输入 / 插入内容，或输入 @ 引用文献。"
 
 #. placeholder {0}: stored.value
 #: src/ui/WorkspaceView.tsx
+msgid "Stored {0}. The figure could not be inserted in {active}."
+msgstr "已保存 {0}。无法将图片插入 {active}。"
+
+#. placeholder {0}: stored.value
+#: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "已保存 {0}。请撰写说明文字。"
 

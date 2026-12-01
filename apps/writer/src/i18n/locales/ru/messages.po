@@ -2316,6 +2316,11 @@ msgstr "Начните писать. Введите / для вставки ил
 
 #. placeholder {0}: stored.value
 #: src/ui/WorkspaceView.tsx
+msgid "Stored {0}. The figure could not be inserted in {active}."
+msgstr "Файл {0} сохранён. Не удалось вставить иллюстрацию в {active}."
+
+#. placeholder {0}: stored.value
+#: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "Сохранено: {0}. Напишите подпись."
 
