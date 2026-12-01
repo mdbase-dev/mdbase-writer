@@ -1,3 +1,7 @@
+import { applicationDeclaration } from "../../node_modules/@mdbase-dev/sdk/dist/application/declaration.js";
+import { compileApplicationManifest } from "../../node_modules/@mdbase-dev/sdk/dist/application/manifest.js";
+import { fileAccessDeclaration, fileAccessGate } from "../../node_modules/@mdbase-dev/sdk/dist/application/file-access.js";
+import { bindFileAccess } from "../../node_modules/@mdbase-dev/sdk/dist/files.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MdbaseError, MdbasePeopleClient, type Change, type ChangesWatch, type DescribeResult, type MdbaseAccessResult, type MdbaseApplicationConnection, type MdbaseClient } from "@mdbase-dev/sdk";
 import { MemoryReplica, type MemoryContract } from "@mdbase-dev/sdk/testing";
@@ -995,6 +999,29 @@ describe("native Writer domain backend", () => {
     vi.spyOn(h.client.files, "upload").mockRejectedValue(new MdbaseError({code: "forbidden", recovery: "none", message: "upload refused", reason: "access_required"}));
     const result = await h.backend.writeFile("figures/plot.png", new Uint8Array([1]));
     expect(result).toEqual({ok: false, message: "Writer is not allowed to add files to this collection."});
+  });
+  it("adds a manuscript image after incremental consent with the installed SDK and Writer manifest", async () => {
+    const h = await fixture();
+    const consented: Array<"add"> = [];
+    const declaration = applicationDeclaration({
+      id: manifest.id, name: manifest.name, origin: new URL(manifest.homepage).origin, environment: "production", manifest,
+    });
+    const files = fileAccessDeclaration(compileApplicationManifest(declaration))!;
+    bindFileAccess(h.connection.files, fileAccessGate(files, () => consented));
+    expect(h.connection.files.grant?.actions).not.toContain("add");
+    const requestAccess = vi.fn<NonNullable<ConstructorParameters<typeof NativeWriterBackend>[1]["requestAccess"]>>(async ({files}) => {
+      expect(files).toEqual(["add"]);
+      consented.push("add");
+      return {status: "granted", actions: h.connection.files.grant!.actions};
+    });
+    const backend = new NativeWriterBackend(h.connection, {collectionName: "Writing", signal: h.caller.signal, requestAccess});
+    backends.push(backend);
+    expect(await backend.allowFileWrites("Insert image")).toEqual({ok: true, value: "allowed"});
+    const path = "figures/plot.png";
+    const bytes = new Uint8Array([4, 5, 6]);
+    expect(await backend.writeFile(path, bytes)).toEqual({ok: true, value: path});
+    expect(await h.client.files.download({path})).toEqual(bytes);
+    expect(requestAccess).toHaveBeenCalledOnce();
   });
   it("asks for files:add through the SDK's incremental consent", async () => {
     const h = await fixture();
