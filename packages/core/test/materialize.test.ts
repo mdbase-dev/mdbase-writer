@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { quartoProject } from "../src/quarto-project.js";
 import { cleanForPandoc, materialize, splitFrontmatter, type WriterRecord } from "../src/index.js";
 import { loadLibrary, loadStyles } from "./helpers.js";
 
@@ -36,6 +37,22 @@ describe("materialize", () => {
     expect(out.markdown).toContain("See the next chapter.");
     expect(out.markdown).not.toContain("![[");
     expect([...out.media]).toEqual([["figures/site.svg", "media/figures/site.svg"], ["figures/plot.png", "media/figures/plot.png"]]);
+  });
+
+  it.each(["Word", "flat Quarto"])("keeps reused chapter footnotes attached to their passages in %s", format => {
+    const chapters = new Map([
+      ["book.md", record("book.md", "![[one]]\n\n{{< include two.qmd >}}")],
+      ["one.md", record("one.md", "First[^1].\n\n[^1]: First definition.")],
+      ["two.md", record("two.md", "Second[^1], again[^1]. Literal `[^1]`.\n\n[^1]: Second definition.\n\nReserved[^ch02-1].\n\n[^ch02-1]: Original.")],
+    ]);
+    const fixture = { ...input, records: chapters, recordPaths: new Set(chapters.keys()) };
+    const project = quartoProject(fixture);
+    const markdown = format === "Word" ? materialize({ ...fixture, crossReferences: "resolved" }).markdown : project.files.get(project.main)!;
+    expect(markdown).toContain("First[^1].");
+    expect(markdown).toContain("[^1]: First definition.");
+    expect(markdown).toContain("Second[^ch02-1-2], again[^ch02-1-2]. Literal `[^1]`.");
+    expect(markdown).toContain("[^ch02-1-2]: Second definition.");
+    expect(markdown).toContain("[^ch02-1]: Original.");
   });
 
   it("writes Pandoc frontmatter and only the cited sources", () => {

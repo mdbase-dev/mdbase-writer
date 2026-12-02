@@ -86,6 +86,9 @@ export function createExpander(input: MaterializeInput, options: { files?: boole
   const media = new Map<string, string>();
   const cited = new Set<string>();
   const files = new Map<string, string>();
+  const usedFootnotes = new Set<string>();
+  let reservedFootnotes: Set<string> | undefined;
+  let chapterNumber = 0;
   const mediaPath = (collectionPath: string) => {
     const bundled = `${BUNDLE_MEDIA}/${collectionPath}`;
     media.set(collectionPath, bundled);
@@ -126,9 +129,41 @@ export function createExpander(input: MaterializeInput, options: { files?: boole
       return "";
     }
     const body = record.body;
+    const chapter = stack.length ? ++chapterNumber : 0;
     const edits: TextEdit[] = [];
+    const labels = new Map<string, string>();
+    const tree = hasExpandableLink(body) || body.includes("{{<") || (!options.files && body.includes("[^"))
+      ? exportMarkdownParser.parse(body) : undefined;
+    if (!options.files && tree && body.includes("[^")) {
+      // Allocate labels before expanding child records, including definitions
+      // written after an embed or after their first reference.
+      tree.iterate({ enter(node) {
+        if (node.name !== "FootnoteDefinition") return;
+        const label = body.slice(node.from + 2, body.indexOf("]", node.from + 2));
+        if (labels.has(label)) return;
+        let assigned = label;
+        if (usedFootnotes.has(label)) {
+          // Reserve source spellings as well, including a user's own ch02-1.
+          reservedFootnotes ??= new Set([...input.records.values()].flatMap(record =>
+            Array.from(record.body.matchAll(/\[\^([^\]\s]+)\]/g), match => match[1]!)));
+          const base = `ch${String(chapter).padStart(2, "0")}-${label}`;
+          assigned = base;
+          for (let suffix = 2; reservedFootnotes.has(assigned) || usedFootnotes.has(assigned); suffix++) assigned = `${base}-${suffix}`;
+        }
+        labels.set(label, assigned);
+        usedFootnotes.add(assigned);
+      } });
+    }
     const visit = (node: SyntaxNode) => {
       switch (node.name) {
+        case "FootnoteDefinition":
+        case "FootnoteReference": {
+          const from = node.from + 2, to = body.indexOf("]", from);
+          const label = body.slice(from, to);
+          const assigned = labels.get(label);
+          if (assigned && assigned !== label) edits.push({ from, to, text: assigned });
+          break;
+        }
         case "EmbedBlock": {
           const raw = body.slice(node.from, node.to);
           const m = /^!\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\](\{[^}]*\})?/.exec(raw);
@@ -170,8 +205,7 @@ export function createExpander(input: MaterializeInput, options: { files?: boole
       }
       for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
     };
-    // Only images, embeds, includes and wikilinks need syntax-aware edits during expansion.
-    if (hasExpandableLink(body) || body.includes("{{<")) visit(exportMarkdownParser.parse(body).topNode);
+    if (tree) visit(tree.topNode);
     // Citekeys anywhere in the body, including footnote definitions (whose
     // inline content the block parser leaves unparsed). A stray match only
     // adds an unused entry to the bibliography file.
