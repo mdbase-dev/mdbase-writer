@@ -113,7 +113,8 @@ export interface ImportedManuscript {
   readonly intent?: string;
 }
 
-export interface SessionProblem {
+type SdkProblem = NonNullable<ReturnType<SdkRecordSession["getSnapshot"]>["problem"]>;
+export interface SessionProblem extends Pick<SdkProblem, "details" | "issues"> {
   readonly reason?: string | undefined;
   readonly code: string;
   readonly message?: string;

@@ -375,6 +375,7 @@ msgstr "Affiliazione dell'autore {0}"
 msgid "Author {0} name"
 msgstr "Nome dell'autore {0}"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Authors"
 msgstr "Autori"
@@ -391,6 +392,7 @@ msgstr "Torna ai manoscritti"
 msgid "backup unsaved recovery"
 msgstr "backup recupero modifiche non salvate"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Bibliography files"
 msgstr "File di bibliografia"
@@ -468,6 +470,14 @@ msgid "Check again"
 msgstr "Controlla di nuovo"
 
 #: src/backend/index-problem.ts
+msgid "Check the record’s fields."
+msgstr "Controlla i campi del record."
+
+#: src/backend/index-problem.ts
+msgid "Check the value of “{field}”."
+msgstr "Controlla il valore di «{field}»."
+
+#: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "Controlla la connessione a Internet e riprova."
 
@@ -513,6 +523,7 @@ msgstr "Scegli formato di esportazione"
 msgid "Citation"
 msgstr "Citazione"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Citation style"
@@ -1235,10 +1246,12 @@ msgstr "Scorciatoie fuori dai campi di testo"
 msgid "Label"
 msgstr "Etichetta"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Language"
 msgstr "Lingua"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 #: src/ui/WorkspaceView.tsx
@@ -1573,8 +1586,8 @@ msgstr "Non salvato"
 
 #. placeholder {0}: recordProblem(activeView.snapshot.problem)
 #: src/ui/WorkspaceView.tsx
-msgid "Not saved: {0}. Your text is kept here."
-msgstr "Non salvato: {0}. Il testo resta disponibile qui."
+msgid "Not saved: {0} Your text is kept here."
+msgstr "Non salvato: {0} Il testo resta disponibile qui."
 
 #: src/ui/WorkspaceView.tsx
 msgid "note"
@@ -1617,6 +1630,7 @@ msgstr "Nessuna corrispondenza per «{0}»."
 msgid "Nothing matches “{query}”."
 msgstr "Nessuna corrispondenza per «{query}»."
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Number sections"
 msgstr "Numera le sezioni"
@@ -2360,6 +2374,7 @@ msgstr "Sistema"
 msgid "Table"
 msgstr "Tabella"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Table of contents"
 msgstr "Indice"
@@ -2607,6 +2622,7 @@ msgstr "Impossibile aprire questo manoscritto"
 msgid "Tip"
 msgstr "Suggerimento"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Title"
