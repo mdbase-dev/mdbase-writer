@@ -6,9 +6,6 @@ import type { SourceMark } from "./protocol.js";
 type Position = { page: number; y: string };
 export type RawMark = [["entry", string] | ["note", string, number, string[]] | ["end"], Position];
 
-/** Below the top of its last line, how far a marked passage reaches (a line of body text, in pt). */
-const LAST_LINE = 11;
-
 /** Pairs each opening marker with the end marker after it; a passage split across pages keeps its first page. */
 export function sourceMarks(raw: readonly RawMark[]): SourceMark[] {
   const out: SourceMark[] = [];
@@ -21,7 +18,7 @@ export function sourceMarks(raw: readonly RawMark[]): SourceMark[] {
     if (!open) continue;
     const top = Number.parseFloat(open.at.y);
     const last = Number.parseFloat(at.y);
-    const bottom = at.page === open.at.page ? last + LAST_LINE : Number.POSITIVE_INFINITY;
+    const bottom = at.page === open.at.page ? last : Number.POSITIVE_INFINITY;
     const v = open.value;
     const page = open.at.page;
     if (v[0] === "entry") out.push({ kind: "entry", keys: [v[1]], page, top, bottom });
@@ -31,7 +28,8 @@ export function sourceMarks(raw: readonly RawMark[]): SourceMark[] {
   return out;
 }
 
-/** The marked passage at a point on a page, if any. */
-export function markAt(marks: readonly SourceMark[], page: number, y: number): SourceMark | undefined {
-  return marks.find((m) => m.page === page && y >= m.top - 2 && y <= m.bottom);
+/** Typst's inline markers sit on the first and last baselines. A rendered
+ * text run belongs to the passage whose baselines intersect its line box. */
+export function markAt(marks: readonly SourceMark[], page: number, top: number, bottom: number): SourceMark | undefined {
+  return marks.find((m) => m.page === page && top <= m.bottom && bottom >= m.top);
 }

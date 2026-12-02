@@ -16,16 +16,16 @@ describe("source marks in the preview", () => {
 
   it("pairs each opening marker with its end", () => {
     expect(marks).toEqual([
-      { kind: "note", keys: ["agamben99", "badiou07"], record: "manuscripts/a.md", offset: 120, page: 1, top: 700, bottom: 711 },
-      { kind: "entry", keys: ["agamben99"], page: 4, top: 100, bottom: 135 },
+      { kind: "note", keys: ["agamben99", "badiou07"], record: "manuscripts/a.md", offset: 120, page: 1, top: 700, bottom: 700 },
+      { kind: "entry", keys: ["agamben99"], page: 4, top: 100, bottom: 124 },
       { kind: "entry", keys: ["badiou07"], page: 4, top: 140, bottom: Number.POSITIVE_INFINITY },
     ]);
   });
 
-  it("finds the passage under a point", () => {
-    expect(markAt(marks, 4, 130)?.keys).toEqual(["agamben99"]);
-    expect(markAt(marks, 4, 137)).toBeUndefined();
-    expect(markAt(marks, 1, 705)?.kind).toBe("note");
-    expect(markAt(marks, 2, 705)).toBeUndefined();
+  it("finds the passage intersecting the rendered line, including its first and last lines", () => {
+    expect(markAt(marks, 4, 117, 128)?.keys).toEqual(["agamben99"]);
+    expect(markAt(marks, 4, 129, 138)).toBeUndefined();
+    expect(markAt(marks, 1, 693, 704)?.kind).toBe("note");
+    expect(markAt(marks, 2, 693, 704)).toBeUndefined();
   });
 });

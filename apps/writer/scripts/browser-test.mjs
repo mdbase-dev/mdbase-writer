@@ -592,10 +592,10 @@ async function clickSourceInPreview(mark) {
     return { x: element.clientWidth / 2, y: ((top + 1) / heightPt) * element.clientHeight };
   }, mark.top);
   // Cursor-follow scrolling can move the passage under a stationary pointer.
-  // Re-aim the real hover until the canvas confirms the hit before clicking.
+  // Re-aim the real hover until the page confirms the hit before clicking.
   await expect.poll(async () => {
     await sheet.hover({ position });
-    return canvas.getAttribute("title");
+    return sheet.getAttribute("title");
   }, { timeout: 5_000 }).toBe("Show in Sources");
   await sheet.click({ position });
 }

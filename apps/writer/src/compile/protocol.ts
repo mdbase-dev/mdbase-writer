@@ -34,7 +34,7 @@ export interface SourceMark {
   readonly record?: string;
   readonly offset?: number;
   readonly page: number;
-  /** The passage's extent on its page, in pt from the top. */
+  /** First and last marked baselines, in pt from the top of the page. */
   readonly top: number;
   readonly bottom: number;
 }
