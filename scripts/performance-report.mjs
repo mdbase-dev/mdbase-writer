@@ -41,9 +41,16 @@ export function report(metrics, { commit, commitAt }, env = process.env) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  if (process.argv.length !== 4) throw new Error("Usage: node scripts/performance-report.mjs DIST OUTPUT_JSON");
-  const source = { commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-    commitAt: execFileSync("git", ["show", "-s", "--format=%cI", "HEAD"], { encoding: "utf8" }).trim() };
-  await writeFile(process.argv[3], JSON.stringify(report(await bundleMetrics(process.argv[2]), source)) + "\n");
+  if (process.argv[2] === "--check-initial-js") {
+    const metrics = await bundleMetrics(process.argv[3]);
+    const bytes = metrics.find(metric => metric.name === "writer.initial-js.gzip").value;
+    if (bytes > 350_000) throw new Error(`Initial Writer JavaScript is ${bytes} gzip bytes (budget 350000)`);
+    console.log(`Initial Writer JavaScript: ${bytes} gzip bytes (budget 350000)`);
+  } else {
+    if (process.argv.length !== 4) throw new Error("Usage: node scripts/performance-report.mjs DIST OUTPUT_JSON");
+    const source = { commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+      commitAt: execFileSync("git", ["show", "-s", "--format=%cI", "HEAD"], { encoding: "utf8" }).trim() };
+    await writeFile(process.argv[3], JSON.stringify(report(await bundleMetrics(process.argv[2]), source)) + "\n");
+  }
 }
 

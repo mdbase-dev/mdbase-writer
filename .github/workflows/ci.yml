@@ -51,6 +51,7 @@ jobs:
       # Each targeted build fails unless its bundle's only Connect origin is
       # that environment's (scripts/verify-connect-target.mjs).
       - run: pnpm build:production
+      - run: node scripts/performance-report.mjs --check-initial-js apps/writer/dist
       - name: Record production bundle sizes
         id: performance_sizes
         continue-on-error: true
