@@ -17,3 +17,11 @@ it("converts visible text only and keeps literal Markdown characters", () => {
   expect(markdownFromClipboard('<b> a*b </b><style>hidden</style><a href="data:text/plain,sample">label</a>'))
     .toBe(" **a\\*b** label");
 });
+
+it.each(["javascript:", "data:", "vbscript:"])("keeps only the visible label for a %s link", scheme => {
+  expect(markdownFromClipboard(`<a href="${scheme}example">label</a>`)).toBe("label");
+});
+
+it.each(["http://example.org", "https://example.org", "mailto:editor@example.org", "../notes.md", "#section"])("preserves the link destination %s", href => {
+  expect(markdownFromClipboard(`<a href="${href}">label</a>`)).toBe(`[label](${href})`);
+});

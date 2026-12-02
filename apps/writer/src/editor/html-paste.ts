@@ -31,12 +31,13 @@ export function markdownFromClipboard(html: string): string | null {
     const text = Array.from(node.childNodes, render).join("");
     if (node.tagName === "A") {
       const href = node.getAttribute("href")?.trim();
-      if (!href || !text.trim() || /[\u0000-\u001f\u007f]/.test(href)) return text;
+      if (!href || !text.trim()) return text;
+      formatted = true;
+      if (/[\u0000-\u001f\u007f]/.test(href)) return text;
       try {
         const url = new URL(href, "https://example.invalid/");
         if (!["https:", "http:", "mailto:"].includes(url.protocol)) return text;
       } catch { return text; }
-      formatted = true;
       const destination = href.replace(/[\s<>]/gu, encodeURIComponent).replace(/[()\\]/g, "\\$&");
       return `[${text}](${destination})`;
     }
