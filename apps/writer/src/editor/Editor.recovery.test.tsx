@@ -99,3 +99,23 @@ it("keeps every source line visible with workspace defaults, wherever the caret 
   expect(lines()).toEqual(text.split("\n"));
   expect(view.state.doc.toString()).toBe(text);
 });
+
+it("pastes formatted prose over the selection as Markdown through the normal editor change callback", () => {
+  const onChange = vi.fn();
+  const rendered = render(<Editor path="chapter.md" text="Before replace me after" readOnly={false} diagnostics={[]}
+    completion={{ library: [], labels: [], recordPaths: [] }}
+    insight={{ library: new Map(), references: new Map(), labels: new Map() }} onChange={onChange} />);
+  const view = EditorView.findFromDOM(rendered.container.querySelector<HTMLElement>(".cm-editor")!)!;
+  const html = '<p><strong>Bold</strong>, <em>italic</em> and <a href="https://example.org/source">source</a>.</p>';
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", { value: {
+    files: [], types: ["text/plain", "text/html"],
+    getData: (type: string) => type === "text/html" ? html : "Bold, italic and source.",
+  } });
+  act(() => {
+    view.focus();
+    view.dispatch({ selection: { anchor: 7, head: 17 } });
+    view.contentDOM.dispatchEvent(event);
+  });
+  expect(onChange).toHaveBeenLastCalledWith("Before **Bold**, *italic* and [source](https://example.org/source). after");
+});

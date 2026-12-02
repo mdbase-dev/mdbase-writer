@@ -23,6 +23,7 @@ import { fixesFor } from "./fixes.js";
 import { formattingKeymap, makeLink, toggleBold, toggleCode, toggleItalic, type InlineFormat } from "./formatting.js";
 import { collapseToEnd, selectionBar, type SelectionAction } from "./selection-bar.js";
 import { writerInsight, type EditorInsight, type FollowTarget } from "./insight.js";
+import { htmlPaste } from "./html-paste.js";
 import { writerLanguage } from "./language.js";
 import { livePreview as livePreviewExtension, refreshLivePreview } from "./live-preview.js";
 import { slashCommands, type InsertCommand } from "./slash.js";
@@ -168,6 +169,7 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
               return true;
             },
           }),
+          htmlPaste,
           history(),
           drawSelection(),
           indentOnInput(),
