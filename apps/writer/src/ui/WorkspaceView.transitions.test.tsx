@@ -407,6 +407,8 @@ it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its ori
   const files = navigation === "stay" ? [file] : [file, new File([file], "map.png", { type: file.type })];
   fireEvent.change(input, { target: { files } });
   await waitFor(() => expect(write).toHaveBeenCalledOnce());
+  const storing = await screen.findByText("Storing sketch.png…");
+  expect(within(storing.closest('[role="status"]') as HTMLElement).queryByRole("button", { name: "Cancel export" })).toBeNull();
   if (navigation === "stay") {
     act(() => view.dispatch({ changes: { from: 0, insert: "Preface\n\n" }, selection: { anchor: 0 } }));
   } else {

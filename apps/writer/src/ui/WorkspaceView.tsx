@@ -97,6 +97,7 @@ interface PendingComment {
 }
 
 interface Notice {
+  readonly cancelExport?: () => void;
   readonly retryExport?: boolean;
   readonly details?: string | undefined;
   readonly text: string;
@@ -912,7 +913,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     saveExportFormat(format);
     const controller = new AbortController();
     exportJob.current = controller;
-    setNotice({ tone: "busy", text: format === "docx" ? translate`Checking chapters and images, then making Word… (first use loads about 16 MB)` : translate`Checking chapters and images, then making ${EXPORT_NAME[format]}…` });
+    setNotice({ tone: "busy", cancelExport, text: format === "docx" ? translate`Checking chapters and images, then making Word… (first use loads about 16 MB)` : translate`Checking chapters and images, then making ${EXPORT_NAME[format]}…` });
     void (async () => {
       try {
         const out = await (format === "pdf" ? workspace.exportPdf(controller.signal) : format === "docx" ? workspace.exportDocx(controller.signal) : workspace.exportBundle(controller.signal, options));
@@ -1568,7 +1569,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
           {notice.tone === "busy" ? <span className="spinner" aria-hidden="true" /> : notice.tone === "ok" ? <CheckIcon /> : <AlertIcon />}
           <span>{notice.text}</span>
           {notice.details && <TechnicalDetails details={notice.details} />}
-          {notice.tone === "busy" && <button type="button" className="text-button" onClick={cancelExport}><Trans>Cancel export</Trans></button>}
+          {notice.cancelExport && <button type="button" className="text-button" onClick={notice.cancelExport}><Trans>Cancel export</Trans></button>}
           {notice.retryExport && <button type="button" className="text-button" onClick={() => runExport(lastExport.current)}><Trans>Retry export</Trans></button>}
           {notice.tone !== "busy" && (
             <button type="button" className="mdbase-icon-button is-small" aria-label={translate`Dismiss`} onClick={() => setNotice(null)}>
