@@ -7,8 +7,7 @@ import { createDemoApp, demoRecord, DemoWriterBackend } from "../backend/demo-fi
 import { fail, ok } from "../backend/types.js";
 import { render } from "../test/render.js";
 import type { ManuscriptWorkspace } from "../workspace/workspace.js";
-import { useConnectionNotice } from "@mdbase-dev/ui/connection-notice";
-import { ConnectionNoticeContext } from "./connection-notice.js";
+import { ConnectionNoticeContext, useWriterConnectionNotice } from "./connection-notice.js";
 import { Manuscripts } from "./Manuscripts.js";
 
 vi.mock("../compile/client.js", () => ({
@@ -88,7 +87,7 @@ afterEach(() => {
 });
 
 function TestWriter({ collection }: { collection: DemoWriterBackend }) {
-  const connection = useConnectionNotice(collection.fixture.mdbase);
+  const connection = useWriterConnectionNotice(collection.fixture.mdbase);
   return <ConnectionNoticeContext.Provider value={connection}>
     <WriterShell><Manuscripts backend={collection} /></WriterShell>
   </ConnectionNoticeContext.Provider>;
@@ -260,6 +259,38 @@ it("retries metadata, dismisses an export error and switches manuscripts through
   await screen.findByRole("heading", { name: "Second manuscript" });
   expect(await collection.readBody(chapter)).toEqual({ ok: true, value: local });
   expect(screen.queryByText("Fixture export failed.")).toBeNull();
+});
+
+it("shows a confirmed manuscript as saved with a retained collection rejection, including after reopening", async () => {
+  const { collection, workspace } = await openWriter();
+  const { fixture } = collection;
+  const client = fixture.client();
+  const ledger = client.ledger;
+  const original = ledger.getSnapshot();
+  vi.spyOn(client, "ledger", "get").mockReturnValue({
+    ...ledger,
+    getSnapshot: () => ({
+      ...original, restored: true, saveState: "rejected",
+      rejected: [{
+        mutationId: "11111111-1111-4111-8111-111111111111", records: [], createdAt: 0, state: "rejected",
+        problem: { code: "conflict", recovery: "resolve_conflict", message: "Earlier change refused" },
+      }],
+    }),
+  });
+  act(() => fixture.controls.publishSnapshot(fixture.mdbase.getSnapshot()));
+  const body = originalChapter + "Confirmed edit.";
+  act(() => workspace.setBody(chapter, body));
+  await act(async () => { expect((await workspace.retrySave()).ok).toBe(true); });
+  expect(await collection.readBody(chapter)).toEqual({ ok: true, value: body });
+  expect(fixture.mdbase.getSnapshot().sync).toMatchObject({ pending: 0, attention: ["rejected"] });
+  expect(screen.queryByRole("button", { name: "Download local drafts" })).toBeNull();
+  expect(screen.getByText("Saved")).toBeTruthy();
+
+  cleanup();
+  render(<TestWriter collection={collection} />);
+  await screen.findByRole("heading", { name: "First manuscript" });
+  expect(screen.queryByRole("button", { name: "Download local drafts" })).toBeNull();
+  expect(screen.getByText("Saved")).toBeTruthy();
 });
 
 it("offers the local draft while the SDK cannot confirm a receipt and clears the notice when it settles", async () => {

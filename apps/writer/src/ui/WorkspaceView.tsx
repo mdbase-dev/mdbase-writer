@@ -476,7 +476,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const states = [...snap.records.values()].map((r) => r.snapshot.state);
   if (snap.pendingSettings) states.push("unsaved");
   const overall = states.find((s) => STATE_TONE[s] === "attention") ?? states.find((s) => s === "saved_on_device") ?? states.find((s) => STATE_TONE[s] !== "saved") ?? "saved";
-  const connection = useContext(ConnectionNoticeContext);
+  const collectionNotice = useContext(ConnectionNoticeContext);
+  const confirmed = overall === "saved" && snap.records.size > 0 && !snap.draftProblem && !snap.recoveredDrafts.size
+    && [...snap.records.values()].every(({ snapshot }) => !snapshot.dirty && snapshot.record.state.state === "confirmed");
+  const connection = collectionNotice === "retained_rejection" ? (confirmed ? null : "sync_delayed") : collectionNotice;
   const locallySaved = !snap.pendingSettings && !snap.draftProblem && [...snap.records.values()].every(record => !record.snapshot.dirty || record.localSaved);
   const saveNotice = workspaceSaveNotice(overall, snap.recoveredDrafts.size > 0, connection, locallySaved);
   const writeTone = workspaceSaveNotice(overall, snap.recoveredDrafts.size > 0, null, locallySaved).tone;
