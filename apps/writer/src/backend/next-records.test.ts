@@ -21,7 +21,7 @@ async function fixture(pending = false) {
   // The public helper is frozen; a typed test-only forwarding port observes
   // real SDK calls without modifying the native lease/session engine.
   const nativeOpen = vi.fn(client.records.open.bind(client.records));
-  return { replica, record, client, owner, nativeOpen, records: new NextWriterRecords({ records: { open: nativeOpen } }, owner.signal) };
+  return { replica, record, client, owner, nativeOpen, records: new NextWriterRecords({ get: client.get.bind(client), records: { open: nativeOpen } }, owner.signal) };
 }
 
 async function open(f: Awaited<ReturnType<typeof fixture>>): Promise<NextWriterLease> {

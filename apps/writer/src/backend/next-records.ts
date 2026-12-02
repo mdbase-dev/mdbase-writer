@@ -20,7 +20,7 @@ export class NextWriterRecords implements WriterRecords {
   private readonly releases = new Set<() => void>();
   private disposed = false;
   private readonly stop = () => this.dispose();
-  constructor(private readonly client: Pick<MdbaseClient, "records">, private readonly signal: AbortSignal, private readonly isCurrent: () => boolean = () => true) {
+  constructor(private readonly client: Pick<MdbaseClient, "records" | "get">, private readonly signal: AbortSignal, private readonly isCurrent: () => boolean = () => true) {
     signal.addEventListener("abort", this.stop, { once: true });
   }
 
@@ -30,6 +30,18 @@ export class NextWriterRecords implements WriterRecords {
     this.disposed = true;
     this.signal.removeEventListener("abort", this.stop);
     for (const release of [...this.releases]) release();
+  }
+
+  async read(path: string) {
+    if (this.disposed || !this.isCurrent()) throw new DOMException("Writer view has closed", "AbortError");
+    this.signal.throwIfAborted();
+    const record = await this.client.get({ path }, { include: { body: true }, signal: this.signal });
+    if (this.disposed || !this.isCurrent()) throw new DOMException("Writer view has closed", "AbortError");
+    this.signal.throwIfAborted();
+    if (record.path !== path || record.body === undefined || record.state.hold || record.state.unresolved) {
+      throw new Error("The requested chapter is unavailable.");
+    }
+    return record;
   }
 
   async open(path: string, options: NextWriterOpenOptions = {}): Promise<

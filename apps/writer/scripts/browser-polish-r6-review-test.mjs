@@ -189,8 +189,9 @@ try {
   await scenario("3 slow chapter cannot hold workspace; late load preserves typing", async page => {
     await home(page);
     await page.evaluate(() => {
-      const backend = window.writer.backend, original = backend.records.open.bind(backend.records);
-      backend.records.open = (path, ...args) => path === "chapters/worms.md" ? new Promise(resolve => { window.finishChapter = () => original(path, ...args).then(resolve); }) : original(path, ...args);
+      // A chapter that is not being edited is read, not opened for editing.
+      const backend = window.writer.backend, original = backend.records.read.bind(backend.records);
+      backend.records.read = (path, ...args) => path === "chapters/worms.md" ? new Promise((resolve, reject) => { window.finishChapter = () => original(path, ...args).then(resolve, reject); }) : original(path, ...args);
     });
     await page.locator(`.home [data-path="${main}"]`).click();
     await page.waitForFunction(() => window.writer?.workspace?.getSnapshot().phase === "ready");

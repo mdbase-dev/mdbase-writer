@@ -38,7 +38,7 @@ function backend(index: CollectionIndex, manuscripts: ManuscriptSummary[]): Writ
   const unsupported = async () => { throw new Error("This fixture cannot mutate records."); };
   return {
     kind: "connect", collectionName: "Writing", draftNamespace: "boundary-test",
-    records: { open: async () => { throw new Error("This fixture cannot open record leases."); } },
+    records: { read: async () => { throw new Error("unused"); },  open: async () => { throw new Error("This fixture cannot open record leases."); } },
     listManuscripts: async () => ok(manuscripts), library: async () => ok([]), index: async () => ok(index),
     createManuscript: unsupported, adoptManuscript: unsupported, createRecord: unsupported,
     annotationPaths: unsupported, annotationsForSource: unsupported, readFile: unsupported,

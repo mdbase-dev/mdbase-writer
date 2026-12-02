@@ -88,12 +88,9 @@ and SDK autosave must confirm the same body. Renderer CPU uses CDP thread ticks.
 For a separate diagnostic run, set `PROFILE_CPU=out/perf/cpu` to capture V8
 profiles through hydration and during the switch pair. Set `PROFILE_SMALL_FILTER_ONLY=1` for a separate seven-pair control ending at the first source match. It also records elapsed time from the input event to the matching list mutation. The interactive driver launches Chromium with its sandbox enabled.
 
-The 120-chapter demo explicitly checks the pinned SDK's session limit. The
-workspace must discover all 120 chapters and report 57 failed opens alongside
-the main record and 63 loaded chapters. Search and editing use loaded chapters.
-Omit `PROFILE_CHAPTERS` for the fully loaded 60-chapter comparison. The mounted
-outline benchmark above measures all 120 chapter bodies and all 120 rows with
-real React components and manuscript statistics in jsdom.
+With `PROFILE_CHAPTERS=120`, hydration and preview both require all 120
+chapters and zero failed or unloaded chapters. Use the default of 60 for a
+paired run against versions that retained a session for every chapter.
 
 ## Recorded outcomes
 
