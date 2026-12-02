@@ -55,6 +55,7 @@ interface DomainScope {
 const RECONNECT_MIN_MS = 500, RECONNECT_MAX_MS = 30_000;
 /** The producer's default contract page; a refused page is asked for again at half. */
 const CONTRACT_PAGE_SIZE = 128;
+const FILE_PAGE_SIZE = 500;
 const RECORD_PAGE_SIZE = 1_000, RECORD_PAGE_FALLBACK = 500;
 /** The SDK clamps to the replica's supported limit. Larger library pages reduce
  * repeated queries for sources and annotations. Manuscripts page separately
@@ -492,19 +493,24 @@ export class NativeWriterBackend implements WriterBackend {
     const fileIds = new Set<string>();
     const cursors = new Set<string>();
     let cursor: string | undefined;
-    do {
-      const page = await this.connection.files.listPage({limit: 500, ...(cursor ? {cursor} : {}), signal: this.signal});
+    for (;;) {
+      const page = await this.connection.files.listPage({limit: FILE_PAGE_SIZE, ...(cursor ? {cursor} : {}), signal: this.signal});
       this.check(generation);
       for (const file of page.files) {
         if (files.has(file.path) || fileIds.has(file.id)) throw new IndexDiagnostic("Writer's file listing repeated an identity.");
         files.set(file.path, file); fileIds.add(file.id);
       }
+      if (page.complete) {
+        if (page.files.length === FILE_PAGE_SIZE && !page.cursor) {
+          console.warn("The runtime returned a full final file page. The file inventory may be incomplete.");
+        }
+        break;
+      }
       cursor = page.cursor;
-      if (cursor) {
-        if (cursors.has(cursor)) throw new IndexDiagnostic("Writer's file cursor repeated.");
-        cursors.add(cursor);
-      } else if (!page.complete) throw new IndexDiagnostic("Writer's file listing is incomplete.");
-    } while (cursor);
+      if (!cursor) throw new IndexDiagnostic("Writer's file listing is incomplete.");
+      if (cursors.has(cursor)) throw new IndexDiagnostic("Writer's file cursor repeated.");
+      cursors.add(cursor);
+    }
     return files;
   }
   private async loadRecordInventory(schema: CollectionSchema, generation: number) {
