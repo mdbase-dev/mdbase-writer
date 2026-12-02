@@ -13,7 +13,7 @@ it("shows installation only inside the application and removes it when a gate re
     window.dispatchEvent(new Event("beforeinstallprompt", { cancelable: true }));
     vi.advanceTimersByTime(30_000);
     expect(document.querySelector(".pwa-install")).toBeNull();
-    document.getElementById("root")!.innerHTML = '<main class="home"></main>';
+    document.getElementById("root")!.innerHTML = '<main class="home"><div class="pwa-install-slot"></div></main>';
     await Promise.resolve();
     expect(document.querySelector(".pwa-install")).not.toBeNull();
     document.getElementById("root")!.innerHTML = '<main class="gate"></main>';

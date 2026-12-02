@@ -460,6 +460,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
       />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} label={t`Writer commands`} />
       <Shortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} commands={commands} />
+      <div className="pwa-install-slot" />
     </main>
   );
 }
