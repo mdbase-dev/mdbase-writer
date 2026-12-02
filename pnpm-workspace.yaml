@@ -5,7 +5,7 @@ packages:
 minimumReleaseAgeExclude:
   - '@mdbase-dev/ui@0.7.7'
   - '@mdbase-dev/i18n@0.2.108'
-  - '@mdbase-dev/sdk@0.7.8'
+  - '@mdbase-dev/sdk@0.7.9'
   - '@mdbase-dev/mdbase@0.5.0'
 
 onlyBuiltDependencies:
