@@ -372,27 +372,34 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
   // eslint-disable-next-line react-hooks/exhaustive-deps -- placeMarker reads refs only
   useEffect(placeMarker, [follow, pages, positions]);
 
-  /** The page (1-based) and height on it, in pt, of a pointer event over a page. */
-  const pointOf = (event: React.MouseEvent): { canvas: HTMLCanvasElement; page: number; y: number } | null => {
-    const pageElement = (event.target as HTMLElement).closest<HTMLElement>(".preview-page");
-    const canvas = pageElement?.querySelector<HTMLCanvasElement>("canvas[data-page]");
-    if (!canvas) return null;
+  const pointOf = (event: React.MouseEvent) => {
+    const target = event.target as Element;
+    const sheet = target.closest<HTMLElement>(".preview-page");
+    const canvas = sheet?.querySelector<HTMLCanvasElement>("canvas[data-page]");
+    if (!sheet || !canvas) return null;
     const index = Number(canvas.dataset["page"]);
     const box = pagesRef.current[index];
     if (!box) return null;
     const rect = canvas.getBoundingClientRect();
-    return { canvas, page: index + 1, y: ((event.clientY - rect.top) / rect.height) * box.height };
+    const pageY = (clientY: number) => (clientY - rect.top) * box.height / rect.height;
+    const page = index + 1;
+    const y = pageY(event.clientY);
+    const run = target.closest(".typst-content-text")?.getBoundingClientRect();
+    // Over selectable text, use the actual line at this zoom. In the margin
+    // accept the same 2pt above the first and 11pt below the last baseline.
+    const top = run ? pageY(run.top) : y - 11;
+    const bottom = run ? pageY(run.bottom) : y + 2;
+    const mark = markAt(latest.current.marks, page, top, bottom);
+    return { sheet, page, y, mark };
   };
 
-  // Over a bibliography entry or citation note, the pointer says it can be clicked.
   const onMouseMove = (event: React.MouseEvent) => {
     const at = pointOf(event);
     if (!at) return;
-    const over = Boolean(latest.current.onSource && markAt(latest.current.marks, at.page, at.y));
-    // Only crossing into or out of a passage changes the page.
-    if (at.canvas.classList.contains("over-source") === over) return;
-    at.canvas.classList.toggle("over-source", over);
-    at.canvas.title = over ? t`Show in Sources` : "";
+    const over = Boolean(latest.current.onSource && at.mark);
+    if (at.sheet.hasAttribute("title") === over) return;
+    if (over) at.sheet.title = t`Show in Sources`;
+    else at.sheet.removeAttribute("title");
   };
 
   const onClick = (event: React.MouseEvent) => {
@@ -400,8 +407,7 @@ export const Preview = memo(function Preview({ visible: isVisible, artifact, pro
     if (window.getSelection()?.toString() || (event.target as HTMLElement).closest("a")) return;
     const at = pointOf(event);
     if (!at) return;
-    const { page, y } = at;
-    const mark = markAt(latest.current.marks, page, y);
+    const { page, y, mark } = at;
     if (mark && latest.current.onSource) return latest.current.onSource(mark);
     const before = latest.current.positions.filter((p) => p.page < page || (p.page === page && p.y <= y + 2));
     const hit = before[before.length - 1];
