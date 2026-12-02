@@ -25,10 +25,14 @@ async function hitPoints(target) {
 }
 
 async function checkPaneTabs(width, height) {
+  // CSS shows the tabs as soon as the viewport narrows, but the desktop inline grid stays until
+  // React handles the matchMedia change. Hit-test the phone layout, not that intermediate frame.
+  await page.waitForFunction(() => document.querySelector(".workspace")?.style.gridTemplateAreas === "");
   const navigation = page.getByRole("navigation", { name: "View", exact: true });
   for (const name of ["Sidebar", "Preview", "Write"]) {
     const tab = navigation.getByRole("button", { name: new RegExp("^" + name) });
-    assert.ok((await hitPoints(tab)).every(p => p.owns), `${name} at ${width}x${height}`);
+    const points = await hitPoints(tab);
+    assert.ok(points.every(p => p.owns), `${name} at ${width}x${height}: ${JSON.stringify(points)}`);
     await tab.click();
   }
 }

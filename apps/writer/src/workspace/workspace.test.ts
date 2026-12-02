@@ -820,6 +820,26 @@ describe("workspace reliability", () => {
     expect(text).toContain("media/chapters/image.svg");
     expect(backend.readFile).toHaveBeenCalledWith("chapters/image.svg");
   });
+  it("blocks every export if an indexed nested chapter cannot open", async () => {
+    const { backend, open } = await fixture();
+    const openRecord = backend.records.open.bind(backend.records);
+    const path = "chapters/two.md";
+    const refused = vi.spyOn(backend.records, "open").mockImplementation((target, options) =>
+      target === path ? Promise.resolve({ ok: false, problem: { code: "record_session_budget" } }) : openRecord(target, options));
+    const workspace = open();
+    await ready(workspace);
+    await vi.waitFor(() => expect(workspace.getSnapshot().recordProblems.has(path)).toBe(true));
+    expect(workspace.firstUnavailableChapter()).toBe(path);
+    for (const run of [() => workspace.exportPdf(), () => workspace.exportDocx(), () => workspace.exportBundle()]) {
+      await expect(run()).rejects.toThrow(path);
+    }
+    expect(workspace["compile"].exportPdf).not.toHaveBeenCalled();
+    refused.mockRestore();
+    await workspace.retryRecords();
+    expect(workspace.firstUnavailableChapter()).toBeUndefined();
+    expect(new TextDecoder().decode((await workspace.exportBundle()).bytes)).toContain("Complete text.");
+  });
+
   it("reports failed images on the Markdown range and lets a retry repair the export", async () => {
     const { backend, open } = await fixture();
     let failing = true;

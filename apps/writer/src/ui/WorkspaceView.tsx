@@ -398,6 +398,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
 
   // Counts and lookups over every record's text trail typing slightly (deferred).
   const records = useDeferredValue(snap.records);
+  const incomplete = Boolean(workspace.firstUnavailableChapter()) || order.some(path => !records.has(path));
   const [statsCache] = useState(() => new ManuscriptStats());
   const stats = useMemo(() => statsCache.derive(order, records, snap.library), [statsCache, records, snap.library, order]);
   const libraryByKey = useMemo(() => new Map(snap.library.map(entry => [entry.key, entry])), [snap.library]);
@@ -1042,6 +1043,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const panelFor = (tab: SidebarTab) =>
     tab === "sources" ? sourcesPanel : (
           tab === "outline" ? (
+          <>
+          {incomplete && <p className="muted small" role="status"><Trans>Search results and word counts are incomplete until all chapters load.</Trans></p>}
           <ManuscriptSearch
             savedQuery={searchQuery}
             order={order}
@@ -1067,6 +1070,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
               commentOffsets={commentOffsets}
             />
           </ManuscriptSearch>
+          </>
       ) : workspace.setupStatus?.comments === false ? (
         <p className="muted pad"><Trans>Comments are not set up in this collection.</Trans></p>
       ) : (
@@ -1189,7 +1193,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
               : <span className={`mdbase-save-notice is-${saveNotice.tone}`} aria-live="polite">{saveLabel}</span>}
             {(connection === "sync_delayed" || connection === "outcome_unknown") && <button type="button" className="sync-status link small" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button>}
             <span className="bar-words" title={icuPlural(order.length, { one: "In # chapter; citations, code and math are not counted", other: "In # chapters; citations, code and math are not counted" })}>
-              {countLabel(stats.words, "word")}
+              {incomplete ? "…" : countLabel(stats.words, "word")}
             </span>
           </div>
           <ProblemsButton
