@@ -56,7 +56,7 @@ function backend(index: CollectionIndex, manuscripts: Result<ManuscriptSummary[]
   const unsupported = async () => fail<never>("This Home fixture cannot mutate records.");
   return {
     kind: "connect", collectionName: "Writing", draftNamespace: "home-test",
-    records: {open: async () => {throw new Error("This Home fixture cannot open record leases.");}},
+    records: { read: async () => { throw new Error("unused"); }, open: async () => {throw new Error("This Home fixture cannot open record leases.");}},
     listManuscripts: async () => manuscripts, library: async () => ok([]), index: async () => ok(index),
     createManuscript: unsupported, deleteDocument: unsupported, adoptManuscript: unsupported, createRecord: unsupported,
     annotationPaths: unsupported, annotationsForSource: unsupported, readFile: unsupported,

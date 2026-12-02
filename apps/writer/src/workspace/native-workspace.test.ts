@@ -44,6 +44,7 @@ it("runs existing manuscript/chapter editing and mapped settings on one borrowed
     expect({indexLoad: snapshot?.indexLoad, paths: snapshot?.recordPaths, opened: [...(snapshot?.records.keys() ?? [])], problems: [...(snapshot?.recordProblems ?? [])], mainBody: snapshot?.records.get(main.path)?.snapshot.body}).toMatchObject({indexLoad: {phase: "ready"}, paths: expect.arrayContaining([chapter.path]), mainBody: "# Main\n\n![[chapters/first]]\n", problems: [], opened: expect.arrayContaining([chapter.path])});
   });
   expect(workspace.getSnapshot().records.get(main.path)?.snapshot.frontmatter["title"]).toBe("Native title");
+  await workspace.activateChapter(chapter.path);
   workspace.setBody(chapter.path, "Edited native chapter\n");
   workspace.patchFrontmatter(main.path, {title: "Mapped native title"});
   expect((await workspace.retrySave()).ok).toBe(true);

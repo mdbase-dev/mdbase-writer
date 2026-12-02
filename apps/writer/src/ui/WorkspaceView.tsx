@@ -202,10 +202,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   }, [snap.records, reportError]);
   // Most typesets finish between keystrokes; saying so each time only flickers.
   const slowCompile = useSustained(snap.compiling, 600);
-  const [active, setActive] = useState(workspace.main);
+  const [selection, setSelection] = useState({ path: workspace.main, opening: false });
+  const active = selection.path;
+  const navigation = useRef(0);
   const openedChapter = useRef(false);
-  /** The chapter the manuscript opened on while its text was still arriving. */
-  const [awaitedChapter, setAwaitedChapter] = useState<string | null>(null);
   const [pane, setPane] = useState<Pane>("write");
   const [layout, setLayoutState] = useState<Layout>(loadLayout);
   const lower = useOverlay<HTMLDivElement>(layout.lowerTab !== null);
@@ -336,7 +336,35 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const order = workspace.readingOrder();
   const citationNavRef = useRef({ order, snap, cursor, active });
   useLayoutEffect(() => { citationNavRef.current = { order, snap, cursor, active }; }, [order, snap, cursor, active]);
-  const activeView = snap.records.get(active);
+  const activeView = selection.opening ? undefined : snap.records.get(active);
+  const editorReadOnly = !activeView || activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active);
+  useLayoutEffect(() => () => { navigation.current++; }, [workspace]);
+  const setActive = useCallback((path: string) => {
+    const request = ++navigation.current;
+    if (workspace.isEditing(path)) {
+      void workspace.activateChapter(path);
+      setSelection(previous => previous.path === path && !previous.opening ? previous : { path, opening: false });
+      return;
+    }
+    // A quick acquisition can switch editors in one commit. Surface a slow
+    // acquisition without leaving the outline selection stuck on the old row.
+    const timer = setTimeout(() => {
+      if (navigation.current === request) setSelection({ path, opening: true });
+    }, 120);
+    void workspace.activateChapter(path).then(opened => {
+      clearTimeout(timer);
+      if (navigation.current !== request) return;
+      // Install the editor in the same turn that releases the previous lease.
+      if (opened) flushSync(() => setSelection({ path, opening: false }));
+      else {
+        const problem = `${path} (${workspace.getSnapshot().recordProblems.get(path)})`;
+        setNotice({ tone: "problem", text: translate`Chapter could not be loaded: ${problem}` });
+        motionLayout.current.active = workspace.main;
+        void workspace.activateChapter(workspace.main);
+        setSelection({ path: workspace.main, opening: false });
+      }
+    });
+  }, [workspace]);
   useLayoutEffect(() => {
     if (snap.phase !== "ready" || snap.indexLoad.phase === "loading" || openedChapter.current) return;
     openedChapter.current = true;
@@ -347,24 +375,9 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     // A chapter the manuscript lists is opening or open unless it has a problem.
     // The index that names it can arrive just before its text does: go to it
     // now, and the editor says "Opening…" until the text is here.
-    setAwaitedChapter(snap.records.has(initialChapter) ? null : initialChapter);
     motionLayout.current.active = initialChapter;
     setActive(initialChapter);
-  }, [workspace, snap.phase, snap.indexLoad.phase]);
-  useLayoutEffect(() => {
-    if (!awaitedChapter) return;
-    if (active !== awaitedChapter || snap.records.has(awaitedChapter)) {
-      setAwaitedChapter(null);
-      return;
-    }
-    const reason = snap.recordProblems.get(awaitedChapter);
-    if (reason === undefined) return;
-    const problem = `${awaitedChapter} (${reason})`;
-    setNotice({ tone: "problem", text: translate`Chapter could not be loaded: ${problem}` });
-    setAwaitedChapter(null);
-    motionLayout.current.active = workspace.main;
-    setActive(workspace.main);
-  }, [workspace, active, awaitedChapter, snap.records, snap.recordProblems]);
+  }, [workspace, snap.phase, snap.indexLoad.phase, setActive]);
   useLayoutEffect(() => {
     if (narrow && pane === "write") editor.current?.focus();
   }, [pane, narrow]);
@@ -531,7 +544,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     else {
       setActive(record);
     }
-  }, [setLayout]);
+  }, [setLayout, setActive]);
   const selectThread = useCallback((p: PlacedThread) => {
     setActiveComment(p.thread.root.path);
     if (p.at && p.at !== "whole") jump(p.record, p.at.from);
@@ -555,10 +568,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     revealRequest.current = null;
     setActive(path);
     setPane("write");
-  }, []);
+  }, [setActive]);
   const moveChapter = useCallback((from: number, to: number) => workspace.moveChapter(from, to), [workspace]);
   const addChapter = useCallback(async (title: string, intent: string) => signalFailure(await workspace.addChapter(title, intent)), [workspace]);
-  const renameChapter = useCallback((path: string, title: string) => signalFailure(workspace.renameChapter(path, title)), [workspace]);
+  const renameChapter = useCallback(async (path: string, title: string) => signalFailure(await workspace.renameChapter(path, title)), [workspace]);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const retryPreview = useCallback(() => { void workspace.retryPreview(); }, [workspace]);
   const closeWritingDialog = useCallback((close: () => void) => {
@@ -737,7 +750,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isQuotation reads the annotations the snapshot holds
-  }, [active, recordSet, records, byRecord, snap.library, libraryByKey, snap.annotationPaths]);
+  }, [active, recordSet, records, byRecord, snap.library, libraryByKey, snap.annotationPaths, setActive]);
   const insertSource = useCallback((text: string) => {
     setPane("write");
     const at = editor.current?.selection();
@@ -1030,7 +1043,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       unavailable={snap.libraryLoad.phase === "failed"}
       notSetUp={workspace.setupStatus?.sources === false}
       annotationsNotSetUp={workspace.setupStatus?.annotations === false}
-      canInsert={Boolean(activeView && activeView.snapshot.state !== "deleted" && !snap.recoveredDrafts.has(active))}
+      canInsert={!editorReadOnly}
       onInsert={insertSource}
       onStepCitation={stepCitation}
       sitesFor={sitesFor}
@@ -1225,7 +1238,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
               })}
             </div>
           </div>
-          <InsertMenu open={insertOpen} setOpen={setInsertOpen} commands={inserts} disabled={!activeView || activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active)} />
+          <InsertMenu open={insertOpen} setOpen={setInsertOpen} commands={inserts} disabled={editorReadOnly} />
           <button type="button" className="mdbase-button keyboard-only" aria-label={translate`Settings`} aria-pressed={settingsOpen} onClick={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))} title={translate`Title, authors, abstract, citation style, layout and language (${shortcutLabel("mod+,")})`}>
             <GearIcon />
             <span className="button-label"><Trans>Settings</Trans></span>
@@ -1344,7 +1357,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             onPosition={savePosition}
             path={active}
             text={activeView.snapshot.body}
-            readOnly={activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active)}
+            readOnly={editorReadOnly}
             livePreview={layout.livePreview}
             {...(workspace.canStoreFiles ? { onImageFiles: (files: readonly File[]) => void addFigures(files) } : {})}
             diagnostics={byRecord.get(active) ?? NO_DIAGNOSTICS}

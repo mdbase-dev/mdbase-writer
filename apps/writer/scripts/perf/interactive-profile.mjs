@@ -56,8 +56,8 @@ async function profile(base, large, run) {
       const w = window.writer?.workspace;
       const s = w?.getSnapshot();
       return s && w.readingOrder().length === count + 1
-        && s.records.size === Math.min(count + 1, 64)
-        && s.recordProblems.size === Math.max(count + 1 - 64, 0)
+        && s.records.size === count + 1
+        && s.recordProblems.size === 0
         && s.library.length === (count > 2 ? 5000 : 9)
         && document.querySelector(".outline-manuscript .record-words")?.textContent.match(/[1-9]/)
         ? performance.now() : false;
@@ -66,8 +66,8 @@ async function profile(base, large, run) {
     times.previewWithBibliography = await page.waitForFunction(({ references, chapters }) => {
       const s = window.writer.workspace.getSnapshot();
       return s.result?.references.length === references && s.artifactRevision > 0
-        && s.result.order.length === Math.min(chapters + 1, 64)
-        && s.result.unloaded.length === Math.max(chapters + 1 - 64, 0)
+        && s.result.order.length === chapters + 1
+        && s.result.unloaded.length === 0
         && Number(document.querySelector(".preview-pages")?.dataset.renderedRevision) === s.artifactRevision
         ? performance.now() : false;
     }, { references: large ? 100 : 4, chapters: expectedChapters }, { timeout: 90_000 }).then(handle => handle.jsonValue());
