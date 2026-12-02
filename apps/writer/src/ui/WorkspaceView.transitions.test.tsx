@@ -392,3 +392,26 @@ it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its ori
     expect(body).toBe("Preface\n\n# Opening chapter\n\n![Caption](figures/sketch.png){#fig-sketch}\n\nOriginal text.\n");
   }
 });
+
+it("opens Manuscript settings from a field validation error and keeps the draft", async () => {
+  supplyBrowserMethod(HTMLDialogElement.prototype, "show", function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  });
+  const { collection, workspace } = await openWriter();
+  press(within(screen.getByRole("complementary", { name: "Manuscript sidebar" })).getByRole("button", { name: /^First manuscript/ }));
+  await screen.findByRole("textbox", { name: `Markdown for ${main}` });
+  collection.replica.failNextWrite({
+    code: "invalid_record", recovery: "fix_request", message: "record invalid",
+    issues: [{ code: "schema_type", severity: "error", message: "expected boolean", details: { location: "/toc" } }],
+  });
+  act(() => workspace.setBody(main, "Draft with invalid frontmatter."));
+  await act(async () => { expect((await workspace.retrySave(main)).ok).toBe(false); });
+  expect(workspace.getSnapshot().records.get(main)?.snapshot).toMatchObject({ state: "error", problem: { code: "invalid_record", issues: [{ details: { location: "/toc" } }] } });
+  const alert = screen.getByRole("button", { name: "Manuscript settings" }).closest('[role="alert"]') as HTMLElement;
+  expect(alert.textContent).toContain("Check the value of “Table of contents”");
+  expect(within(alert).queryByRole("button", { name: "Retry save" })).toBeNull();
+  expect(within(alert).getByRole("button", { name: "Download local drafts" })).toBeTruthy();
+  press(within(alert).getByRole("button", { name: "Manuscript settings" }));
+  expect(await screen.findByRole("dialog", { name: "Manuscript settings" })).toBeTruthy();
+  expect(workspace.getSnapshot().records.get(main)?.snapshot.body).toBe("Draft with invalid frontmatter.");
+});

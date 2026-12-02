@@ -27,8 +27,36 @@ function connectionProblem({ code, reason }: SessionProblem): string | undefined
   return undefined;
 }
 
+function validationField(details: SessionProblem["details"]): string | undefined {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return undefined;
+  const location = details["location"];
+  const schema = details["schema_location"];
+  const field = details["field"] ?? (typeof location === "string" && location.startsWith("/") ? location.split("/")[1] : undefined)
+    ?? (typeof schema === "string" && schema.startsWith("/properties/") ? schema.split("/")[2] : undefined);
+  if (typeof field !== "string" || !/^[\p{L}_][\p{L}\p{N}_-]{0,79}$/u.test(field)) return undefined;
+  switch (field) {
+    case "title": return t`Title`;
+    case "toc": return t`Table of contents`;
+    case "authors": case "author": return t`Authors`;
+    case "csl": return t`Citation style`;
+    case "template": return t`Layout`;
+    case "lang": return t`Language`;
+    case "number-sections": return t`Number sections`;
+    case "bibliography": return t`Bibliography files`;
+    default: return field;
+  }
+}
+
 /** Record sessions supply a plain problem object, including optional server text. */
 export function recordProblem(problem: SessionProblem): string {
+  if (problem.code === "invalid_record") {
+    let field = validationField(problem.details);
+    for (const issue of problem.issues ?? []) {
+      if (field) break;
+      if (issue.severity === "error") field = validationField(issue.details);
+    }
+    return field ? t`Check the value of “${field}”.` : t`Check the record’s fields.`;
+  }
   if (problem.reason === "record_session_budget") return t`There is more text than Writer can keep open at once. Try a smaller manuscript.`;
   if (problem.code === "conflict") return t`This document changed elsewhere. Reload and try again.`;
   return connectionProblem(problem) ?? t`Writer could not complete this operation. Try again.`;

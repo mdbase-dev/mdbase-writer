@@ -1321,9 +1321,11 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         {activeView?.snapshot.state === "deleted" && <div className="banner" role="alert"><span><Trans>This chapter was deleted elsewhere. Your local text is still available here.</Trans></span><button type="button" className="mdbase-button" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button></div>}
         {activeView?.snapshot.state === "error" && activeView.snapshot.problem && (
           <div className="banner" role="alert">
-            <span>{translate`Not saved: ${recordProblem(activeView.snapshot.problem)}. Your text is kept here.`}</span>
+            <span>{translate`Not saved: ${recordProblem(activeView.snapshot.problem)} Your text is kept here.`}</span>
             {problemDetails(activeView.snapshot.problem) && <TechnicalDetails details={problemDetails(activeView.snapshot.problem)} />}
-            <button type="button" className="mdbase-button" onClick={() => void workspace.retrySave(active).then(signalResult)}><Trans>Retry save</Trans></button>
+            {activeView.snapshot.problem.code === "invalid_record"
+              ? active === workspace.main && <button type="button" className="mdbase-button" onClick={() => setSettingsOpen(true)}><Trans>Manuscript settings</Trans></button>
+              : <button type="button" className="mdbase-button" onClick={() => void workspace.retrySave(active).then(signalResult)}><Trans>Retry save</Trans></button>}
             <button type="button" className="mdbase-button" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button>
           </div>
         )}

@@ -45,3 +45,14 @@ it("presents code-only session failures and keeps untrusted text out of diagnost
   expect(problemDetails({ code: "unavailable", reason: "device_offline" })).toBe("unavailable: device_offline");
   expect(problemDetails({ code: "private content" })).toBe("");
 });
+
+it("names invalid fields from structured errors and ignores unrelated warnings and server prose", () => {
+  const problem = { code: "invalid_record", message: "private payload" };
+  expect(recordProblem({ ...problem, issues: [
+    { code: "timezone", severity: "warning", message: "", details: { field: "date" } },
+    { code: "schema_required", severity: "error", message: "", details: { location: "/title", schema_location: "/required" } },
+  ] })).toBe("Check the value of “Title”.");
+  expect(recordProblem({ ...problem, details: { field: "review_status" } })).toContain("review_status");
+  expect(recordProblem({ ...problem, issues: [{ code: "schema_type", severity: "error", message: "", details: { schema_location: "/properties/toc/type" } }] })).toContain("Table of contents");
+  expect(recordProblem(problem)).toBe("Check the record’s fields.");
+});
