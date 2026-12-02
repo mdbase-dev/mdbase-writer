@@ -1,44 +1,27 @@
+/* Home scrolls the optional invitation with its content. In a manuscript it
+   has its own row between the top bar and the panes, including on phones. */
+.pwa-install-slot:empty { display: none; }
+.app:has(> .pwa-install-slot > .pwa-install) { display: flex; flex-direction: column; }
+.app:has(> .pwa-install-slot > .pwa-install) > .workspace { flex: 1; }
+.app > .pwa-install-slot { max-height: 25dvh; overflow: auto; }
 .pwa-install {
-  position: fixed;
-  z-index: 1000;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  right: max(16px, env(safe-area-inset-right));
-  left: auto;
-  width: min(420px, calc(100vw - 32px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   box-sizing: border-box;
-  padding: 14px;
-  border: 1px solid #c5c9d0;
-  border-radius: 10px;
+  padding: 6px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left));
+  border-block: 1px solid #c5c9d0;
   background: #fcfcfd;
   color: #20242b;
-  box-shadow: 0 4px 24px #0002;
   font: 14px/1.5 system-ui, sans-serif;
 }
-/* The optional invitation must not cover the phone's primary navigation. */
-@media (max-width: 900px) {
-  body:has(.home):has(> .pwa-install) {
-    display: flex;
-    flex-direction: column;
-  }
-  body:has(.home):has(> .pwa-install) > #root {
-    flex: 1;
-    min-height: 0;
-  }
-  body:has(.home) > .pwa-install {
-    position: static;
-    align-self: center;
-    margin: 8px 16px max(8px, env(safe-area-inset-bottom));
-  }
-  body:has(.workspace .pane-tabs) .pwa-install {
-    bottom: calc(var(--pane-tab-height, 54px) + 1px + env(safe-area-inset-bottom) + 16px);
-  }
-}
-.pwa-install p { margin: 0 0 10px; font: inherit; color: inherit; }
+.pwa-install p { flex: 1 1 16rem; margin: 0; font: inherit; color: inherit; }
 .pwa-install button {
   display: inline-block;
   width: auto;
   height: auto;
-  margin: 0 8px 0 0;
+  margin: 0;
   padding: 6px 12px;
   border: 1px solid #8d95a3;
   border-radius: 5px;

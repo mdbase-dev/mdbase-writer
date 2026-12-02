@@ -46,13 +46,17 @@ export function setupPwaInstall(appName: string): () => void {
     remove();
   };
   const show = (): void => {
+    const slot = document.querySelector(".pwa-install-slot");
+    if (!slot) { remove(); return; }
+    if (banner) {
+      if (banner.parentElement !== slot) slot.append(banner);
+      return;
+    }
     if (
       disposed ||
       !ready ||
-      !document.querySelector(".home, .workspace") ||
       dismissed ||
       isInstalled() ||
-      banner ||
       (!pending && !(ios && safari))
     ) {
       return;
@@ -98,7 +102,7 @@ export function setupPwaInstall(appName: string): () => void {
     later.textContent = t`Not now`;
     later.addEventListener("click", dismiss);
     banner.append(later);
-    document.body.append(banner);
+    slot.append(banner);
   };
   const beforeInstall = (event: Event): void => {
     // Leave browser-provided installation alone when our invitation is suppressed.
@@ -122,10 +126,7 @@ export function setupPwaInstall(appName: string): () => void {
   window.addEventListener("beforeinstallprompt", beforeInstall);
   window.addEventListener("appinstalled", installed);
   standalone.addEventListener("change", modeChanged);
-  const observer = new MutationObserver(() => {
-    if (!document.querySelector(".home, .workspace")) remove();
-    else show();
-  });
+  const observer = new MutationObserver(show);
   observer.observe(document.getElementById("root") ?? document.body, { childList: true, subtree: true });
   const timer = window.setTimeout(() => {
     ready = true;

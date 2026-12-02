@@ -94,6 +94,7 @@ export function Manuscripts({backend, collectionPicker, accessActions}: {backend
   useEffect(() => {if (path) recordOpened(localNamespace(backend), path);}, [backend, path]);
   if (!path || !current || presented !== current) return <Home backend={backend} onOpen={path => { setCreateOnHome(false); setPath(path); }} collectionPicker={collectionPicker} accessActions={accessActions} returnPath={lastPath.current} opening={Boolean(path)} initialCreate={createOnHome} />;
   return <>
+    <div className="pwa-install-slot" />
     <WorkspaceView key={current.main} workspace={current} since={since} onClose={(force, create = false) => { setCreateOnHome(create); setPath(null, force); }} />
     <Dialog open={Boolean(navigation)} onClose={() => {navigation?.finish(false); setNavigation(null);}} title={t`Review local drafts`}>
       <p className="problem">{navigation?.message}</p><p><Trans>Download a local copy before leaving if saving cannot be completed.</Trans></p>
