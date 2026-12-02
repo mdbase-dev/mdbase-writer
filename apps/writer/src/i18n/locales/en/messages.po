@@ -918,6 +918,10 @@ msgstr "Export Quarto project (zip)"
 msgid "Export Quarto project with a file per chapter (zip)"
 msgstr "Export Quarto project with a file per chapter (zip)"
 
+#: src/workspace/workspace.ts
+msgid "Export stopped because a chapter could not be loaded: {missing}"
+msgstr "Export stopped because a chapter could not be loaded: {missing}"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
 msgstr "Export Word (DOCX)"
@@ -2097,6 +2101,10 @@ msgstr "Search by author, title, year or key"
 #: src/ui/ManuscriptSearch.tsx
 msgid "Search outline"
 msgstr "Search outline"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Search results and word counts are incomplete until all chapters load."
+msgstr "Search results and word counts are incomplete until all chapters load."
 
 #: src/ui/WorkspaceView.tsx
 msgid "Search the manuscript"

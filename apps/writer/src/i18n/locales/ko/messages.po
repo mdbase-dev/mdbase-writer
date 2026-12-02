@@ -918,6 +918,10 @@ msgstr "Quarto 프로젝트(ZIP) 내보내기"
 msgid "Export Quarto project with a file per chapter (zip)"
 msgstr "장마다 파일을 나눠 Quarto 프로젝트(ZIP) 내보내기"
 
+#: src/workspace/workspace.ts
+msgid "Export stopped because a chapter could not be loaded: {missing}"
+msgstr "장을 불러올 수 없어 내보내기를 중단했습니다: {missing}"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
 msgstr "Word(DOCX) 내보내기"
@@ -2097,6 +2101,10 @@ msgstr "저자, 제목, 연도 또는 키로 검색"
 #: src/ui/ManuscriptSearch.tsx
 msgid "Search outline"
 msgstr "개요 검색"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Search results and word counts are incomplete until all chapters load."
+msgstr "모든 장을 불러오기 전까지 검색 결과와 단어 수에 일부 장이 누락됩니다."
 
 #: src/ui/WorkspaceView.tsx
 msgid "Search the manuscript"

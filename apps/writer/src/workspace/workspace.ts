@@ -125,6 +125,7 @@ export class ManuscriptWorkspace {
   private readonly commentIntents = new Map<string, string>();
   private readonly translations = new Map<string, { body: string; translated: ReturnType<typeof translateRecord> }>();
   private orderInputs?: Pick<WorkspaceSnapshot, "records" | "recordIndex" | "annotationPaths">;
+  private missingChapter: string | undefined;
   private lastOrder: readonly string[] = [];
   private lastChapters: readonly (string | null)[] = [];
   private lastDependencyDiagnostics: readonly WriterDiagnostic[] = [];
@@ -586,7 +587,7 @@ export class ManuscriptWorkspace {
   }
 
   private openEmbeds(path: string, body: string): void {
-    if (!body.includes("![[")) return;
+    if (!body.includes("![[") && !body.includes("{{<")) return;
     const candidates = this.current.recordIndex;
     for (const embed of this.translated(path, body).includes) {
       const target = resolveLinkTarget(embed.target, path, candidates);
@@ -605,6 +606,7 @@ export class ManuscriptWorkspace {
   readingOrder(): readonly string[] {
     const { records, recordIndex, annotationPaths } = this.current;
     if (this.orderInputs?.records === records && this.orderInputs.recordIndex === recordIndex && this.orderInputs.annotationPaths === annotationPaths) return this.lastOrder;
+    this.missingChapter = undefined;
     const order: string[] = [];
     const seen = new Set<string>();
     const candidates = this.current.recordIndex;
@@ -614,16 +616,24 @@ export class ManuscriptWorkspace {
       const view = this.current.records.get(path);
       if (path !== this.main && this.isQuotation(path)) return;
       order.push(path);
-      if (!view || !view.snapshot.body.includes("![[")) return;
+      if (!view || view.snapshot.state === "deleted") this.missingChapter ??= path;
+      if (!view || (!view.snapshot.body.includes("![[") && !view.snapshot.body.includes("{{<"))) return;
       for (const embed of this.translated(path, view.snapshot.body).includes) {
         const target = resolveLinkTarget(embed.target, path, candidates);
         if (target) visit(target);
+        else this.missingChapter ??= embed.target;
       }
     };
     visit(this.main);
     this.orderInputs = { records, recordIndex, annotationPaths };
     if (order.length !== this.lastOrder.length || order.some((path, index) => path !== this.lastOrder[index])) this.lastOrder = order;
     return this.lastOrder;
+  }
+
+  /** Includes unresolved embeds and nested chapters still waiting for their text. */
+  firstUnavailableChapter(): string | undefined {
+    this.readingOrder();
+    return this.missingChapter;
   }
 
   private persistDraft(path: string, raw: SessionSnapshot): boolean {
@@ -1197,6 +1207,8 @@ export class ManuscriptWorkspace {
       const records = assembly.unloaded.filter((path) => !attemptedRecords.has(path));
       const assets = assembly.assets.filter((path) => !attemptedAssets.has(path));
       if (!records.length && !assets.length) {
+        const missing = this.firstUnavailableChapter();
+        if (missing) throw new UserFacingError(t`Export stopped because a chapter could not be loaded: ${missing}`);
         const problems = [...new Set([
           ...(snap.annotationsLoad.phase === "failed" ? [t`Annotation discovery unavailable: ${(snap.annotationsLoad.problem ?? "").replace(/[.。]$/, "")}. Quotation metadata may be incomplete.`] : []),
           ...assembly.diagnostics.map((diagnostic) => `${diagnostic.record}: ${diagnosticMessage(diagnostic.message, diagnostic.copy)}`),
