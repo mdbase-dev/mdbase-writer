@@ -69,6 +69,31 @@ function controlledWatch(initialState: ChangesWatch["state"] = "active", ready: 
 }
 
 describe("native Writer domain backend", () => {
+  it.each([false, true])("lists attachment pages and flags a full legacy terminal page (legacy=%s)", async legacy => {
+    const f = await fixture();
+    const receipt = await f.client.files.upload("sample.bin", new Uint8Array([0]));
+    await receipt.confirmed;
+    const sample = await f.client.files.get({path: "sample.bin"});
+    const list = vi.spyOn(f.connection.files, "listPage");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const files = Array.from({ length: 1200 }, (_, n) => ({
+      ...sample, id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+      path: `attachments/t8-attachment-${String(n).padStart(4, "0")}.bin`
+    }));
+    list.mockImplementation(async options => {
+      const start = options?.cursor ? Number(options.cursor) : 0;
+      expect(options?.limit).toBe(500);
+      const end = start + 500;
+      return { files: files.slice(start, end), ...(legacy || end >= files.length
+        ? { complete: true } : { complete: false, cursor: String(end) }) };
+    });
+    const expected = files.slice(0, legacy ? 500 : 1200).map(file => file.path);
+    const index = await f.backend.index();
+    expect(index.ok && index.value.filePaths).toEqual(expected);
+    expect(list.mock.calls.map(([options]) => options?.cursor)).toEqual(legacy ? [undefined] : [undefined, "500", "1000"]);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("file inventory may be incomplete"))).toHaveLength(legacy ? 1 : 0);
+  });
+
   it("lists annotation identities immediately and shares a retryable source-link projection", async () => {
     const source = "sources/paper.md";
     const highlight = "annotations/one.md";

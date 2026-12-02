@@ -71,6 +71,9 @@
   READ runs under its collection control's lifetime and shares one READ slot with
   launch readiness, so a replaced connection or a busy slot fails Writer's first
   check at startup.
+- Writer loads the collection file index in pages of 500 until the runtime
+  marks the inventory complete. Older runtimes can return a full final page
+  without a cursor. Writer retains those files and logs a possible truncation.
 - **Images** are collection files, referenced relative to the record
   (`![Caption](figures/plot.png){#fig-plot}`) or by wikilink (`![[plot.png]]`).
 
