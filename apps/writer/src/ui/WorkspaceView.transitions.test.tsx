@@ -44,6 +44,9 @@ function supplyBrowserMethod(target: object, name: string, value: unknown) {
 beforeEach(() => {
   // Supply the missing browser APIs. The shared Dialog still owns autofocus,
   // keyboard dismissal and restoration of focus to its actual invoker.
+  supplyBrowserMethod(HTMLDialogElement.prototype, "show", function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  });
   supplyBrowserMethod(HTMLDialogElement.prototype, "showModal", function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
     this.focus();
@@ -424,10 +427,30 @@ it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its ori
   }
 });
 
-it("opens Manuscript settings from a field validation error and keeps the draft", async () => {
-  supplyBrowserMethod(HTMLDialogElement.prototype, "show", function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
+it("saves unchecked and cleared manuscript settings to the collection", async () => {
+  const { collection, workspace } = await openWriter();
+  await act(async () => {
+    workspace.patchFrontmatter(main, { toc: true, subtitle: "Subtitle", abstract: "Abstract", date: "2026", lang: "fr", authors: ["Writer"], bibliography: "refs.bib" });
+    expect((await workspace.retrySave(main)).ok).toBe(true);
   });
+  press(screen.getByRole("button", { name: "Settings" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Manuscript settings" }));
+  const toc = sheet.getByRole("checkbox", { name: "Table of contents" }) as HTMLInputElement;
+  expect(toc.checked).toBe(true);
+  fireEvent.click(toc);
+  for (const name of [/^Subtitle/, /^Abstract/, /^Date/, /^Language/, /^Bibliography files/]) {
+    const input = sheet.getByLabelText(name, { selector: "input,textarea" });
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+  }
+  press(sheet.getByRole("button", { name: "Remove author 1" }));
+  press(sheet.getByRole("button", { name: "Close settings" }));
+  await act(async () => { expect((await workspace.retrySave(main)).ok).toBe(true); });
+  const saved = await collection.fixture.client().get({ path: main });
+  expect(saved.frontmatter).toEqual({ type: "writer-manuscript", title: "First manuscript", toc: false });
+});
+
+it("opens Manuscript settings from a field validation error and keeps the draft", async () => {
   const { collection, workspace } = await openWriter();
   press(within(screen.getByRole("complementary", { name: "Manuscript sidebar" })).getByRole("button", { name: /^First manuscript/ }));
   await screen.findByRole("textbox", { name: `Markdown for ${main}` });
