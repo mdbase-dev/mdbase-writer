@@ -338,7 +338,9 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   useLayoutEffect(() => { citationNavRef.current = { order, snap, cursor, active }; }, [order, snap, cursor, active]);
   const activeView = selection.opening ? undefined : snap.records.get(active);
   const editorReadOnly = !activeView || activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active);
-  useLayoutEffect(() => () => { navigation.current++; }, [workspace]);
+  // Leaving a workspace drops its pending navigation, including the first
+  // chapter it was opening, so the next mount must be free to open it again.
+  useLayoutEffect(() => () => { navigation.current++; openedChapter.current = false; }, [workspace]);
   const setActive = useCallback((path: string) => {
     const request = ++navigation.current;
     if (workspace.isEditing(path)) {
@@ -376,6 +378,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     // The index that names it can arrive just before its text does: go to it
     // now, and the editor says "Opening…" until the text is here.
     motionLayout.current.active = initialChapter;
+    // Say "Opening…" rather than paint the manuscript's own text first.
+    if (!workspace.isEditing(initialChapter)) setSelection({ path: initialChapter, opening: true });
     setActive(initialChapter);
   }, [workspace, snap.phase, snap.indexLoad.phase, setActive]);
   useLayoutEffect(() => {
