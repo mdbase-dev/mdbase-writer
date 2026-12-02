@@ -55,7 +55,22 @@ export class DraftStore {
 }
 const isObject = (value: unknown): value is JsonObject => Boolean(value && typeof value === "object" && !Array.isArray(value));
 
-/** Only local changes, not stale copies of unrelated remote fields, are restored. */
-export function draftPatch(draft: LocalDraft): JsonObject {
-  return Object.fromEntries(Object.entries(draft.frontmatter).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(draft.baseFrontmatter[key])));
+/** Store the full local value so a cleared setting stays absent after a reload. */
+export function draftFrontmatter(fields: JsonObject, staged?: Partial<JsonObject>): JsonObject {
+  const result = { ...fields };
+  for (const [key, value] of Object.entries(staged ?? {})) {
+    if (value === undefined) delete result[key];
+    else result[key] = value;
+  }
+  return result;
+}
+
+/** Only local changes, including deletions, are restored. */
+export function draftPatch(draft: LocalDraft): Partial<JsonObject> {
+  const patch: Partial<JsonObject> = {};
+  for (const key of new Set([...Object.keys(draft.baseFrontmatter), ...Object.keys(draft.frontmatter)])) {
+    const value = draft.frontmatter[key];
+    if (JSON.stringify(value) !== JSON.stringify(draft.baseFrontmatter[key])) patch[key] = value;
+  }
+  return patch;
 }

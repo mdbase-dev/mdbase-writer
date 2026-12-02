@@ -22,7 +22,7 @@ import { indexProblem, recordProblem } from "../backend/index-problem.js";
 import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type FileWriteAccess, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type SourceAnnotation, type WriterBackend } from "../backend/types.js";
 import { toLocal } from "../backend/comments.js";
 import { UserFacingError, errorMessage, fetchChecked, mapConcurrent } from "../async.js";
-import { DraftStore, draftPatch, type LocalDraft } from "./drafts.js";
+import { DraftStore, draftFrontmatter, draftPatch, type LocalDraft } from "./drafts.js";
 import { CompileClient, takeCompileClient } from "../compile/client.js";
 import type { CompileResult, WriterDiagnostic } from "../compile/protocol.js";
 import { loadStyles } from "../compile/styles.js";
@@ -111,7 +111,7 @@ export class ManuscriptWorkspace {
   private bindings: readonly ManuscriptBinding[] = [];
   private readonly drafts: DraftStore;
   private readonly deviceDrafts = new Map<string, LocalDraft>();
-  private readonly stagedSettings = new Map<string, JsonObject>();
+  private readonly stagedSettings = new Map<string, Partial<JsonObject>>();
   private readonly assetBytes = new Map<string, Uint8Array>();
   /** Object URLs of images shown in the editor, revoked when the manuscript closes. */
   private readonly imageUrls = new Map<string, string>();
@@ -636,7 +636,7 @@ export class ManuscriptWorkspace {
       const base = onDevice ?? this.drafts.read(path);
       const previousRecord = prior?.record ?? raw.record;
       const draft: LocalDraft = {
-        version: 1, body: raw.body, frontmatter: { ...raw.frontmatter, ...staged },
+        version: 1, body: raw.body, frontmatter: draftFrontmatter(raw.frontmatter, staged),
         baseBody: base?.baseBody ?? previousRecord.body ?? "", baseFrontmatter: base?.baseFrontmatter ?? previousRecord.frontmatter,
         revision: base?.revision ?? previousRecord.revision, updated: new Date().toISOString(),
       };
@@ -663,7 +663,7 @@ export class ManuscriptWorkspace {
     if (onDevice && !raw.dirty && raw.state !== "saved") return this.storeDraft(path, onDevice);
     if (staged || raw.dirty || raw.state === "conflict" || raw.state === "error" || raw.state === "deleted" && raw.body !== raw.record.body) {
       const draft: LocalDraft = {
-        version: 1, body: raw.body, frontmatter: { ...raw.frontmatter, ...staged },
+        version: 1, body: raw.body, frontmatter: draftFrontmatter(raw.frontmatter, staged),
         baseBody: onDevice?.baseBody ?? raw.record.body ?? "", baseFrontmatter: onDevice?.baseFrontmatter ?? raw.record.frontmatter,
         revision: onDevice?.revision ?? raw.record.revision, updated: new Date().toISOString(),
       };
@@ -1002,7 +1002,7 @@ export class ManuscriptWorkspace {
   }
 
   /** Focused setting drafts are backed up immediately, without typesetting half-parsed fields. */
-  stageFrontmatter(path: string, patch: JsonObject): void {
+  stageFrontmatter(path: string, patch: Partial<JsonObject>): void {
     if (this.current.recoveredDrafts.has(path)) return;
     const raw = this.leases.get(path)?.lease.session.getSnapshot();
     if (!raw || raw.state === "deleted") return;
@@ -1017,7 +1017,7 @@ export class ManuscriptWorkspace {
     this.persistDraft(path, raw);
   }
 
-  patchFrontmatter(path: string, patch: JsonObject): void {
+  patchFrontmatter(path: string, patch: Partial<JsonObject>): void {
     if (this.current.recoveredDrafts.has(path)) return;
     const session = this.leases.get(path)?.lease.session;
     if (!session || session.getSnapshot().state === "deleted") return;

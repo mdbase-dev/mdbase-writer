@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DraftStore, type LocalDraft } from "./drafts.js";
+import { DraftStore, draftFrontmatter, draftPatch, type LocalDraft } from "./drafts.js";
 
 function memory(): Storage {
   const map = new Map<string, string>();
@@ -16,4 +16,13 @@ describe("listing local drafts", () => {
     new DraftStore("other", store).write("c.md", draft("2026-10-03T00:00:00Z"));
     expect(new DraftStore("demo", store).list().map((d) => d.path)).toEqual(["ch/b.md", "a.md"]);
   });
+});
+
+it("round-trips a staged field removal without restoring unrelated fields", () => {
+  const store = new DraftStore("demo", memory());
+  const baseFrontmatter = { language: "fr", title: "Original" };
+  const frontmatter = draftFrontmatter(baseFrontmatter, { language: undefined });
+  store.write("a.md", { ...draft("2026-12-02"), baseFrontmatter, frontmatter });
+  const restored = draftPatch(store.read("a.md")!);
+  expect(restored).toStrictEqual({ language: undefined });
 });
