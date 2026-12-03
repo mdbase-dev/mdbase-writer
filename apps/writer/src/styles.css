@@ -734,7 +734,8 @@ fieldset.settings { margin: 0; padding: 0; border: 0; min-width: 0; }
 .export-problems { max-height: 50vh; overflow: auto; }
 @media (max-width: 700px) { .compare-columns { grid-template-columns: 1fr; } }
 
-.toast { position: fixed; right: 16px; bottom: 16px; z-index: 90; display: flex; align-items: center; gap: 0.6rem; max-width: min(28rem, calc(100vw - 32px)); padding: 0.6rem 0.6rem 0.6rem 0.8rem; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--surface); font-size: 13px; animation: mdbase-popover-in var(--motion-base) var(--ease-out); }
+.workspace-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 90; display: grid; justify-items: end; gap: 0.5rem; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 0.6rem; max-width: min(28rem, calc(100vw - 32px)); padding: 0.6rem 0.6rem 0.6rem 0.8rem; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--surface); font-size: 13px; animation: mdbase-popover-in var(--motion-base) var(--ease-out); }
 .toast.mdbase-settle { animation: mdbase-settle var(--motion-settle) ease forwards; }
 .toast > span:not(.spinner) { flex: 1; }
 .toast.tone-ok .icon { color: var(--connected); }
