@@ -1017,6 +1017,20 @@ describe("native Writer domain backend", () => {
     const read = await h.backend.readFile("figures/image.png");
     expect(read).toEqual({ok: true, value: bytes});
   });
+  it("rejects the downloaded bytes when the original figure itself was replaced", async () => {
+    const h = await fixture();
+    const path = "figures/original.png";
+    const original = await h.client.files.upload(path, new Uint8Array([1, 2, 3]));
+    await original.confirmed;
+    const download = h.client.files.download.bind(h.client.files);
+    vi.spyOn(h.client.files, "download").mockImplementationOnce(async (...args) => {
+      const bytes = await download(...args);
+      const replacement = await h.client.files.upload(path, new Uint8Array([4, 5, 6]), {fileId: original.fileId});
+      await replacement.confirmed;
+      return bytes;
+    });
+    expect(await h.backend.readFile(path)).toEqual({ok: false, message: "Writer's downloaded file changed or is protected."});
+  });
   it("uploads files through the SDK, numbering a taken path, and resolves once confirmed", async () => {
     const h = await fixture(); const bytes = new Uint8Array([4, 5, 6]);
     const taken = await h.client.files.upload("figures/plot.png", new Uint8Array([1])); await taken.confirmed;
