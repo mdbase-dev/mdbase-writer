@@ -188,6 +188,10 @@ msgstr "{n, plural, other {# 个字}}"
 msgid "{path}: A recovered draft has not been reviewed; the collection version will be exported."
 msgstr "{path}：已恢复的草稿尚未检查，导出时将使用集合版本。"
 
+#: src/workspace/workspace.ts
+msgid "{path}: Repair the figure Markdown before exporting."
+msgstr "{path}：请先修正插图的 Markdown 语法，再导出。"
+
 #: src/ui/Home.tsx
 msgid "{sources, plural, one {# source from mdbase Reader can be cited here.} other {# sources from mdbase Reader can be cited here.}}"
 msgstr "{sources, plural, other {此处可以引用来自 mdbase Reader 的 # 个来源。}}"

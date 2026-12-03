@@ -11,7 +11,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { parseCluster, type CiteItem } from "./cite-items.js";
 import { escapeMarkup, typstLabel, typstString } from "./escape.js";
 import { lintMath, normalizeBars } from "./latex.js";
-import { divFenceAttributes, markdownParser } from "./markdown.js";
+import { divFenceAttributes, isFigureParagraph, markdownParser } from "./markdown.js";
 import {
   CALLOUT_KIND,
   CALLOUT_TYPES,
@@ -677,10 +677,7 @@ class BodyTranslator {
 
   /** Whether a paragraph holds only an image (plus attributes). */
   isFigureParagraph(node: SyntaxNode): boolean {
-    const img = node.firstChild;
-    if (!img || img.name !== "Image" || img.from !== node.from || img.nextSibling) return false;
-    const tail = this.slice(img.to, node.to);
-    return !tail.trim() || /^\{[^}]*\}\s*$/.test(tail);
+    return isFigureParagraph(node, (from, to) => this.slice(from, to));
   }
 
   /**

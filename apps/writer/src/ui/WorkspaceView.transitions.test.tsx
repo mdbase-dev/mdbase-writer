@@ -388,6 +388,23 @@ it.each([
   expect(write).not.toHaveBeenCalled();
 });
 
+it("inserts consecutive figures outside the selected caption", async () => {
+  const { workspace } = await openWriter();
+  const sidebar = within(screen.getByRole("complementary", { name: "Manuscript sidebar" }));
+  press(await sidebar.findByRole("button", { name: /Opening chapter/ }));
+  const view = EditorView.findFromDOM(await screen.findByRole("textbox", { name: `Markdown for ${chapter}` }))!;
+  act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+  const picker = document.querySelector<HTMLInputElement>('input[type=file][accept^="image/png"]')!;
+  for (const names of [["reef"], ["map", "island"]]) {
+    const name = names.at(-1)!;
+    fireEvent.change(picker, { target: { files: names.map(n => new File([n], `${n}.png`, { type: "image/png" })) } });
+    await waitFor(() => expect(view.state.doc.toString()).toContain(`{#fig-${name}}`));
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe("Caption");
+  }
+  expect(workspace.getSnapshot().records.get(chapter)!.snapshot.body).toContain(
+    "![Caption](figures/reef.png){#fig-reef}\n\n![Caption](figures/map.png){#fig-map}\n\n![Caption](figures/island.png){#fig-island}");
+});
+
 it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its originating chapter (%s)", async navigation => {
   const { collection, workspace } = await openWriter();
   const sidebar = within(screen.getByRole("complementary", { name: "Manuscript sidebar" }));

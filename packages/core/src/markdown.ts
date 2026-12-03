@@ -2,6 +2,7 @@
 // the Pandoc/Quarto conventions for scholarly writing and mdbase embeds.
 // The same extensions configure the CodeMirror language, so the editor and
 // the translator agree on every offset.
+import type { SyntaxNode } from "@lezer/common";
 import {
   parser as baseParser,
   GFM,
@@ -10,6 +11,14 @@ import {
   type Line,
   type MarkdownConfig,
 } from "@lezer/markdown";
+
+/** A standalone image and its optional Pandoc figure attributes occupy one block. */
+export function isFigureParagraph(node: SyntaxNode, slice: (from: number, to: number) => string): boolean {
+  const image = node.firstChild;
+  if (node.name !== "Paragraph" || image?.name !== "Image" || image.from !== node.from || image.nextSibling) return false;
+  const tail = slice(image.to, node.to).trim();
+  return !tail || /^\{[^}]*\}$/.test(tail);
+}
 
 const CHAR_AT = 64;
 const CHAR_OPEN_BRACKET = 91;

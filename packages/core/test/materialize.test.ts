@@ -55,6 +55,21 @@ describe("materialize", () => {
     expect(markdown).toContain("[^ch02-1]: Original.");
   });
 
+  it("stops Quarto export on an unfinished figure destination", () => {
+    const main = record(input.main, "![Site](figures/site.svg");
+    expect(() => quartoProject({ ...input, records: new Map([[main.path, main]]) })).toThrow(/book\.md.*figure/);
+  });
+
+  it("leaves literal figure examples alone and bundles the two authored images", () => {
+    const main = record(input.main, [
+      "`![Unclosed`", "\\![Literal", "```md\n![Example\n\n](x){#fig-x}\n```",
+      "![First](figures/site.svg){#fig-first}", "![Second](figures/plot.png){#fig-second}",
+    ].join("\n\n"));
+    const project = quartoProject({ ...input, records: new Map([[main.path, main]]) });
+    expect([...project.media.keys()]).toEqual(["figures/site.svg", "figures/plot.png"]);
+    expect(project.files.get(project.main)).toContain("](x){#fig-x}");
+  });
+
   it("writes Pandoc frontmatter and only the cited sources", () => {
     expect(out.markdown).toMatch(/^---\ntitle: A \*Book\*\n/);
     expect(out.markdown).toContain("bibliography: references.json");

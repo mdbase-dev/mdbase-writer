@@ -911,6 +911,16 @@ describe("workspace reliability", () => {
     expect(new TextDecoder().decode((await workspace.exportBundle()).bytes)).toContain("Complete text.");
   });
 
+  it.each([false, true])("stops Quarto export when an embedded chapter contains a split figure (includes=%s)", async includes => {
+    const { replica, open } = await fixture();
+    replica.editElsewhere("chapters/two.md", {
+      body: "![Caption\n\n![Second](image.svg){#fig-second}\n\n](image.svg){#fig-first}\n",
+    });
+    const workspace = open();
+    await ready(workspace);
+    await expect(workspace.exportBundle(undefined, { includes })).rejects.toThrow(/chapters\/two\.md.*figure/i);
+  });
+
   it("reports failed images on the Markdown range and lets a retry repair the export", async () => {
     const { backend, open } = await fixture();
     let failing = true;
