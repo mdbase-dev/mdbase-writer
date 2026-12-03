@@ -104,6 +104,16 @@ interface Notice {
   readonly tone: "busy" | "ok" | "problem";
 }
 
+function useWorkspaceNotice() {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  useEffect(() => {
+    if (notice?.tone !== "ok") return;
+    const timer = setTimeout(() => setNotice(null), 2400);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  return [notice, setNotice] as const;
+}
+
 type ExportFormat = "pdf" | "docx" | "bundle";
 const EXPORT_NAME: Record<ExportFormat, string> = { pdf: "PDF", docx: "Word", get bundle() { return translate`Quarto project`; } };
 const EXPORT_KEY = "mdbase-writer:export";
@@ -215,9 +225,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const lowerTab = layout.lowerTab ?? lastLowerTab.current;
   const narrow = useNarrow();
   const compactSave = useNarrow(1200);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  // An export has no count to show, so the mark streams until it ends or is cancelled.
-  useMdbaseMarkBusy(notice?.tone === "busy" && "stream");
+  const [notice, setNotice] = useWorkspaceNotice();
+  const [exportNotice, setExportNotice] = useWorkspaceNotice();
+  const exporting = exportNotice?.tone === "busy";
+  useMdbaseMarkBusy((exporting || notice?.tone === "busy") && "stream");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<SettingsFocus | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -899,7 +910,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   };
   const exported = (name: string, problems: readonly string[]) => {
     const firstProblem = problems[0] ?? "";
-    setNotice(
+    setExportNotice(
       problems.length
         ? { tone: "problem", retryExport: true, text: icuPlural(problems.length, { one: `Exported ${name} with # problem: ${firstProblem}`, other: `Exported ${name} with # problems: ${firstProblem}` }) }
         : { tone: "ok", text: translate`Exported ${name}.` },
@@ -913,7 +924,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     saveExportFormat(format);
     const controller = new AbortController();
     exportJob.current = controller;
-    setNotice({ tone: "busy", cancelExport, text: format === "docx" ? translate`Checking chapters and images, then making Word… (first use loads about 16 MB)` : translate`Checking chapters and images, then making ${EXPORT_NAME[format]}…` });
+    setExportNotice({ tone: "busy", cancelExport, text: format === "docx" ? translate`Checking chapters and images, then making Word… (first use loads about 16 MB)` : translate`Checking chapters and images, then making ${EXPORT_NAME[format]}…` });
     void (async () => {
       try {
         const out = await (format === "pdf" ? workspace.exportPdf(controller.signal) : format === "docx" ? workspace.exportDocx(controller.signal) : workspace.exportBundle(controller.signal, options));
@@ -923,7 +934,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         const name = format === "bundle" ? `${fileStem} (Quarto).zip` : `${fileStem}.${format}`;
         if (out.problems.length) {
           setPendingExport({ bytes: out.bytes, type, name, problems: out.problems });
-          setNotice(null);
+          setExportNotice(null);
         } else {
           download(out.bytes, type, name);
           exported(EXPORT_NAME[format], []);
@@ -932,7 +943,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       } catch (error) {
         if (!controller.signal.aborted) {
           reportError({ code: "unknown_error" });
-          setNotice(error instanceof UserFacingError
+          setExportNotice(error instanceof UserFacingError
             ? { tone: "problem", retryExport: true, text: error.message, details: error.details }
             : { tone: "problem", retryExport: true, text: translate`Export failed.` });
           signalMdbaseMark("error");
@@ -945,7 +956,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const cancelExport = () => {
     exportJob.current?.abort();
     exportJob.current = null;
-    setNotice(null);
+    setExportNotice(null);
     setPendingExport(null);
   };
   const canExport: Record<ExportFormat, boolean> = { pdf: snap.phase === "ready", docx: snap.phase === "ready", bundle: snap.phase === "ready" };
@@ -972,14 +983,6 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     if (narrow && pane !== "write") document.querySelector<HTMLButtonElement>(".bar .more-trigger")?.focus();
     else editor.current?.focus();
   }, [narrow, pane]);
-  // A finished export's note goes after a few seconds; a problem stays until dismissed.
-  useEffect(() => {
-    if (notice?.tone !== "ok") return;
-    // A finished export settles away (.mdbase-settle), then leaves.
-    const t = setTimeout(() => setNotice(null), 2400);
-    return () => clearTimeout(t);
-  }, [notice]);
-
   // Keyboard shortcuts (listed in the shortcuts dialog).
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {});
   useLayoutEffect(() => {
@@ -1252,7 +1255,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
           <ExportMenu
             open={exportOpen}
             setOpen={setExportOpen}
-            busy={notice?.tone === "busy" || Boolean(pendingExport)}
+            busy={exporting || Boolean(pendingExport)}
             format={exportFormat}
             can={canExport}
             customTemplate={snap.result?.meta.customTemplate ?? false}
@@ -1266,7 +1269,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             onSettings={openSettings}
             onFind={findInChapter}
             onExport={runExport}
-            canExport={snap.phase === "ready" && !(notice?.tone === "busy" || Boolean(pendingExport))}
+            canExport={snap.phase === "ready" && !(exporting || Boolean(pendingExport))}
             onDelete={() => setDeleteOpen(true)}
             canDelete={snap.records.get(workspace.main)?.snapshot.state !== "deleted"}
             {...(themeChoice ? { theme: themeChoice.theme, onTheme: themeChoice.setTheme } : {})}
@@ -1561,24 +1564,31 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         signalMdbaseMark("saved");
       }} onError={() => {
         reportError({ code: "unknown_error" });
-        setNotice({ tone: "problem", retryExport: true, text: translate`Export failed.` });
+        setExportNotice({ tone: "problem", retryExport: true, text: translate`Export failed.` });
         signalMdbaseMark("error");
       }} />
-      {notice && (
-        <div className={`toast tone-${notice.tone}${notice.tone === "ok" ? " mdbase-settle" : ""}`} role={notice.tone === "problem" ? "alert" : "status"}>
-          {notice.tone === "busy" ? <span className="spinner" aria-hidden="true" /> : notice.tone === "ok" ? <CheckIcon /> : <AlertIcon />}
-          <span>{notice.text}</span>
-          {notice.details && <TechnicalDetails details={notice.details} />}
-          {notice.cancelExport && <button type="button" className="text-button" onClick={notice.cancelExport}><Trans>Cancel export</Trans></button>}
-          {notice.retryExport && <button type="button" className="text-button" onClick={() => runExport(lastExport.current)}><Trans>Retry export</Trans></button>}
-          {notice.tone !== "busy" && (
-            <button type="button" className="mdbase-icon-button is-small" aria-label={translate`Dismiss`} onClick={() => setNotice(null)}>
-              <CloseIcon />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="workspace-toasts">
+        {notice && <WorkspaceToast notice={notice} onDismiss={() => setNotice(null)} />}
+        {exportNotice && <WorkspaceToast notice={exportNotice} onDismiss={() => setExportNotice(null)} onRetry={() => runExport(lastExport.current)} />}
+      </div>
     </main>
+  );
+}
+
+function WorkspaceToast({ notice, onDismiss, onRetry }: { notice: Notice; onDismiss(): void; onRetry?: () => void }) {
+  return (
+    <div className={`toast tone-${notice.tone}${notice.tone === "ok" ? " mdbase-settle" : ""}`} role={notice.tone === "problem" ? "alert" : "status"}>
+      {notice.tone === "busy" ? <span className="spinner" aria-hidden="true" /> : notice.tone === "ok" ? <CheckIcon /> : <AlertIcon />}
+      <span>{notice.text}</span>
+      {notice.details && <TechnicalDetails details={notice.details} />}
+      {notice.cancelExport && <button type="button" className="text-button" onClick={notice.cancelExport}><Trans>Cancel export</Trans></button>}
+      {notice.retryExport && <button type="button" className="text-button" onClick={onRetry}><Trans>Retry export</Trans></button>}
+      {notice.tone !== "busy" && (
+        <button type="button" className="mdbase-icon-button is-small" aria-label={translate`Dismiss`} onClick={onDismiss}>
+          <CloseIcon />
+        </button>
+      )}
+    </div>
   );
 }
 

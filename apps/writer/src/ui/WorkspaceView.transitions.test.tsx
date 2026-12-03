@@ -405,6 +405,34 @@ it("inserts consecutive figures outside the selected caption", async () => {
     "![Caption](figures/reef.png){#fig-reef}\n\n![Caption](figures/map.png){#fig-map}\n\n![Caption](figures/island.png){#fig-island}");
 });
 
+it.each(["figure first", "export first"])("keeps both progress notices and cancels only the Word export (%s)", async order => {
+  const { collection, workspace } = await openWriter();
+  let finish!: () => void;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  vi.spyOn(collection, "writeFile").mockImplementation(async path => { await gate; return ok(path); });
+  const exportWord = vi.spyOn(workspace, "exportDocx").mockImplementation(signal =>
+    new Promise((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason), { once: true })));
+  const startFigure = async () => {
+    const input = document.querySelector<HTMLInputElement>('input[type=file][accept^="image/png"]')!;
+    fireEvent.change(input, { target: { files: [new File(["image"], "reef.png", { type: "image/png" })] } });
+    await screen.findByText("Storing reef.png…");
+  };
+  const startExport = async () => {
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    press(await screen.findByText("Export Word (DOCX)", { exact: true }));
+    await waitFor(() => expect(exportWord).toHaveBeenCalledOnce());
+  };
+  if (order === "figure first") { await startFigure(); await startExport(); }
+  else { await startExport(); await startFigure(); }
+  expect(screen.getByText("Storing reef.png…")).toBeTruthy();
+  press(screen.getByRole("button", { name: "Cancel export" }));
+  expect(exportWord.mock.calls[0]![0]?.aborted).toBe(true);
+  expect(screen.queryByRole("button", { name: "Cancel export" })).toBeNull();
+  expect(screen.getByText("Storing reef.png…")).toBeTruthy();
+  await act(async () => finish());
+  expect(await screen.findByText("Stored figures/reef.png. Write the caption.")).toBeTruthy();
+});
+
 it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its originating chapter (%s)", async navigation => {
   const { collection, workspace } = await openWriter();
   const sidebar = within(screen.getByRole("complementary", { name: "Manuscript sidebar" }));
