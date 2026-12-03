@@ -19,7 +19,7 @@ it("updates the open outline across a 120-chapter manuscript", () => {
       path,
       snapshot: {
         body, frontmatter, state: "saved", dirty: false,
-        remote: null, problem: null, recovery: null, lastReceipt: null,
+        remote: null, problem: null,
         record: { id: path, path, body, frontmatter, revision: "fixture", types: [], state: { state: "confirmed", confirmedSeq: 1 } },
       },
     };

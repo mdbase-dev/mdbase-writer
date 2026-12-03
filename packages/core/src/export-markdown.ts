@@ -9,7 +9,7 @@ export const exportMarkdownParser = markdownParser.configure({
     name: "SkipExportProse",
     before: "Escape",
     parse(context, _next, pos) {
-      if (pos === context.offset && !hasExpandableLink(context.text) && !/[`$]/.test(context.text)) {
+      if (pos === context.offset && !hasExpandableLink(context.text) && !context.text.includes("[^") && !/[`$]/.test(context.text)) {
         return context.end;
       }
       return -1;

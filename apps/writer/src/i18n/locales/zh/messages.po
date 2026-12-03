@@ -375,6 +375,7 @@ msgstr "作者 {0} 的所属机构"
 msgid "Author {0} name"
 msgstr "作者 {0} 的姓名"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Authors"
 msgstr "作者"
@@ -391,6 +392,7 @@ msgstr "返回手稿列表"
 msgid "backup unsaved recovery"
 msgstr "备份 未保存 恢复"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Bibliography files"
 msgstr "参考文献文件"
@@ -468,6 +470,14 @@ msgid "Check again"
 msgstr "再次检查"
 
 #: src/backend/index-problem.ts
+msgid "Check the record’s fields."
+msgstr "请检查记录的字段。"
+
+#: src/backend/index-problem.ts
+msgid "Check the value of “{field}”."
+msgstr "请检查“{field}”的值。"
+
+#: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "请检查网络连接，然后重试。"
 
@@ -513,6 +523,7 @@ msgstr "选择导出格式"
 msgid "Citation"
 msgstr "引文"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Citation style"
@@ -907,6 +918,10 @@ msgstr "导出 Quarto 项目（zip）"
 msgid "Export Quarto project with a file per chapter (zip)"
 msgstr "导出 Quarto 项目，每章一个文件（zip）"
 
+#: src/workspace/workspace.ts
+msgid "Export stopped because a chapter could not be loaded: {missing}"
+msgstr "无法加载章节，已停止导出：{missing}"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
 msgstr "导出 Word（DOCX）"
@@ -1235,10 +1250,12 @@ msgstr "文本框外的键盘快捷键"
 msgid "Label"
 msgstr "标签"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Language"
 msgstr "语言"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 #: src/ui/WorkspaceView.tsx
@@ -1573,8 +1590,8 @@ msgstr "未保存"
 
 #. placeholder {0}: recordProblem(activeView.snapshot.problem)
 #: src/ui/WorkspaceView.tsx
-msgid "Not saved: {0}. Your text is kept here."
-msgstr "未保存：{0}。你的文本仍保留在此处。"
+msgid "Not saved: {0} Your text is kept here."
+msgstr "未保存：{0}你的文本仍保留在此处。"
 
 #: src/ui/WorkspaceView.tsx
 msgid "note"
@@ -1617,6 +1634,7 @@ msgstr "没有匹配“{0}”的内容。"
 msgid "Nothing matches “{query}”."
 msgstr "没有匹配“{query}”的内容。"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Number sections"
 msgstr "为章节编号"
@@ -2085,6 +2103,10 @@ msgid "Search outline"
 msgstr "搜索大纲"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Search results and word counts are incomplete until all chapters load."
+msgstr "在所有章节加载完成前，搜索结果和字数统计均不完整。"
+
+#: src/ui/WorkspaceView.tsx
 msgid "Search the manuscript"
 msgstr "搜索手稿"
 
@@ -2360,6 +2382,7 @@ msgstr "系统"
 msgid "Table"
 msgstr "表格"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Table of contents"
 msgstr "目录"
@@ -2607,6 +2630,7 @@ msgstr "无法打开此手稿"
 msgid "Tip"
 msgstr "提示"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Title"

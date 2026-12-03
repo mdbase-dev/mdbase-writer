@@ -375,6 +375,7 @@ msgstr "Afiliação do autor {0}"
 msgid "Author {0} name"
 msgstr "Nome do autor {0}"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Authors"
 msgstr "Autores"
@@ -391,6 +392,7 @@ msgstr "Voltar aos manuscritos"
 msgid "backup unsaved recovery"
 msgstr "fazer backup da recuperação não salva"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Bibliography files"
 msgstr "Arquivos de bibliografia"
@@ -468,6 +470,14 @@ msgid "Check again"
 msgstr "Verificar novamente"
 
 #: src/backend/index-problem.ts
+msgid "Check the record’s fields."
+msgstr "Verifique os campos do registro."
+
+#: src/backend/index-problem.ts
+msgid "Check the value of “{field}”."
+msgstr "Verifique o valor de “{field}”."
+
+#: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "Verifique sua conexão com a internet e tente novamente."
 
@@ -513,6 +523,7 @@ msgstr "Escolher formato de exportação"
 msgid "Citation"
 msgstr "Citação"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Citation style"
@@ -907,6 +918,10 @@ msgstr "Exportar projeto Quarto (zip)"
 msgid "Export Quarto project with a file per chapter (zip)"
 msgstr "Exportar projeto Quarto com um arquivo por capítulo (zip)"
 
+#: src/workspace/workspace.ts
+msgid "Export stopped because a chapter could not be loaded: {missing}"
+msgstr "A exportação foi interrompida porque não foi possível carregar um capítulo: {missing}"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
 msgstr "Exportar Word (DOCX)"
@@ -1235,10 +1250,12 @@ msgstr "Atalhos fora dos campos de texto"
 msgid "Label"
 msgstr "Rótulo"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Language"
 msgstr "Idioma"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 #: src/ui/WorkspaceView.tsx
@@ -1573,8 +1590,8 @@ msgstr "Não salvo"
 
 #. placeholder {0}: recordProblem(activeView.snapshot.problem)
 #: src/ui/WorkspaceView.tsx
-msgid "Not saved: {0}. Your text is kept here."
-msgstr "Não salvo: {0}. Seu texto foi mantido aqui."
+msgid "Not saved: {0} Your text is kept here."
+msgstr "Não salvo: {0} Seu texto foi mantido aqui."
 
 #: src/ui/WorkspaceView.tsx
 msgid "note"
@@ -1617,6 +1634,7 @@ msgstr "Nada corresponde a “{0}”."
 msgid "Nothing matches “{query}”."
 msgstr "Nada corresponde a “{query}”."
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Number sections"
 msgstr "Numerar seções"
@@ -2085,6 +2103,10 @@ msgid "Search outline"
 msgstr "Pesquisar na estrutura"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Search results and word counts are incomplete until all chapters load."
+msgstr "Os resultados da pesquisa e a contagem de palavras ficam incompletos até que todos os capítulos sejam carregados."
+
+#: src/ui/WorkspaceView.tsx
 msgid "Search the manuscript"
 msgstr "Pesquisar no manuscrito"
 
@@ -2360,6 +2382,7 @@ msgstr "Sistema"
 msgid "Table"
 msgstr "Tabela"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Table of contents"
 msgstr "Sumário"
@@ -2607,6 +2630,7 @@ msgstr "Não foi possível abrir este manuscrito"
 msgid "Tip"
 msgstr "Dica"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Title"

@@ -7,8 +7,7 @@ import { createDemoApp, demoRecord, DemoWriterBackend } from "../backend/demo-fi
 import { fail, ok } from "../backend/types.js";
 import { render } from "../test/render.js";
 import type { ManuscriptWorkspace } from "../workspace/workspace.js";
-import { useConnectionNotice } from "@mdbase-dev/ui/connection-notice";
-import { ConnectionNoticeContext } from "./connection-notice.js";
+import { ConnectionNoticeContext, useWriterConnectionNotice } from "./connection-notice.js";
 import { Manuscripts } from "./Manuscripts.js";
 
 vi.mock("../compile/client.js", () => ({
@@ -45,6 +44,9 @@ function supplyBrowserMethod(target: object, name: string, value: unknown) {
 beforeEach(() => {
   // Supply the missing browser APIs. The shared Dialog still owns autofocus,
   // keyboard dismissal and restoration of focus to its actual invoker.
+  supplyBrowserMethod(HTMLDialogElement.prototype, "show", function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  });
   supplyBrowserMethod(HTMLDialogElement.prototype, "showModal", function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
     this.focus();
@@ -88,7 +90,7 @@ afterEach(() => {
 });
 
 function TestWriter({ collection }: { collection: DemoWriterBackend }) {
-  const connection = useConnectionNotice(collection.fixture.mdbase);
+  const connection = useWriterConnectionNotice(collection.fixture.mdbase);
   return <ConnectionNoticeContext.Provider value={connection}>
     <WriterShell><Manuscripts backend={collection} /></WriterShell>
   </ConnectionNoticeContext.Provider>;
@@ -262,6 +264,38 @@ it("retries metadata, dismisses an export error and switches manuscripts through
   expect(screen.queryByText("Fixture export failed.")).toBeNull();
 });
 
+it("shows a confirmed manuscript as saved with a retained collection rejection, including after reopening", async () => {
+  const { collection, workspace } = await openWriter();
+  const { fixture } = collection;
+  const client = fixture.client();
+  const ledger = client.ledger;
+  const original = ledger.getSnapshot();
+  vi.spyOn(client, "ledger", "get").mockReturnValue({
+    ...ledger,
+    getSnapshot: () => ({
+      ...original, restored: true, saveState: "rejected",
+      rejected: [{
+        mutationId: "11111111-1111-4111-8111-111111111111", records: [], createdAt: 0, state: "rejected",
+        problem: { code: "conflict", recovery: "resolve_conflict", message: "Earlier change refused" },
+      }],
+    }),
+  });
+  act(() => fixture.controls.publishSnapshot(fixture.mdbase.getSnapshot()));
+  const body = originalChapter + "Confirmed edit.";
+  act(() => workspace.setBody(chapter, body));
+  await act(async () => { expect((await workspace.retrySave()).ok).toBe(true); });
+  expect(await collection.readBody(chapter)).toEqual({ ok: true, value: body });
+  expect(fixture.mdbase.getSnapshot().sync).toMatchObject({ pending: 0, attention: ["rejected"] });
+  expect(screen.queryByRole("button", { name: "Download local drafts" })).toBeNull();
+  expect(screen.getByText("Saved")).toBeTruthy();
+
+  cleanup();
+  render(<TestWriter collection={collection} />);
+  await screen.findByRole("heading", { name: "First manuscript" });
+  expect(screen.queryByRole("button", { name: "Download local drafts" })).toBeNull();
+  expect(screen.getByText("Saved")).toBeTruthy();
+});
+
 it("offers the local draft while the SDK cannot confirm a receipt and clears the notice when it settles", async () => {
   const { collection } = await openWriter();
   const { fixture } = collection;
@@ -391,4 +425,47 @@ it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its ori
   } else {
     expect(body).toBe("Preface\n\n# Opening chapter\n\n![Caption](figures/sketch.png){#fig-sketch}\n\nOriginal text.\n");
   }
+});
+
+it("saves unchecked and cleared manuscript settings to the collection", async () => {
+  const { collection, workspace } = await openWriter();
+  await act(async () => {
+    workspace.patchFrontmatter(main, { toc: true, subtitle: "Subtitle", abstract: "Abstract", date: "2026", lang: "fr", authors: ["Writer"], bibliography: "refs.bib" });
+    expect((await workspace.retrySave(main)).ok).toBe(true);
+  });
+  press(screen.getByRole("button", { name: "Settings" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Manuscript settings" }));
+  const toc = sheet.getByRole("checkbox", { name: "Table of contents" }) as HTMLInputElement;
+  expect(toc.checked).toBe(true);
+  fireEvent.click(toc);
+  for (const name of [/^Subtitle/, /^Abstract/, /^Date/, /^Language/, /^Bibliography files/]) {
+    const input = sheet.getByLabelText(name, { selector: "input,textarea" });
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+  }
+  press(sheet.getByRole("button", { name: "Remove author 1" }));
+  press(sheet.getByRole("button", { name: "Close settings" }));
+  await act(async () => { expect((await workspace.retrySave(main)).ok).toBe(true); });
+  const saved = await collection.fixture.client().get({ path: main });
+  expect(saved.frontmatter).toEqual({ type: "writer-manuscript", title: "First manuscript", toc: false });
+});
+
+it("opens Manuscript settings from a field validation error and keeps the draft", async () => {
+  const { collection, workspace } = await openWriter();
+  press(within(screen.getByRole("complementary", { name: "Manuscript sidebar" })).getByRole("button", { name: /^First manuscript/ }));
+  await screen.findByRole("textbox", { name: `Markdown for ${main}` });
+  collection.replica.failNextWrite({
+    code: "invalid_record", recovery: "fix_request", message: "record invalid",
+    issues: [{ code: "schema_type", severity: "error", message: "expected boolean", details: { location: "/toc" } }],
+  });
+  act(() => workspace.setBody(main, "Draft with invalid frontmatter."));
+  await act(async () => { expect((await workspace.retrySave(main)).ok).toBe(false); });
+  expect(workspace.getSnapshot().records.get(main)?.snapshot).toMatchObject({ state: "error", problem: { code: "invalid_record", issues: [{ details: { location: "/toc" } }] } });
+  const alert = screen.getByRole("button", { name: "Manuscript settings" }).closest('[role="alert"]') as HTMLElement;
+  expect(alert.textContent).toContain("Check the value of “Table of contents”");
+  expect(within(alert).queryByRole("button", { name: "Retry save" })).toBeNull();
+  expect(within(alert).getByRole("button", { name: "Download local drafts" })).toBeTruthy();
+  press(within(alert).getByRole("button", { name: "Manuscript settings" }));
+  expect(await screen.findByRole("dialog", { name: "Manuscript settings" })).toBeTruthy();
+  expect(workspace.getSnapshot().records.get(main)?.snapshot.body).toBe("Draft with invalid frontmatter.");
 });

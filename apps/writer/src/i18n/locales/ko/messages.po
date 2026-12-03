@@ -375,6 +375,7 @@ msgstr "저자 {0} 소속"
 msgid "Author {0} name"
 msgstr "저자 {0} 이름"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Authors"
 msgstr "저자"
@@ -391,6 +392,7 @@ msgstr "원고 목록으로"
 msgid "backup unsaved recovery"
 msgstr "백업 저장되지 않은 내용 복구"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Bibliography files"
 msgstr "참고문헌 파일"
@@ -468,6 +470,14 @@ msgid "Check again"
 msgstr "다시 확인"
 
 #: src/backend/index-problem.ts
+msgid "Check the record’s fields."
+msgstr "레코드의 필드를 확인하세요."
+
+#: src/backend/index-problem.ts
+msgid "Check the value of “{field}”."
+msgstr "“{field}” 값을 확인하세요."
+
+#: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "인터넷 연결을 확인한 후 다시 시도하세요."
 
@@ -513,6 +523,7 @@ msgstr "내보내기 형식 선택"
 msgid "Citation"
 msgstr "인용"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Citation style"
@@ -907,6 +918,10 @@ msgstr "Quarto 프로젝트(ZIP) 내보내기"
 msgid "Export Quarto project with a file per chapter (zip)"
 msgstr "장마다 파일을 나눠 Quarto 프로젝트(ZIP) 내보내기"
 
+#: src/workspace/workspace.ts
+msgid "Export stopped because a chapter could not be loaded: {missing}"
+msgstr "장을 불러올 수 없어 내보내기를 중단했습니다: {missing}"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
 msgstr "Word(DOCX) 내보내기"
@@ -1235,10 +1250,12 @@ msgstr "텍스트 입력란 밖에서 사용하는 단축키"
 msgid "Label"
 msgstr "레이블"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Language"
 msgstr "언어"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 #: src/ui/WorkspaceView.tsx
@@ -1573,8 +1590,8 @@ msgstr "저장되지 않음"
 
 #. placeholder {0}: recordProblem(activeView.snapshot.problem)
 #: src/ui/WorkspaceView.tsx
-msgid "Not saved: {0}. Your text is kept here."
-msgstr "저장되지 않음: {0}. 텍스트는 여기에 보관되어 있습니다."
+msgid "Not saved: {0} Your text is kept here."
+msgstr "저장되지 않음: {0} 텍스트는 여기에 보관되어 있습니다."
 
 #: src/ui/WorkspaceView.tsx
 msgid "note"
@@ -1617,6 +1634,7 @@ msgstr "“{0}”와(과) 일치하는 항목이 없습니다."
 msgid "Nothing matches “{query}”."
 msgstr "“{query}”와(과) 일치하는 항목이 없습니다."
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Number sections"
 msgstr "절 번호 매기기"
@@ -2085,6 +2103,10 @@ msgid "Search outline"
 msgstr "개요 검색"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Search results and word counts are incomplete until all chapters load."
+msgstr "모든 장을 불러오기 전까지 검색 결과와 단어 수에 일부 장이 누락됩니다."
+
+#: src/ui/WorkspaceView.tsx
 msgid "Search the manuscript"
 msgstr "원고 검색"
 
@@ -2360,6 +2382,7 @@ msgstr "시스템"
 msgid "Table"
 msgstr "표"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Table of contents"
 msgstr "목차"
@@ -2607,6 +2630,7 @@ msgstr "이 원고를 열지 못했습니다."
 msgid "Tip"
 msgstr "팁"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Title"

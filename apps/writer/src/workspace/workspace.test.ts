@@ -3,6 +3,9 @@ import { MemoryReplica } from "@mdbase-dev/sdk/testing";
 import { MdbaseClient, MdbaseError } from "@mdbase-dev/sdk";
 import { splitFrontmatter } from "@mdbase-writer/core/records";
 import { parseBibliography } from "@mdbase-writer/core/bibliography";
+import { ManuscriptStats } from "../ui/stats.js";
+import { searchManuscript } from "../ui/search.js";
+import { wordCount } from "../words.js";
 import { unzip } from "../export/unzip.js";
 import { createDemoApp, demoContracts, demoRecord } from "../backend/demo-fixture.js";
 import { NativeWriterBackend } from "../backend/native.js";
@@ -94,6 +97,7 @@ it("keeps both chapter versions when a remote edit arrives after offline typing"
   const chapter = () => workspace.getSnapshot().records.get(path);
   const store = new DraftStore(backend.draftNamespace!);
   await vi.waitFor(() => expect(chapter()?.snapshot.state).toBe("saved"));
+  await workspace.activateChapter(path);
   const baseBody = chapter()!.snapshot.body;
   const local = `${baseBody}\nDraft typed offline.\n`;
   const remote = `${baseBody}\nAn edit from another device.\n`;
@@ -135,6 +139,7 @@ it.each(["confirmed", "superseded", "rejected"] as const)("keeps an offline devi
   const remote = "# Collection chapter\n\nThis text arrived from another device.\n";
   const workspace = open();
   await vi.waitFor(() => expect(workspace.getSnapshot().records.get(path)?.snapshot.state).toBe("saved"));
+  await workspace.activateChapter(path);
   const lease = await backend.records.open(path, { autosave: { idleMs: 1_000 }, timeoutMs: 15_000 });
   if (!lease.ok) throw new Error(lease.problem.code);
   try {
@@ -495,6 +500,7 @@ describe("workspace reliability", () => {
     backend.comments = comments;
     const workspace = open(); await ready(workspace);
     await vi.waitFor(() => expect(workspace.getSnapshot().records.has("chapters/two.md")).toBe(true));
+    await workspace.activateChapter("chapters/two.md");
     workspace.setBody("chapters/two.md", "![[late]]\n");
     await vi.waitFor(() => expect(comments.mock.calls.some(([scope]) => scope?.includes("chapters/late.md"))).toBe(true));
   });
@@ -685,6 +691,7 @@ describe("workspace reliability", () => {
     expect(bundle).toContain("Quoted evidence.");
     expect(bundle).not.toContain("Private annotation note");
     await vi.waitFor(() => expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "init" })));
+    await workspace.activateChapter("quotes/custom.md");
     workspace.setBody("quotes/custom.md", "> Revised evidence.\nContinued line.\n\nCommentary.");
     await vi.waitFor(() => {
       const records = vi.mocked(workspace["compile"].send).mock.calls.flatMap(([message]) =>
@@ -705,6 +712,7 @@ describe("workspace reliability", () => {
     const workspace = open();
     await ready(workspace);
     await vi.waitFor(() => expect(workspace.getSnapshot().records.has("quotes/deleted.md")).toBe(true));
+    await workspace.activateChapter("quotes/deleted.md");
     replica.deleteElsewhere("quotes/deleted.md");
     await vi.waitFor(() => expect(workspace.getSnapshot().records.get("quotes/deleted.md")?.snapshot.state).toBe("deleted"));
     const result = await workspace.exportBundle();
@@ -806,8 +814,8 @@ describe("workspace reliability", () => {
 
   it("loads all nested chapters and images for an early export without a preview result", async () => {
     const { backend, open } = await fixture();
-    const baseOpen = backend.records.open.bind(backend.records);
-    vi.spyOn(backend.records, "open").mockImplementation(async (...args) => { if (args[0] !== "main.md") await new Promise((resolve) => setTimeout(resolve, 15)); return baseOpen(...args); });
+    const read = backend.records.read.bind(backend.records);
+    vi.spyOn(backend.records, "read").mockImplementation(async path => { await new Promise(resolve => setTimeout(resolve, 15)); return read(path); });
     const workspace = open();
     await ready(workspace);
     expect(workspace.getSnapshot().result).toBeUndefined();
@@ -820,6 +828,89 @@ describe("workspace reliability", () => {
     expect(text).toContain("media/chapters/image.svg");
     expect(backend.readFile).toHaveBeenCalledWith("chapters/image.svg");
   });
+  it("opens chapter 110 and exports all 120 chapters within the SDK session budget", async () => {
+    const { backend, replica, open } = await fixture();
+    const paths = Array.from({ length: 120 }, (_, i) => `chapters/ch${i + 1}.md`);
+    const body = (path: string) => `Passage from ${path}.`;
+    for (const path of paths) replica.seed({ path, body: body(path) });
+    replica.editElsewhere("main.md", { body: paths.map(path => `![[${path}]]`).join("\n\n") });
+    backend.index = async () => ok({ recordPaths: ["main.md", ...paths], filePaths: [], notePaths: [] });
+    const opened = vi.spyOn(backend.records, "open");
+    const workspace = open();
+    await ready(workspace);
+    const bundle = await workspace.exportBundle();
+    expect(bundle.problems).toEqual([]);
+    expect(workspace.readingOrder()).toEqual(["main.md", ...paths]);
+    const { records, library } = workspace.getSnapshot();
+    expect(new ManuscriptStats().derive(workspace.readingOrder(), records, library).words)
+      .toBe(paths.reduce((total, path) => total + wordCount(body(path)), 0));
+    const result = searchManuscript(body(paths[109]!), workspace.readingOrder(), path => records.get(path)?.snapshot.body);
+    expect(result.groups.map(group => group.record)).toEqual([paths[109]]);
+    expect(opened.mock.calls.map(([path]) => path)).toEqual(["main.md"]);
+    const markdown = new TextDecoder().decode((await unzip(bundle.bytes)).get("manuscript.qmd"));
+    expect(markdown.match(/Passage from chapters\/ch\d+\.md\./g)).toEqual(paths.map(body));
+    for (const path of paths.slice(0, 110)) {
+      expect(await workspace.activateChapter(path)).toBe(true);
+    }
+    expect(paths.filter(path => workspace.isEditing(path))).toEqual(["chapters/ch110.md"]);
+    workspace.setBody("chapters/ch110.md", "Revised chapter 110.");
+    await workspace.activateChapter(paths[0]!);
+    expect((await workspace.retrySave()).ok).toBe(true);
+    await vi.waitFor(() => expect(workspace.isEditing("chapters/ch110.md")).toBe(false));
+    const revised = new TextDecoder().decode((await unzip((await workspace.exportBundle()).bytes)).get("manuscript.qmd"));
+    expect(revised).toContain("Revised chapter 110.");
+    expect(revised.match(/Passage from chapters\/ch\d+\.md\./g)).toHaveLength(119);
+  });
+
+  it("refreshes a closed chapter before export and ignores a superseded read", async () => {
+    const { backend, replica, open } = await fixture();
+    let change!: (delta: CollectionDelta) => void;
+    backend.onCollectionChange = listener => { change = listener; return () => {}; };
+    const workspace = open();
+    await ready(workspace);
+    const path = "chapters/two.md";
+    await vi.waitFor(() => expect(workspace.getSnapshot().records.has(path)).toBe(true));
+    const read = backend.records.read.bind(backend.records);
+    const stale = await read(path);
+    let finish!: () => void;
+    vi.spyOn(backend.records, "read").mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve(stale);
+    }));
+    change({ paths: [path] });
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    expect(workspace.firstUnavailableChapter()).toBe(path);
+    replica.editElsewhere(path, { body: "Replacement text in a closed chapter." });
+    change({ paths: [path] });
+    const out = await workspace.exportBundle();
+    finish();
+    await Promise.resolve();
+    expect(new TextDecoder().decode(out.bytes)).toContain("Replacement text in a closed chapter.");
+    expect(workspace.getSnapshot().records.get(path)?.snapshot.body).toBe("Replacement text in a closed chapter.");
+    expect(workspace.isEditing(path)).toBe(false);
+  });
+
+  it("blocks every export if an indexed nested chapter cannot open", async () => {
+    const { backend, open } = await fixture();
+    const read = backend.records.read.bind(backend.records);
+    const path = "chapters/two.md";
+    const refused = vi.spyOn(backend.records, "read").mockImplementation(async target => {
+      if (target === path) throw new Error("Unavailable");
+      return read(target);
+    });
+    const workspace = open();
+    await ready(workspace);
+    await vi.waitFor(() => expect(workspace.getSnapshot().recordProblems.has(path)).toBe(true));
+    expect(workspace.firstUnavailableChapter()).toBe(path);
+    for (const run of [() => workspace.exportPdf(), () => workspace.exportDocx(), () => workspace.exportBundle()]) {
+      await expect(run()).rejects.toThrow(path);
+    }
+    expect(workspace["compile"].exportPdf).not.toHaveBeenCalled();
+    refused.mockRestore();
+    await workspace.retryRecords();
+    expect(workspace.firstUnavailableChapter()).toBeUndefined();
+    expect(new TextDecoder().decode((await workspace.exportBundle()).bytes)).toContain("Complete text.");
+  });
+
   it("reports failed images on the Markdown range and lets a retry repair the export", async () => {
     const { backend, open } = await fixture();
     let failing = true;

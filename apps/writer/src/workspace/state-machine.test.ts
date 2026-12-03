@@ -70,6 +70,7 @@ async function fixture(beforeReconnect?: () => Promise<void>) {
   let lifetime = new AbortController();
   let records = new NextWriterRecords(client, lifetime.signal);
   const paths = new Set([main]);
+  const listeners = new Set<(paths: readonly string[]) => void>();
   const backend: WriterBackend = {
     kind: "demo", collectionName: "State machine", draftNamespace: "state-machine",
     get records() { return records; },
@@ -86,7 +87,7 @@ async function fixture(beforeReconnect?: () => Promise<void>) {
     readFile: async () => fail("unused"),
     comments: async () => ok([]), people: async () => NO_PEOPLE,
     createComment: async () => fail("unused"), changeComment: async () => fail("unused"),
-    onExternalChange: () => () => {}, dispose() {},
+    onExternalChange(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; }, dispose() {},
   };
   const workspaces: ManuscriptWorkspace[] = [];
   return {
@@ -102,6 +103,7 @@ async function fixture(beforeReconnect?: () => Promise<void>) {
     remove(path: string) {
       paths.delete(path);
       replica.deleteElsewhere(path);
+      for (const notify of listeners) notify([path]);
     },
     async open() {
       const workspace = new ManuscriptWorkspace(backend, main);
@@ -179,7 +181,7 @@ it.each(seeds)("maintains chapter, outline and citation state (seed %i)", async 
         }
         case "rename": {
           chapter!.title = `Revised ${step}`;
-          expect(workspace.renameChapter(chapter!.path, chapter!.title), context).toEqual(ok(undefined));
+          expect(await workspace.renameChapter(chapter!.path, chapter!.title), context).toEqual(ok(undefined));
           break;
         }
         case "edit": {
@@ -187,6 +189,7 @@ it.each(seeds)("maintains chapter, outline and citation state (seed %i)", async 
           chapter!.section = `Evidence ${step}`;
           chapter!.cite = `source${pick(3)}`;
           chapter!.target = chapters[(index + 1) % chapters.length]?.label ?? chapter!.label;
+          await workspace.activateChapter(chapter!.path);
           workspace.setBody(chapter!.path, chapterBody(chapter!));
           break;
         }
@@ -208,7 +211,14 @@ it.each(seeds)("maintains chapter, outline and citation state (seed %i)", async 
         }
         case "delete":
           f.remove(removed!.path);
-          await vi.waitFor(() => expect(snapshot().records.get(removed!.path)?.snapshot.state, context).toBe("deleted"));
+          await vi.waitFor(() => {
+            const path = removed!.path;
+            if (workspace.isEditing(path)) expect(snapshot().records.get(path)?.snapshot.state, context).toBe("deleted");
+            else {
+              expect(snapshot().recordProblems.has(path), context).toBe(true);
+              expect(snapshot().records.has(path), context).toBe(false);
+            }
+          });
           removed = undefined;
           break;
       }

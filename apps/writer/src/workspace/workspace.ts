@@ -4,11 +4,11 @@ import { applySuggestion, bodyHash, linkPath, targetFor, type CommentChange, typ
 // One open manuscript: its record sessions, the compile worker, and a single
 // snapshot the UI renders from.
 //
-// The manuscript and each record it embeds get their own record session
-// (autosave, conflict detection, exact recovery — all from the SDK). Every
+// The manuscript and chapters with active edits have SDK sessions. Other
+// embeds are plain reads refreshed by the collection watch. Every
 // content change is forwarded to the worker, which assembles and typesets
 // the whole manuscript and reports which embedded records it still needs.
-import { isMdbaseError, type JsonObject } from "@mdbase-dev/sdk";
+import { isMdbaseError, type JsonObject, type RecordView as NativeRecord } from "@mdbase-dev/sdk";
 import { ManuscriptAssembler, translateRecord, type WriterRecord, type AssemblyInput, type AssemblyInspection } from "@mdbase-writer/core";
 import { materialize } from "@mdbase-writer/core/materialize";
 import { quartoProject, type QuartoProjectOptions } from "@mdbase-writer/core/quarto-project";
@@ -21,8 +21,8 @@ import { NO_PEOPLE, type NewComment, type People } from "../backend/comments.js"
 import { indexProblem, recordProblem } from "../backend/index-problem.js";
 import { fail, manuscriptSlug, manuscriptFrontmatter, ok, type ManuscriptBinding, type LibraryEntry, type CollectionDelta, type FileWriteAccess, type ReadProblem, type RecordLease, type RecordSessionSnapshot, type Result, type SourceAnnotation, type WriterBackend } from "../backend/types.js";
 import { toLocal } from "../backend/comments.js";
-import { UserFacingError, errorMessage, fetchChecked, mapConcurrent } from "../async.js";
-import { DraftStore, draftPatch, type LocalDraft } from "./drafts.js";
+import { UserFacingError, errorMessage, fetchChecked, limitConcurrency, mapConcurrent } from "../async.js";
+import { DraftStore, draftFrontmatter, draftPatch, type LocalDraft } from "./drafts.js";
 import { CompileClient, takeCompileClient } from "../compile/client.js";
 import type { CompileResult, WriterDiagnostic } from "../compile/protocol.js";
 import { loadStyles } from "../compile/styles.js";
@@ -42,7 +42,7 @@ export type SessionSnapshot = RecordSessionSnapshot;
 
 export interface RecordView {
   readonly path: string;
-  readonly snapshot: SessionSnapshot;
+  readonly snapshot: Pick<SessionSnapshot, "body" | "frontmatter" | "record" | "state" | "dirty" | "remote" | "problem">;
   readonly localSaved?: boolean;
 }
 
@@ -111,20 +111,25 @@ export class ManuscriptWorkspace {
   private bindings: readonly ManuscriptBinding[] = [];
   private readonly drafts: DraftStore;
   private readonly deviceDrafts = new Map<string, LocalDraft>();
-  private readonly stagedSettings = new Map<string, JsonObject>();
+  private readonly stagedSettings = new Map<string, Partial<JsonObject>>();
   private readonly assetBytes = new Map<string, Uint8Array>();
   /** Object URLs of images shown in the editor, revoked when the manuscript closes. */
   private readonly imageUrls = new Map<string, string>();
   private readonly assetJobs = new Map<string, Promise<void>>();
   private readonly assetAttempts = new Map<string, number>();
   private readonly retryTimers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly leases = new Map<string, { lease: RecordLease; unsubscribe: () => void }>();
+  private readonly leases = new Map<string, { lease: RecordLease; unsubscribe: () => void; flushing: number }>();
+  private activeChapter: string | undefined;
+  private requestedChapter: string | undefined;
+  private readonly readSlot = limitConcurrency(4);
+  private readonly reading = new Map<string, Promise<boolean>>();
   private readonly opening = new Map<string, Promise<boolean>>();
   private readonly assemblyRecords = new Map<string, WriterRecord>();
   /** One intent per unconfirmed comment (by its content): a retry after a lost reply re-sends it, so it lands once. */
   private readonly commentIntents = new Map<string, string>();
   private readonly translations = new Map<string, { body: string; translated: ReturnType<typeof translateRecord> }>();
   private orderInputs?: Pick<WorkspaceSnapshot, "records" | "recordIndex" | "annotationPaths">;
+  private missingChapter: string | undefined;
   private lastOrder: readonly string[] = [];
   private lastChapters: readonly (string | null)[] = [];
   private lastDependencyDiagnostics: readonly WriterDiagnostic[] = [];
@@ -343,13 +348,13 @@ export class ManuscriptWorkspace {
       // Recheck after the awaits: the user may have added a dependency meanwhile.
       if (this.previewNeedsIndex()) {
         await this.metadata(false);
-        if (this.opening.size > 0) {
+        if (this.reading.size > 0 || this.opening.size > 0) {
           // Let chapter opens already in flight join the first typeset. A slow
           // chapter can still arrive after the first preview.
           let timer: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([
-              Promise.all(this.opening.values()),
+              Promise.all([...this.reading.values(), ...this.opening.values()]),
               new Promise<void>((resolve) => { timer = setTimeout(resolve, INITIAL_EMBED_GRACE_MS); }),
             ]);
           } finally { clearTimeout(timer); }
@@ -447,7 +452,11 @@ export class ManuscriptWorkspace {
   }
 
   private refreshEmbedRecords(): void {
-    for (const [path, { lease }] of this.leases) this.onSession(path, lease.session.getSnapshot());
+    for (const [path, view] of this.current.records) {
+      const held = this.leases.get(path);
+      if (held) this.onSession(path, held.lease.session.getSnapshot());
+      else this.onRead(view.snapshot.record);
+    }
   }
 
   private sendCollection(): void {
@@ -494,6 +503,83 @@ export class ManuscriptWorkspace {
     }
   }
 
+  isEditing(path: string): boolean { return this.leases.has(path); }
+
+  async activateChapter(path: string): Promise<boolean> {
+    this.requestedChapter = path;
+    const opened = this.leases.has(path) || await this.open(path);
+    if (this.requestedChapter !== path || this.disposed) {
+      this.releaseIdle(path);
+      return false;
+    }
+    if (opened) {
+      const previous = this.activeChapter;
+      this.activeChapter = path;
+      if (previous && previous !== path) this.releaseIdle(previous);
+    }
+    return opened;
+  }
+
+  private releaseIdle(path: string): void {
+    const held = this.leases.get(path);
+    if (!held || path === this.main || path === this.activeChapter || path === this.requestedChapter || this.disposed
+      || this.current.recoveredDrafts.has(path) || this.stagedSettings.has(path) || held.flushing) return;
+    const snapshot = held.lease.session.getSnapshot();
+    if (snapshot.dirty || snapshot.state !== "saved") return;
+    this.leases.delete(path);
+    held.unsubscribe();
+    held.lease.release();
+  }
+
+  private loadChapter(path: string): Promise<boolean> {
+    if (this.leases.has(path)) return Promise.resolve(true);
+    if (path === this.main || this.activeChapter === path) return this.open(path);
+    const existing = this.reading.get(path);
+    if (existing) return existing;
+    if (this.current.records.has(path)) return Promise.resolve(true);
+    if (this.drafts.read(path)) return this.open(path);
+    const current = () => !this.disposed && this.reading.get(path) === job && !this.leases.has(path);
+    const job: Promise<boolean> = this.readSlot(async () => {
+      // Defer until the job has been registered, including when a mock throws.
+      await Promise.resolve();
+      if (!current()) return false;
+      try {
+        const record = await this.backend.records.read(path);
+        if (!current()) return false;
+        this.clearRecordProblem(path);
+        this.onRead(record);
+        return true;
+      } catch (error) {
+        if (current()) this.recordFailed(path, error);
+        return false;
+      }
+    }).finally(() => { if (this.reading.get(path) === job) this.reading.delete(path); });
+    this.reading.set(path, job);
+    return job;
+  }
+
+  private onRead(record: NativeRecord): void {
+    this.publishRecord(record.path, { record, body: record.body ?? "", frontmatter: record.frontmatter,
+      state: record.state.state === "confirmed" ? "saved" : "saved_on_device", dirty: false, problem: null, remote: null }, false);
+  }
+
+  /** Invalidate before reading so an export cannot use a superseded chapter. */
+  private refreshReads(changes: readonly string[]): void {
+    const paths = changes.length ? changes : [...new Set([...this.current.records.keys(), ...this.reading.keys(), ...this.current.recordProblems.keys()])];
+    const changed = paths.filter(path => !this.leases.has(path) &&
+      (this.current.records.has(path) || this.reading.has(path) || this.current.recordProblems.has(path)));
+    if (!changed.length) return;
+    const records = new Map(this.current.records);
+    for (const path of changed) {
+      records.delete(path);
+      this.reading.delete(path);
+      this.assemblyRecords.delete(path);
+    }
+    this.update({ records });
+    if (this.previewInitialized) this.compile.send({ type: "records", upsert: [], remove: changed });
+    for (const path of changed) void this.loadChapter(path);
+  }
+
   /** Opens (once) and follows the session for a record. */
   private open(path: string): Promise<boolean> {
     if (this.leases.has(path)) return Promise.resolve(true);
@@ -523,27 +609,42 @@ export class ManuscriptWorkspace {
         }
       }
       const unsubscribe = session.subscribe(() => this.onSession(path, session.getSnapshot()));
-      this.leases.set(path, { lease: opened.value, unsubscribe });
-      if (this.current.recordProblems.has(path)) {
-        const recordProblems = new Map(this.current.recordProblems);
-        recordProblems.delete(path);
-        this.update({ recordProblems });
+      this.reading.delete(path);
+      this.leases.set(path, { lease: opened.value, unsubscribe, flushing: 0 });
+      this.clearRecordProblem(path);
+      const raw = session.getSnapshot();
+      const prior = this.current.records.get(path)?.snapshot;
+      // Acquiring a lease for content already displayed need not invalidate
+      // the entire manuscript's outline, statistics and search inputs.
+      if (recovered || raw.state !== "saved" || prior?.state !== "saved" || raw.dirty ||
+        prior.record.id !== raw.record.id || prior.record.revision !== raw.record.revision || prior.body !== raw.body) {
+        this.onSession(path, raw);
       }
-      this.onSession(path, session.getSnapshot());
       return true;
     } catch (error) {
-      const message = error instanceof UserFacingError ? error.message : recordProblem(isMdbaseError(error) ? error : { code: "internal" });
-      this.update({ recordProblems: new Map(this.current.recordProblems).set(path, message), ...(path === this.main ? { problem: message } : {}) });
+      this.recordFailed(path, error);
       return false;
     }
   }
 
+  private clearRecordProblem(path: string): void {
+    if (!this.current.recordProblems.has(path)) return;
+    const recordProblems = new Map(this.current.recordProblems);
+    recordProblems.delete(path);
+    this.update({ recordProblems });
+  }
+
+  private recordFailed(path: string, error: unknown): void {
+    const message = error instanceof UserFacingError ? error.message : recordProblem(isMdbaseError(error) ? error : { code: "internal" });
+    this.update({ recordProblems: new Map(this.current.recordProblems).set(path, message), ...(path === this.main ? { problem: message } : {}) });
+  }
+
   async retryRecords(): Promise<void> {
-    await mapConcurrent([...this.current.recordProblems.keys()], 4, (path) => this.open(path));
+    await mapConcurrent([...this.current.recordProblems.keys()], 4, (path) => this.loadChapter(path));
   }
 
   /** Project once before a session body enters either the compile worker or an export. */
-  private assemblyRecord(path: string, snapshot: SessionSnapshot, annotationFields: Readonly<Record<string, string>> | null | undefined): WriterRecord {
+  private assemblyRecord(path: string, snapshot: RecordView["snapshot"], annotationFields: Readonly<Record<string, string>> | null | undefined): WriterRecord {
     const record = { path, body: snapshot.body, frontmatter: snapshot.frontmatter };
     const quotation = Boolean(annotationFields?.["source"]) || snapshot.record.types.includes(ANNOTATION_TYPE) || isAnnotation(record, this.current.annotationPaths);
     // A backend without schema information can classify other embeds only after discovery.
@@ -554,7 +655,14 @@ export class ManuscriptWorkspace {
 
   private onSession(path: string, raw: SessionSnapshot): void {
     if (this.disposed) return;
-    const localSaved = this.persistDraft(path, raw);
+    this.publishRecord(path, raw, this.persistDraft(path, raw));
+    // Let an in-flight flush deliver its receipt before releasing the adapter.
+    if (path !== this.main && path !== this.activeChapter && raw.state === "saved") {
+      setTimeout(() => this.releaseIdle(path), 0);
+    }
+  }
+
+  private publishRecord(path: string, raw: RecordView["snapshot"], localSaved: boolean): void {
     const annotationFields = this.backend.annotationFields?.(path, raw.record.types, raw.frontmatter);
     const annotation = raw.state !== "deleted" && annotationFields?.["source"] && !this.current.annotationPaths.has(path) ? { annotationPaths: new Set([...this.current.annotationPaths, path]) } : {};
     const snapshot = { ...raw, frontmatter: manuscriptFrontmatter(raw.frontmatter, { ...annotationFields, ...this.fieldsFor(raw.record.types) }) };
@@ -586,11 +694,11 @@ export class ManuscriptWorkspace {
   }
 
   private openEmbeds(path: string, body: string): void {
-    if (!body.includes("![[")) return;
+    if (!body.includes("![[") && !body.includes("{{<")) return;
     const candidates = this.current.recordIndex;
     for (const embed of this.translated(path, body).includes) {
       const target = resolveLinkTarget(embed.target, path, candidates);
-      if (target && !this.current.recordProblems.has(target)) void this.open(target);
+      if (target && !this.current.recordProblems.has(target)) void this.loadChapter(target);
     }
   }
 
@@ -605,6 +713,7 @@ export class ManuscriptWorkspace {
   readingOrder(): readonly string[] {
     const { records, recordIndex, annotationPaths } = this.current;
     if (this.orderInputs?.records === records && this.orderInputs.recordIndex === recordIndex && this.orderInputs.annotationPaths === annotationPaths) return this.lastOrder;
+    this.missingChapter = undefined;
     const order: string[] = [];
     const seen = new Set<string>();
     const candidates = this.current.recordIndex;
@@ -614,16 +723,24 @@ export class ManuscriptWorkspace {
       const view = this.current.records.get(path);
       if (path !== this.main && this.isQuotation(path)) return;
       order.push(path);
-      if (!view || !view.snapshot.body.includes("![[")) return;
+      if (!view || view.snapshot.state === "deleted") this.missingChapter ??= path;
+      if (!view || (!view.snapshot.body.includes("![[") && !view.snapshot.body.includes("{{<"))) return;
       for (const embed of this.translated(path, view.snapshot.body).includes) {
         const target = resolveLinkTarget(embed.target, path, candidates);
         if (target) visit(target);
+        else this.missingChapter ??= embed.target;
       }
     };
     visit(this.main);
     this.orderInputs = { records, recordIndex, annotationPaths };
     if (order.length !== this.lastOrder.length || order.some((path, index) => path !== this.lastOrder[index])) this.lastOrder = order;
     return this.lastOrder;
+  }
+
+  /** Includes unresolved embeds and nested chapters still waiting for their text. */
+  firstUnavailableChapter(): string | undefined {
+    this.readingOrder();
+    return this.missingChapter;
   }
 
   private persistDraft(path: string, raw: SessionSnapshot): boolean {
@@ -636,7 +753,7 @@ export class ManuscriptWorkspace {
       const base = onDevice ?? this.drafts.read(path);
       const previousRecord = prior?.record ?? raw.record;
       const draft: LocalDraft = {
-        version: 1, body: raw.body, frontmatter: { ...raw.frontmatter, ...staged },
+        version: 1, body: raw.body, frontmatter: draftFrontmatter(raw.frontmatter, staged),
         baseBody: base?.baseBody ?? previousRecord.body ?? "", baseFrontmatter: base?.baseFrontmatter ?? previousRecord.frontmatter,
         revision: base?.revision ?? previousRecord.revision, updated: new Date().toISOString(),
       };
@@ -663,7 +780,7 @@ export class ManuscriptWorkspace {
     if (onDevice && !raw.dirty && raw.state !== "saved") return this.storeDraft(path, onDevice);
     if (staged || raw.dirty || raw.state === "conflict" || raw.state === "error" || raw.state === "deleted" && raw.body !== raw.record.body) {
       const draft: LocalDraft = {
-        version: 1, body: raw.body, frontmatter: { ...raw.frontmatter, ...staged },
+        version: 1, body: raw.body, frontmatter: draftFrontmatter(raw.frontmatter, staged),
         baseBody: onDevice?.baseBody ?? raw.record.body ?? "", baseFrontmatter: onDevice?.baseFrontmatter ?? raw.record.frontmatter,
         revision: onDevice?.revision ?? raw.record.revision, updated: new Date().toISOString(),
       };
@@ -692,7 +809,7 @@ export class ManuscriptWorkspace {
       result = { ...result, labels, references };
     }
     this.update({ result, compiling: false, ...(result.artifact ? { artifact: result.artifact, artifactRevision: result.revision } : {}) });
-    for (const path of result.unloaded) if (!this.current.recordProblems.has(path)) void this.open(path);
+    for (const path of result.unloaded) if (!this.current.recordProblems.has(path)) void this.loadChapter(path);
     const wanted = result.neededAssets.filter((a) => !this.requestedAssets.has(a));
     if (wanted.length) void this.loadAssets(wanted);
   }
@@ -789,6 +906,7 @@ export class ManuscriptWorkspace {
 
   private onCollectionChange(delta: CollectionDelta): void {
     if (delta.problem) { this.update({ indexLoad: { phase: "failed", problem: delta.problem } }); return; }
+    if (delta.reset || delta.paths.length) this.refreshReads(delta.paths);
     if (delta.reset) {
       // Native resets also carry content changes with unchanged membership.
       // Keep unrelated save echoes from reloading expanded quotation bodies.
@@ -818,6 +936,7 @@ export class ManuscriptWorkspace {
       if (assets.length) void this.loadAssets(assets);
       return;
     }
+    this.refreshReads(paths);
     if (!paths.length) {
       this.update({ annotationVersion: this.current.annotationVersion + 1 });
       void this.refreshCollection();
@@ -918,8 +1037,8 @@ export class ManuscriptWorkspace {
     const recordPaths = [...this.current.recordPaths, path];
     this.update({ recordPaths });
     this.compile.send({ type: "collection", recordPaths, filePaths: this.current.filePaths });
-    // Its session opens now, rather than once the manuscript has been typeset with the embed.
-    const opened = this.open(path);
+    // Make the new chapter available before the preview has typeset its embed.
+    const opened = this.loadChapter(path);
     const body = this.current.records.get(this.main)?.snapshot.body ?? "";
     this.setBody(this.main, appendEmbed(body, path.replace(/\.md$/i, ""), this.isChapter));
     await opened;
@@ -930,13 +1049,15 @@ export class ManuscriptWorkspace {
    * Gives a chapter a new title: in its frontmatter when it has one there,
    * otherwise in the heading that opens it (what the outline shows).
    */
-  renameChapter(path: string, title: string): Result<void> {
+  async renameChapter(path: string, title: string): Promise<Result<void>> {
     const name = title.trim();
     if (!name) return fail(t`A chapter needs a title.`);
+    if (!await this.open(path)) return fail(this.current.recordProblems.get(path) ?? t`The chapter is not open.`);
     const view = this.current.records.get(path);
     if (!view || view.snapshot.state === "deleted") return fail(t`The chapter is not open.`);
     if (typeof view.snapshot.frontmatter["title"] === "string") {
       this.patchFrontmatter(path, { title: name });
+      this.releaseIdle(path);
       return ok(undefined);
     }
     const body = view.snapshot.body;
@@ -945,6 +1066,7 @@ export class ManuscriptWorkspace {
       const line = `${heading[1]}${name}${heading[3] ?? ""}`;
       this.setBody(path, `${body.slice(0, heading.index)}${line}${body.slice(heading.index + heading[0].length)}`);
     } else this.setBody(path, `# ${name}\n\n${body}`);
+    this.releaseIdle(path);
     return ok(undefined);
   }
 
@@ -1002,7 +1124,7 @@ export class ManuscriptWorkspace {
   }
 
   /** Focused setting drafts are backed up immediately, without typesetting half-parsed fields. */
-  stageFrontmatter(path: string, patch: JsonObject): void {
+  stageFrontmatter(path: string, patch: Partial<JsonObject>): void {
     if (this.current.recoveredDrafts.has(path)) return;
     const raw = this.leases.get(path)?.lease.session.getSnapshot();
     if (!raw || raw.state === "deleted") return;
@@ -1017,7 +1139,7 @@ export class ManuscriptWorkspace {
     this.persistDraft(path, raw);
   }
 
-  patchFrontmatter(path: string, patch: JsonObject): void {
+  patchFrontmatter(path: string, patch: Partial<JsonObject>): void {
     if (this.current.recoveredDrafts.has(path)) return;
     const session = this.leases.get(path)?.lease.session;
     if (!session || session.getSnapshot().state === "deleted") return;
@@ -1077,11 +1199,17 @@ export class ManuscriptWorkspace {
    * accepted. Refuses, leaving it open, when its text is no longer there.
    */
   async acceptSuggestion(record: string, suggestion: CommentRecord): Promise<Result<CommentRecord>> {
+    if (!suggestion.target || !suggestion.suggestion) return fail(t`That chapter is not open.`);
+    if (!await this.open(record)) return fail(this.current.recordProblems.get(record) ?? t`That chapter is not open.`);
     const body = this.current.records.get(record)?.snapshot.body;
-    if (body === undefined || !suggestion.target || !suggestion.suggestion) return fail(t`That chapter is not open.`);
+    if (body === undefined) return fail(t`That chapter is not open.`);
     const next = applySuggestion(body, suggestion.target, suggestion.suggestion.replacement);
-    if (next === null) return fail(t`The suggested text is no longer in the chapter; edit it by hand, then resolve the suggestion.`);
+    if (next === null) {
+      this.releaseIdle(record);
+      return fail(t`The suggested text is no longer in the chapter; edit it by hand, then resolve the suggestion.`);
+    }
     this.setBody(record, next);
+    this.releaseIdle(record);
     return this.changeComment(suggestion, { kind: "resolve", outcome: "accepted" });
   }
 
@@ -1096,12 +1224,15 @@ export class ManuscriptWorkspace {
   async retrySave(path?: string): Promise<Result<void>> {
     this.commitSettings();
     const problems: string[] = [];
-    await Promise.all([...this.leases].filter(([at]) => !path || at === path).map(async ([at, { lease }]) => {
+    await Promise.all([...this.leases].filter(([at]) => !path || at === path).map(async ([at, held]) => {
+      const { lease } = held;
+      held.flushing++;
       try {
         if (lease.session.getSnapshot().state === "deleted") { problems.push(t`${at}: this chapter was deleted; download the local draft before leaving.`); return; }
         const out = await lease.session.flush({ timeoutMs: 15_000 });
         if (!out.ok) problems.push(`${at}: ${recordProblem(out.problem)}`);
       } catch { problems.push(`${at}: ${recordProblem({ code: "internal" })}`); }
+      finally { held.flushing--; this.releaseIdle(at); }
     }));
     if (this.current.recoveredDrafts.size) problems.push(t`Review the recovered local drafts before leaving.`);
     return problems.length ? fail(problems.join("\n")) : ok(undefined);
@@ -1122,6 +1253,7 @@ export class ManuscriptWorkspace {
     this.deviceDrafts.delete(path);
     this.drafts.remove(path);
     this.clearRecoveredDraft(path);
+    this.releaseIdle(path);
   }
 
   private clearRecoveredDraft(path: string): void {
@@ -1197,6 +1329,8 @@ export class ManuscriptWorkspace {
       const records = assembly.unloaded.filter((path) => !attemptedRecords.has(path));
       const assets = assembly.assets.filter((path) => !attemptedAssets.has(path));
       if (!records.length && !assets.length) {
+        const missing = this.firstUnavailableChapter();
+        if (missing) throw new UserFacingError(t`Export stopped because a chapter could not be loaded: ${missing}`);
         const problems = [...new Set([
           ...(snap.annotationsLoad.phase === "failed" ? [t`Annotation discovery unavailable: ${(snap.annotationsLoad.problem ?? "").replace(/[.。]$/, "")}. Quotation metadata may be incomplete.`] : []),
           ...assembly.diagnostics.map((diagnostic) => `${diagnostic.record}: ${diagnosticMessage(diagnostic.message, diagnostic.copy)}`),
@@ -1209,7 +1343,7 @@ export class ManuscriptWorkspace {
       for (const path of records) attemptedRecords.add(path);
       for (const path of assets) attemptedAssets.add(path);
       await Promise.all([
-        mapConcurrent(records, 4, (path) => this.open(path)),
+        mapConcurrent(records, 4, (path) => this.loadChapter(path)),
         this.loadAssets(assets),
       ]);
     }

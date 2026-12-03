@@ -202,10 +202,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   }, [snap.records, reportError]);
   // Most typesets finish between keystrokes; saying so each time only flickers.
   const slowCompile = useSustained(snap.compiling, 600);
-  const [active, setActive] = useState(workspace.main);
+  const [selection, setSelection] = useState({ path: workspace.main, opening: false });
+  const active = selection.path;
+  const navigation = useRef(0);
   const openedChapter = useRef(false);
-  /** The chapter the manuscript opened on while its text was still arriving. */
-  const [awaitedChapter, setAwaitedChapter] = useState<string | null>(null);
   const [pane, setPane] = useState<Pane>("write");
   const [layout, setLayoutState] = useState<Layout>(loadLayout);
   const lower = useOverlay<HTMLDivElement>(layout.lowerTab !== null);
@@ -336,7 +336,37 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const order = workspace.readingOrder();
   const citationNavRef = useRef({ order, snap, cursor, active });
   useLayoutEffect(() => { citationNavRef.current = { order, snap, cursor, active }; }, [order, snap, cursor, active]);
-  const activeView = snap.records.get(active);
+  const activeView = selection.opening ? undefined : snap.records.get(active);
+  const editorReadOnly = !activeView || activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active);
+  // Leaving a workspace drops its pending navigation, including the first
+  // chapter it was opening, so the next mount must be free to open it again.
+  useLayoutEffect(() => () => { navigation.current++; openedChapter.current = false; }, [workspace]);
+  const setActive = useCallback((path: string) => {
+    const request = ++navigation.current;
+    if (workspace.isEditing(path)) {
+      void workspace.activateChapter(path);
+      setSelection(previous => previous.path === path && !previous.opening ? previous : { path, opening: false });
+      return;
+    }
+    // A quick acquisition can switch editors in one commit. Surface a slow
+    // acquisition without leaving the outline selection stuck on the old row.
+    const timer = setTimeout(() => {
+      if (navigation.current === request) setSelection({ path, opening: true });
+    }, 120);
+    void workspace.activateChapter(path).then(opened => {
+      clearTimeout(timer);
+      if (navigation.current !== request) return;
+      // Install the editor in the same turn that releases the previous lease.
+      if (opened) flushSync(() => setSelection({ path, opening: false }));
+      else {
+        const problem = `${path} (${workspace.getSnapshot().recordProblems.get(path)})`;
+        setNotice({ tone: "problem", text: translate`Chapter could not be loaded: ${problem}` });
+        motionLayout.current.active = workspace.main;
+        void workspace.activateChapter(workspace.main);
+        setSelection({ path: workspace.main, opening: false });
+      }
+    });
+  }, [workspace]);
   useLayoutEffect(() => {
     if (snap.phase !== "ready" || snap.indexLoad.phase === "loading" || openedChapter.current) return;
     openedChapter.current = true;
@@ -347,24 +377,11 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     // A chapter the manuscript lists is opening or open unless it has a problem.
     // The index that names it can arrive just before its text does: go to it
     // now, and the editor says "Opening…" until the text is here.
-    setAwaitedChapter(snap.records.has(initialChapter) ? null : initialChapter);
     motionLayout.current.active = initialChapter;
+    // Say "Opening…" rather than paint the manuscript's own text first.
+    if (!workspace.isEditing(initialChapter)) setSelection({ path: initialChapter, opening: true });
     setActive(initialChapter);
-  }, [workspace, snap.phase, snap.indexLoad.phase]);
-  useLayoutEffect(() => {
-    if (!awaitedChapter) return;
-    if (active !== awaitedChapter || snap.records.has(awaitedChapter)) {
-      setAwaitedChapter(null);
-      return;
-    }
-    const reason = snap.recordProblems.get(awaitedChapter);
-    if (reason === undefined) return;
-    const problem = `${awaitedChapter} (${reason})`;
-    setNotice({ tone: "problem", text: translate`Chapter could not be loaded: ${problem}` });
-    setAwaitedChapter(null);
-    motionLayout.current.active = workspace.main;
-    setActive(workspace.main);
-  }, [workspace, active, awaitedChapter, snap.records, snap.recordProblems]);
+  }, [workspace, snap.phase, snap.indexLoad.phase, setActive]);
   useLayoutEffect(() => {
     if (narrow && pane === "write") editor.current?.focus();
   }, [pane, narrow]);
@@ -398,6 +415,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
 
   // Counts and lookups over every record's text trail typing slightly (deferred).
   const records = useDeferredValue(snap.records);
+  const incomplete = Boolean(workspace.firstUnavailableChapter()) || order.some(path => !records.has(path));
   const [statsCache] = useState(() => new ManuscriptStats());
   const stats = useMemo(() => statsCache.derive(order, records, snap.library), [statsCache, records, snap.library, order]);
   const libraryByKey = useMemo(() => new Map(snap.library.map(entry => [entry.key, entry])), [snap.library]);
@@ -476,7 +494,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const states = [...snap.records.values()].map((r) => r.snapshot.state);
   if (snap.pendingSettings) states.push("unsaved");
   const overall = states.find((s) => STATE_TONE[s] === "attention") ?? states.find((s) => s === "saved_on_device") ?? states.find((s) => STATE_TONE[s] !== "saved") ?? "saved";
-  const connection = useContext(ConnectionNoticeContext);
+  const collectionNotice = useContext(ConnectionNoticeContext);
+  const confirmed = overall === "saved" && snap.records.size > 0 && !snap.draftProblem && !snap.recoveredDrafts.size
+    && [...snap.records.values()].every(({ snapshot }) => !snapshot.dirty && snapshot.record.state.state === "confirmed");
+  const connection = collectionNotice === "retained_rejection" ? (confirmed ? null : "sync_delayed") : collectionNotice;
   const locallySaved = !snap.pendingSettings && !snap.draftProblem && [...snap.records.values()].every(record => !record.snapshot.dirty || record.localSaved);
   const saveNotice = workspaceSaveNotice(overall, snap.recoveredDrafts.size > 0, connection, locallySaved);
   const writeTone = workspaceSaveNotice(overall, snap.recoveredDrafts.size > 0, null, locallySaved).tone;
@@ -527,7 +548,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     else {
       setActive(record);
     }
-  }, [setLayout]);
+  }, [setLayout, setActive]);
   const selectThread = useCallback((p: PlacedThread) => {
     setActiveComment(p.thread.root.path);
     if (p.at && p.at !== "whole") jump(p.record, p.at.from);
@@ -551,10 +572,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     revealRequest.current = null;
     setActive(path);
     setPane("write");
-  }, []);
+  }, [setActive]);
   const moveChapter = useCallback((from: number, to: number) => workspace.moveChapter(from, to), [workspace]);
   const addChapter = useCallback(async (title: string, intent: string) => signalFailure(await workspace.addChapter(title, intent)), [workspace]);
-  const renameChapter = useCallback((path: string, title: string) => signalFailure(workspace.renameChapter(path, title)), [workspace]);
+  const renameChapter = useCallback(async (path: string, title: string) => signalFailure(await workspace.renameChapter(path, title)), [workspace]);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const retryPreview = useCallback(() => { void workspace.retryPreview(); }, [workspace]);
   const closeWritingDialog = useCallback((close: () => void) => {
@@ -733,7 +754,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isQuotation reads the annotations the snapshot holds
-  }, [active, recordSet, records, byRecord, snap.library, libraryByKey, snap.annotationPaths]);
+  }, [active, recordSet, records, byRecord, snap.library, libraryByKey, snap.annotationPaths, setActive]);
   const insertSource = useCallback((text: string) => {
     setPane("write");
     const at = editor.current?.selection();
@@ -1026,7 +1047,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       unavailable={snap.libraryLoad.phase === "failed"}
       notSetUp={workspace.setupStatus?.sources === false}
       annotationsNotSetUp={workspace.setupStatus?.annotations === false}
-      canInsert={Boolean(activeView && activeView.snapshot.state !== "deleted" && !snap.recoveredDrafts.has(active))}
+      canInsert={!editorReadOnly}
       onInsert={insertSource}
       onStepCitation={stepCitation}
       sitesFor={sitesFor}
@@ -1039,6 +1060,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const panelFor = (tab: SidebarTab) =>
     tab === "sources" ? sourcesPanel : (
           tab === "outline" ? (
+          <>
+          {incomplete && <p className="muted small" role="status"><Trans>Search results and word counts are incomplete until all chapters load.</Trans></p>}
           <ManuscriptSearch
             savedQuery={searchQuery}
             order={order}
@@ -1064,6 +1087,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
               commentOffsets={commentOffsets}
             />
           </ManuscriptSearch>
+          </>
       ) : workspace.setupStatus?.comments === false ? (
         <p className="muted pad"><Trans>Comments are not set up in this collection.</Trans></p>
       ) : (
@@ -1186,7 +1210,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
               : <span className={`mdbase-save-notice is-${saveNotice.tone}`} aria-live="polite">{saveLabel}</span>}
             {(connection === "sync_delayed" || connection === "outcome_unknown") && <button type="button" className="sync-status link small" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button>}
             <span className="bar-words" title={icuPlural(order.length, { one: "In # chapter; citations, code and math are not counted", other: "In # chapters; citations, code and math are not counted" })}>
-              {countLabel(stats.words, "word")}
+              {incomplete ? "…" : countLabel(stats.words, "word")}
             </span>
           </div>
           <ProblemsButton
@@ -1218,7 +1242,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
               })}
             </div>
           </div>
-          <InsertMenu open={insertOpen} setOpen={setInsertOpen} commands={inserts} disabled={!activeView || activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active)} />
+          <InsertMenu open={insertOpen} setOpen={setInsertOpen} commands={inserts} disabled={editorReadOnly} />
           <button type="button" className="mdbase-button keyboard-only" aria-label={translate`Settings`} aria-pressed={settingsOpen} onClick={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))} title={translate`Title, authors, abstract, citation style, layout and language (${shortcutLabel("mod+,")})`}>
             <GearIcon />
             <span className="button-label"><Trans>Settings</Trans></span>
@@ -1321,9 +1345,11 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         {activeView?.snapshot.state === "deleted" && <div className="banner" role="alert"><span><Trans>This chapter was deleted elsewhere. Your local text is still available here.</Trans></span><button type="button" className="mdbase-button" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button></div>}
         {activeView?.snapshot.state === "error" && activeView.snapshot.problem && (
           <div className="banner" role="alert">
-            <span>{translate`Not saved: ${recordProblem(activeView.snapshot.problem)}. Your text is kept here.`}</span>
+            <span>{translate`Not saved: ${recordProblem(activeView.snapshot.problem)} Your text is kept here.`}</span>
             {problemDetails(activeView.snapshot.problem) && <TechnicalDetails details={problemDetails(activeView.snapshot.problem)} />}
-            <button type="button" className="mdbase-button" onClick={() => void workspace.retrySave(active).then(signalResult)}><Trans>Retry save</Trans></button>
+            {activeView.snapshot.problem.code === "invalid_record"
+              ? active === workspace.main && <button type="button" className="mdbase-button" onClick={() => setSettingsOpen(true)}><Trans>Manuscript settings</Trans></button>
+              : <button type="button" className="mdbase-button" onClick={() => void workspace.retrySave(active).then(signalResult)}><Trans>Retry save</Trans></button>}
             <button type="button" className="mdbase-button" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button>
           </div>
         )}
@@ -1335,7 +1361,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             onPosition={savePosition}
             path={active}
             text={activeView.snapshot.body}
-            readOnly={activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active)}
+            readOnly={editorReadOnly}
             livePreview={layout.livePreview}
             {...(workspace.canStoreFiles ? { onImageFiles: (files: readonly File[]) => void addFigures(files) } : {})}
             diagnostics={byRecord.get(active) ?? NO_DIAGNOSTICS}

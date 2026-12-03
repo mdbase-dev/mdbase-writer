@@ -36,6 +36,6 @@ export function peopleFromDirectory({ account, me, people }: Pick<PeopleDirector
 }
 
 /** Contract fields under a collection type's own names (unmapped fields keep theirs). */
-export function toLocal(fields: JsonObject, mapping: Readonly<Record<string, string>>): JsonObject {
+export function toLocal(fields: Partial<JsonObject>, mapping: Readonly<Record<string, string>>): Partial<JsonObject> {
   return Object.fromEntries(Object.entries(fields).map(([k, v]) => [mapping[k] ?? k, v]));
 }

@@ -375,6 +375,7 @@ msgstr "Аффилиация автора {0}"
 msgid "Author {0} name"
 msgstr "Имя автора {0}"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Authors"
 msgstr "Авторы"
@@ -391,6 +392,7 @@ msgstr "К списку рукописей"
 msgid "backup unsaved recovery"
 msgstr "резервная копия несохранённое восстановление"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Bibliography files"
 msgstr "Файлы библиографии"
@@ -468,6 +470,14 @@ msgid "Check again"
 msgstr "Проверить ещё раз"
 
 #: src/backend/index-problem.ts
+msgid "Check the record’s fields."
+msgstr "Проверьте поля записи."
+
+#: src/backend/index-problem.ts
+msgid "Check the value of “{field}”."
+msgstr "Проверьте значение поля «{field}»."
+
+#: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "Проверьте подключение к интернету и попробуйте снова."
 
@@ -513,6 +523,7 @@ msgstr "Выбрать формат экспорта"
 msgid "Citation"
 msgstr "Ссылка на источник"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Citation style"
@@ -907,6 +918,10 @@ msgstr "Экспорт проекта Quarto (ZIP)"
 msgid "Export Quarto project with a file per chapter (zip)"
 msgstr "Экспорт проекта Quarto с отдельным файлом для каждой главы (ZIP)"
 
+#: src/workspace/workspace.ts
+msgid "Export stopped because a chapter could not be loaded: {missing}"
+msgstr "Экспорт остановлен, поскольку не удалось загрузить главу: {missing}"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
 msgstr "Экспорт в Word (DOCX)"
@@ -1235,10 +1250,12 @@ msgstr "Сочетания клавиш вне текстовых полей"
 msgid "Label"
 msgstr "Метка"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Language"
 msgstr "Язык"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 #: src/ui/WorkspaceView.tsx
@@ -1573,8 +1590,8 @@ msgstr "Сохранить не удалось"
 
 #. placeholder {0}: recordProblem(activeView.snapshot.problem)
 #: src/ui/WorkspaceView.tsx
-msgid "Not saved: {0}. Your text is kept here."
-msgstr "Не сохранено: {0}. Ваш текст остаётся здесь."
+msgid "Not saved: {0} Your text is kept here."
+msgstr "Не сохранено: {0} Ваш текст остаётся здесь."
 
 #: src/ui/WorkspaceView.tsx
 msgid "note"
@@ -1617,6 +1634,7 @@ msgstr "По запросу «{0}» ничего не найдено."
 msgid "Nothing matches “{query}”."
 msgstr "По запросу «{query}» ничего не найдено."
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Number sections"
 msgstr "Нумеровать разделы"
@@ -2085,6 +2103,10 @@ msgid "Search outline"
 msgstr "Поиск по структуре"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Search results and word counts are incomplete until all chapters load."
+msgstr "Пока не загружены все главы, результаты поиска и подсчёт слов неполны."
+
+#: src/ui/WorkspaceView.tsx
 msgid "Search the manuscript"
 msgstr "Искать в рукописи"
 
@@ -2360,6 +2382,7 @@ msgstr "Системная"
 msgid "Table"
 msgstr "Таблица"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Table of contents"
 msgstr "Оглавление"
@@ -2607,6 +2630,7 @@ msgstr "Не удалось открыть эту рукопись"
 msgid "Tip"
 msgstr "Совет"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Title"

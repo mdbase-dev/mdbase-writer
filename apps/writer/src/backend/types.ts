@@ -1,5 +1,5 @@
 // Writer domain operations over the public SDK.
-import type { JsonObject, RecordSession as SdkRecordSession, RecordOpenOptions as SdkRecordOpenOptions } from "@mdbase-dev/sdk";
+import type { JsonObject, RecordView as SdkRecordView, RecordSession as SdkRecordSession, RecordOpenOptions as SdkRecordOpenOptions } from "@mdbase-dev/sdk";
 export type { RecordSessionSnapshot } from "@mdbase-dev/sdk";
 import type { CslItem, StyleId, TemplateName } from "@mdbase-writer/core";
 import type { SourceAnnotation } from "@mdbase-writer/core/annotations";
@@ -113,7 +113,8 @@ export interface ImportedManuscript {
   readonly intent?: string;
 }
 
-export interface SessionProblem {
+type SdkProblem = NonNullable<ReturnType<SdkRecordSession["getSnapshot"]>["problem"]>;
+export interface SessionProblem extends Pick<SdkProblem, "details" | "issues"> {
   readonly reason?: string | undefined;
   readonly code: string;
   readonly message?: string;
@@ -133,6 +134,7 @@ export interface RecordLease {
 export type RecordOpenOptions = Pick<SdkRecordOpenOptions, "autosave" | "timeoutMs">;
 
 export interface WriterRecords {
+  read(path: string): Promise<SdkRecordView>;
   open(path: string, options?: RecordOpenOptions): Promise<{ readonly ok: true; readonly value: RecordLease } | { readonly ok: false; readonly problem: SessionProblem }>;
 }
 

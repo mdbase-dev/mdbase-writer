@@ -5,8 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Mdbase, MdbaseApplicationConnection, MdbaseClient } from "@mdbase-dev/sdk";
 import { ConnectLayout } from "@mdbase-dev/ui/screens";
 import { NextWriterRecords } from "../backend/next-records.js";
-import { useConnectionNotice } from "@mdbase-dev/ui/connection-notice";
-import { ConnectionNoticeContext } from "./connection-notice.js";
+import { ConnectionNoticeContext, useWriterConnectionNotice } from "./connection-notice.js";
 import { NativeWriterView } from "./NativeWriterView.js";
 import { WriterCollectionGate, WriterCollectionSwitcher } from "./writer-collections.js";
 
@@ -28,7 +27,7 @@ export interface SdkWriterRootProps {
  * gate hands over in phase `ready`, and never closes the entry. */
 export function SdkWriterRoot({ sdk, renderNative }: SdkWriterRootProps) {
   useLingui();
-  const notice = useConnectionNotice(sdk);
+  const notice = useWriterConnectionNotice(sdk);
   return <ConnectionNoticeContext.Provider value={notice}>
     <WriterCollectionGate mdbase={sdk}>
       {connection => <>

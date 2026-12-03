@@ -38,7 +38,8 @@ export function WriterCollectionGate({mdbase, children}: {mdbase: Mdbase; childr
  * where the bar belongs to the manuscript and leaving goes through its own save guard. */
 export function WriterCollectionSwitcher({mdbase}: {mdbase: Mdbase}) {
   useLingui();
-  const notice = useContext(ConnectionNoticeContext);
+  const collection = useContext(ConnectionNoticeContext);
+  const notice = collection === "retained_rejection" ? "sync_delayed" : collection;
   return <InTopbar>
     <CollectionSwitcher mdbase={mdbase} app={writerApp} variant="full" className="writer-collection-switcher" />
     {notice && <SaveNotice tone={connectionNoticeTone(notice)} label={connectionNoticeLabels[notice]} className="writer-connection-notice" />}

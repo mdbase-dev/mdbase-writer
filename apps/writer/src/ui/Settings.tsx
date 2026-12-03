@@ -85,11 +85,14 @@ export function Settings({
   }, [open]);
   if (!view || !present) return null;
   const fm = view.snapshot.frontmatter;
-  const patch = (p: JsonObject) => workspace.patchFrontmatter(workspace.main, p);
+  const patch = (p: Partial<JsonObject>) => workspace.patchFrontmatter(workspace.main, p);
   const str = (k: string) => (typeof fm[k] === "string" ? (fm[k] as string) : typeof fm[k] === "number" ? String(fm[k]) : "");
   const problemsFor = (field: MetaField) => problems.filter((d) => d.field === field);
-  const props = (field: MetaField) => ({ field, problems: problemsFor(field), focus,
-    onDraft: (draft: string) => workspace.stageFrontmatter(workspace.main, field === "authors" ? { [authorsKey]: parseAuthors(draft) } : { [field]: field === "title" ? draft : field === "lang" ? draft.trim() || null : draft || null }),
+  const props = (field: MetaField) => ({ field, problems: problemsFor(field), focus });
+  const textProps = (field: MetaField, value: (text: string) => JsonValue | undefined) => ({
+    ...props(field),
+    onDraft: (text: string) => workspace.stageFrontmatter(workspace.main, { [field]: value(text) }),
+    onCommit: (text: string) => patch({ [field]: value(text) }),
   });
   const cslFiles = filePaths.filter((p) => /\.csl$/i.test(p)).sort();
   const typFiles = filePaths.filter((p) => /\.typ$/i.test(p) && !/(^|\/)_extensions\//.test(p)).sort();
@@ -130,23 +133,26 @@ export function Settings({
       </header>
       <fieldset className="settings" disabled={view.snapshot.state === "deleted" || workspace.getSnapshot().recoveredDrafts.has(workspace.main)}>
         <div className="span-2">
-          <TextField label={t`Title`} multiline={1} grow singleLine value={str("title")} onCommit={(v) => patch({ title: v })} {...props("title")} />
+          <TextField label={t`Title`} multiline={1} grow singleLine value={str("title")} {...textProps("title", v => v)} />
         </div>
         <div className="span-2">
-          <TextField label={t`Subtitle`} multiline={1} grow singleLine value={str("subtitle")} onCommit={(v) => patch({ subtitle: v || null })} {...props("subtitle")} />
+          <TextField label={t`Subtitle`} multiline={1} grow singleLine value={str("subtitle")} {...textProps("subtitle", v => v || undefined)} />
         </div>
         <div className="span-2">
           <AuthorsField
             label={t`Authors`}
             value={authorList(fm["authors"] ?? fm["author"])}
-            onCommit={(authors) => patch({ [authorsKey]: authors.length ? authors.map(toAuthor) : null })}
+            onCommit={(authors) => patch({ [authorsKey]: authors.length ? authors.map(toAuthor) : undefined })}
             {...props("authors")}
-            onDraft={(draft) => workspace.stageFrontmatter(workspace.main, { [authorsKey]: parseAuthors(draft) })}
+            onDraft={(draft) => {
+              const authors = parseAuthors(draft);
+              workspace.stageFrontmatter(workspace.main, { [authorsKey]: authors.length ? authors : undefined });
+            }}
           />
         </div>
-        <TextField label={t`Date`} hint={t`as it should appear`} value={str("date")} onCommit={(v) => patch({ date: v || null })} {...props("date")} />
+        <TextField label={t`Date`} hint={t`as it should appear`} value={str("date")} {...textProps("date", v => v || undefined)} />
         <div className="span-2">
-          <TextField label={t`Abstract`} multiline={7} grow value={str("abstract")} onCommit={(v) => patch({ abstract: v || null })} {...props("abstract")} />
+          <TextField label={t`Abstract`} multiline={7} grow value={str("abstract")} {...textProps("abstract", v => v || undefined)} />
         </div>
         <SelectField
           label={t`Citation style`}
@@ -174,7 +180,7 @@ export function Settings({
           <span><Trans>Number sections</Trans></span>
         </label>
         <label className="pref-row">
-          <input type="checkbox" checked={fm["toc"] === true} onChange={(e) => patch({ toc: e.target.checked || null })} />
+          <input type="checkbox" checked={fm["toc"] === true} onChange={(e) => patch({ toc: e.target.checked })} />
           <span><Trans>Table of contents</Trans></span>
         </label>
         <div className="span-2">
@@ -183,9 +189,7 @@ export function Settings({
             hint={t`.bib or CSL-JSON in the collection, besides Reader’s sources; separate several with commas`}
             list={bibFiles.map((f) => [f, f])}
             value={bibliography.join(", ")}
-            onCommit={(v) => patch({ bibliography: bibliographyValue(v) })}
-            {...props("bibliography")}
-            onDraft={(draft) => workspace.stageFrontmatter(workspace.main, { bibliography: bibliographyValue(draft) })}
+            {...textProps("bibliography", bibliographyValue)}
           />
         </div>
         <TextField
@@ -194,8 +198,7 @@ export function Settings({
           placeholder={t`The style’s own (usually en-US)`}
           list={LOCALES.map((l) => [l, new Intl.DisplayNames([intlLocale()], { type: "language" }).of(l) ?? l])}
           value={str("lang")}
-          onCommit={(v) => patch({ lang: v.trim() || null })}
-          {...props("lang")}
+          {...textProps("lang", v => v.trim() || undefined)}
         />
       </fieldset>
       <p className="muted small dialog-note"><Trans>Changes are saved to the manuscript’s frontmatter as you type, and the preview follows them.</Trans></p>
@@ -229,9 +232,9 @@ export function Settings({
 }
 
 /** One file as a string, several as a list (as Quarto writes them). */
-function bibliographyValue(text: string): string | string[] | null {
+function bibliographyValue(text: string): string | string[] | undefined {
   const files = text.split(",").map((f) => f.trim()).filter(Boolean);
-  return files.length > 1 ? files : files[0] ?? null;
+  return files.length > 1 ? files : files[0];
 }
 
 function fileOptions(label: string, files: readonly string[], current: string, bundled: readonly string[]): SelectItems {

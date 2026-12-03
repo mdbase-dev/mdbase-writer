@@ -425,10 +425,25 @@ try {
     assert.deepEqual(result.problems, []);
   });
 
-  await scenario("incomplete exports need consent before download", async (page) => {
+  await scenario("a missing chapter stops export until it is repaired", async (page) => {
     await open(page); await painted(page);
     let downloads = 0; page.on("download", () => downloads++);
+    const original = await body(page, main);
     await page.evaluate(() => window.writer.workspace.setBody(window.writer.workspace.main, "# Incomplete\n\n![[missing-chapter]]\n"));
+    await format(page, "Quarto project (zip)");
+    await page.getByText("Export stopped because a chapter could not be loaded: missing-chapter", { exact: true }).waitFor();
+    assert.equal(downloads, 0);
+    assert.equal(await page.getByRole("button", { name: "Export anyway" }).count(), 0);
+    await page.evaluate(text => window.writer.workspace.setBody(window.writer.workspace.main, text), original);
+    const downloaded = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Retry export" }).click();
+    assert.match((await downloaded).suggestedFilename(), /\.zip$/);
+  });
+
+  await scenario("a missing image needs consent before download", async (page) => {
+    await open(page); await painted(page);
+    let downloads = 0; page.on("download", () => downloads++);
+    await page.evaluate(() => window.writer.workspace.setBody(window.writer.workspace.main, "# Incomplete\n\n![Missing figure](missing-image.png)\n"));
     await format(page, "Quarto project (zip)");
     await page.getByRole("dialog", { name: "Review export problems" }).waitFor();
     assert.equal(downloads, 0);

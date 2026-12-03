@@ -375,6 +375,7 @@ msgstr "著者{0}の所属"
 msgid "Author {0} name"
 msgstr "著者{0}の名前"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Authors"
 msgstr "著者"
@@ -391,6 +392,7 @@ msgstr "原稿一覧に戻る"
 msgid "backup unsaved recovery"
 msgstr "下書き 未保存 バックアップ 復元"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Bibliography files"
 msgstr "参考文献ファイル"
@@ -468,6 +470,14 @@ msgid "Check again"
 msgstr "もう一度確認"
 
 #: src/backend/index-problem.ts
+msgid "Check the record’s fields."
+msgstr "レコードのフィールドを確認してください。"
+
+#: src/backend/index-problem.ts
+msgid "Check the value of “{field}”."
+msgstr "「{field}」の値を確認してください。"
+
+#: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "インターネット接続を確認してから、もう一度お試しください。"
 
@@ -513,6 +523,7 @@ msgstr "書き出し形式を選択"
 msgid "Citation"
 msgstr "引用"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Citation style"
@@ -907,6 +918,10 @@ msgstr "Quarto プロジェクト（ZIP）をエクスポート"
 msgid "Export Quarto project with a file per chapter (zip)"
 msgstr "章ごとにファイルを分けて Quarto プロジェクト（ZIP）をエクスポート"
 
+#: src/workspace/workspace.ts
+msgid "Export stopped because a chapter could not be loaded: {missing}"
+msgstr "章を読み込めなかったため、エクスポートを中止しました：{missing}"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Export Word (DOCX)"
 msgstr "Word（DOCX）をエクスポート"
@@ -1235,10 +1250,12 @@ msgstr "テキスト欄の外で使うショートカット"
 msgid "Label"
 msgstr "ラベル"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Language"
 msgstr "言語"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 #: src/ui/WorkspaceView.tsx
@@ -1573,8 +1590,8 @@ msgstr "未保存"
 
 #. placeholder {0}: recordProblem(activeView.snapshot.problem)
 #: src/ui/WorkspaceView.tsx
-msgid "Not saved: {0}. Your text is kept here."
-msgstr "保存できませんでした：{0}。テキストはここに保持されています。"
+msgid "Not saved: {0} Your text is kept here."
+msgstr "保存できませんでした：{0}テキストはここに保持されています。"
 
 #: src/ui/WorkspaceView.tsx
 msgid "note"
@@ -1617,6 +1634,7 @@ msgstr "「{0}」に一致するものはありません。"
 msgid "Nothing matches “{query}”."
 msgstr "「{query}」に一致するものはありません。"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Number sections"
 msgstr "節に番号を付ける"
@@ -2085,6 +2103,10 @@ msgid "Search outline"
 msgstr "アウトラインを検索"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Search results and word counts are incomplete until all chapters load."
+msgstr "すべての章が読み込まれるまで、検索結果と単語数には一部の章が含まれません。"
+
+#: src/ui/WorkspaceView.tsx
 msgid "Search the manuscript"
 msgstr "原稿を検索"
 
@@ -2360,6 +2382,7 @@ msgstr "システム"
 msgid "Table"
 msgstr "表"
 
+#: src/backend/index-problem.ts
 #: src/ui/Settings.tsx
 msgid "Table of contents"
 msgstr "目次"
@@ -2607,6 +2630,7 @@ msgstr "この原稿を開けませんでした"
 msgid "Tip"
 msgstr "ヒント"
 
+#: src/backend/index-problem.ts
 #: src/ui/Home.tsx
 #: src/ui/Settings.tsx
 msgid "Title"
