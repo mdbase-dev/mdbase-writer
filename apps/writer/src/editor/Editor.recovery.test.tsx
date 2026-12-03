@@ -99,3 +99,46 @@ it("keeps every source line visible with workspace defaults, wherever the caret 
   expect(lines()).toEqual(text.split("\n"));
   expect(view.state.doc.toString()).toBe(text);
 });
+
+function editorForPaste() {
+  const onChange = vi.fn();
+  const onImageFiles = vi.fn();
+  const rendered = render(<Editor path="chapter.md" text="Before replace me after" readOnly={false} diagnostics={[]}
+    completion={{ library: [], labels: [], recordPaths: [] }}
+    insight={{ library: new Map(), references: new Map(), labels: new Map() }} onChange={onChange} onImageFiles={onImageFiles} />);
+  const view = EditorView.findFromDOM(rendered.container.querySelector<HTMLElement>(".cm-editor")!)!;
+  function paste(text: string, html?: string, files: File[] = []) {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: {
+      files, types: html ? ["text/plain", "text/html"] : ["text/plain"],
+      getData: (type: string) => type === "text/plain" ? text : type === "text/html" ? html ?? "" : "",
+    } });
+    act(() => {
+      view.focus();
+      view.dispatch({ selection: { anchor: 7, head: 17 } });
+      view.contentDOM.dispatchEvent(event);
+    });
+  }
+  return { view, paste, onChange, onImageFiles };
+}
+
+it("pastes formatted prose over the selection as Markdown through the normal editor change callback", () => {
+  const { paste, onChange } = editorForPaste();
+  paste("Bold, italic and source.", '<p><strong>Bold</strong>, <em>italic</em> and <a href="https://example.org/source">source</a>.</p>');
+  expect(onChange).toHaveBeenLastCalledWith("Before **Bold**, *italic* and [source](https://example.org/source). after");
+});
+
+it("inserts the original text unchanged when the clipboard offers plain text", () => {
+  const { paste, onChange } = editorForPaste();
+  paste("**already Markdown**\n  second line");
+  expect(onChange).toHaveBeenLastCalledWith("Before **already Markdown**\n  second line after");
+});
+
+it("sends pasted images through figure insertion even when the clipboard also offers rich text", () => {
+  const { view, paste, onChange, onImageFiles } = editorForPaste();
+  const image = new File(["image fixture"], "figure.png", { type: "image/png" });
+  paste("Figure", "<b>Figure</b>", [image]);
+  expect(onImageFiles).toHaveBeenCalledWith([image]);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(view.state.doc.toString()).toBe("Before replace me after");
+});
