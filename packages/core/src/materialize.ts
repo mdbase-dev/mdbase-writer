@@ -67,6 +67,12 @@ const CITED_KEY = new RegExp(`(?:^|[^\\p{L}\\p{N}_])-?@(${CITEKEY.source})`, "gu
  */
 export const qmdName = (recordPath: string, included = false) => `${included ? "_" : ""}${recordPath.replace(/\.md$/i, "").replace(/\//g, "-")}.qmd`;
 
+export class MalformedFigureError extends Error {
+  constructor(readonly recordPath: string) {
+    super(`${recordPath}: Repair the figure Markdown before exporting.`);
+  }
+}
+
 export interface Expander {
   /**
    * A record's body with embeds expanded: inlined, or (with `files`) written
@@ -80,7 +86,7 @@ export interface Expander {
   readonly files: Map<string, string>;
 }
 
-export function createExpander(input: MaterializeInput, options: { files?: boolean; includeName?: (path: string) => string } = {}): Expander {
+export function createExpander(input: MaterializeInput, options: { validateFigures?: boolean; files?: boolean; includeName?: (path: string) => string } = {}): Expander {
   const problems: string[] = [];
   const problem = input.formatProblem ?? ((message: string) => message);
   const media = new Map<string, string>();
@@ -132,7 +138,7 @@ export function createExpander(input: MaterializeInput, options: { files?: boole
     const chapter = stack.length ? ++chapterNumber : 0;
     const edits: TextEdit[] = [];
     const labels = new Map<string, string>();
-    const tree = hasExpandableLink(body) || body.includes("{{<") || (!options.files && body.includes("[^"))
+    const tree = hasExpandableLink(body) || (options.validateFigures && body.includes("#fig-")) || body.includes("{{<") || (!options.files && body.includes("[^"))
       ? exportMarkdownParser.parse(body) : undefined;
     if (!options.files && tree && body.includes("[^")) {
       // Allocate labels before expanding child records, including definitions
@@ -180,6 +186,14 @@ export function createExpander(input: MaterializeInput, options: { files?: boole
         case "Paragraph": {
           // {{< include file.qmd >}} on a line of its own: an embed, as Quarto reads it.
           const raw = body.slice(node.from, node.to).trim();
+          if (options.validateFigures) {
+            const image = node.firstChild;
+            const startsImage = /^!\[(?!\[)/.test(raw);
+            const unfinishedCaption = startsImage && !raw.includes("]");
+            const unfinishedDestination = /^!\[[^\]]*\]\((?!\s*\))/.test(raw) && !image?.getChild("URL");
+            const detachedDestination = /^\]\([^\n]*\)\s*\{[^}]*#fig-[^}]*\}\s*$/.test(raw);
+            if (unfinishedCaption || unfinishedDestination || detachedDestination) throw new MalformedFigureError(path);
+          }
           const code = /^\{\{<\s*include\s/.test(raw) ? shortcode(raw) : undefined;
           if (code?.name === "include" && code.args[0]) {
             embed(node, code.args[0].replace(/\.qmd$/i, ""), path, stack, edits);

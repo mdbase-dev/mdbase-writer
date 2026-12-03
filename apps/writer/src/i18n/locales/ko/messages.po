@@ -188,6 +188,10 @@ msgstr "{n, plural, other {단어 #개}}"
 msgid "{path}: A recovered draft has not been reviewed; the collection version will be exported."
 msgstr "{path}: 복구된 초안을 검토하지 않았습니다. 컬렉션 버전을 내보냅니다."
 
+#: src/workspace/workspace.ts
+msgid "{path}: Repair the figure Markdown before exporting."
+msgstr "{path}: 내보내기 전에 그림의 Markdown을 수정하세요."
+
 #: src/ui/Home.tsx
 msgid "{sources, plural, one {# source from mdbase Reader can be cited here.} other {# sources from mdbase Reader can be cited here.}}"
 msgstr "{sources, plural, other {mdbase Reader 자료 #개를 여기에 인용할 수 있습니다.}}"

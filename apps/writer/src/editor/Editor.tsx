@@ -5,7 +5,7 @@ import { useLingui } from "@lingui/react";
 import { mdbasePopupTheme } from "@mdbase-dev/ui/codemirror";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, startCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { bracketMatching, indentOnInput } from "@codemirror/language";
+import { bracketMatching, ensureSyntaxTree, indentOnInput } from "@codemirror/language";
 import { lintGutter, setDiagnostics, type Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { englishCodeMirrorPhrases, loadCodeMirrorPhrases } from "@mdbase-dev/i18n/codemirror";
@@ -24,6 +24,7 @@ import { formattingKeymap, makeLink, toggleBold, toggleCode, toggleItalic, type 
 import { collapseToEnd, selectionBar, type SelectionAction } from "./selection-bar.js";
 import { writerInsight, type EditorInsight, type FollowTarget } from "./insight.js";
 import { htmlPaste } from "./html-paste.js";
+import { isFigureParagraph, markdownParser } from "@mdbase-writer/core/markdown";
 import { writerLanguage } from "./language.js";
 import { livePreview as livePreviewExtension, refreshLivePreview } from "./live-preview.js";
 import { slashCommands, type InsertCommand } from "./slash.js";
@@ -231,7 +232,6 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
     shownDiagnostics.current = retained ? "" : "[]";
     function insertBlock(snippet: Snippet, from = v.state.selection.main.to): boolean {
       if (view.current !== v || v.state.readOnly) return false;
-      // A block goes after whatever is selected; it never replaces text.
       const to = from;
       const line = v.state.doc.lineAt(from);
       const after = line;
@@ -308,7 +308,20 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
         const point = { offset: v.state.selection.main.to };
         insertionPoints.add(point);
         return {
-          insert: snippet => insertBlock(snippet, point.offset),
+          insert(snippet) {
+            if (view.current !== v) return false;
+            // The mapped upload anchor may still be inside the previous caption.
+            // Move the anchor itself so later files in this batch keep their order.
+            const tree = ensureSyntaxTree(v.state, point.offset) ?? markdownParser.parse(v.state.doc.toString());
+            const cursor = tree.cursorAt(point.offset, -1);
+            do {
+              if (isFigureParagraph(cursor.node, (a, b) => v.state.sliceDoc(a, b))) {
+                point.offset = cursor.to;
+                break;
+              }
+            } while (cursor.parent());
+            return insertBlock(snippet, point.offset);
+          },
           release: () => insertionPoints.delete(point),
         };
       },

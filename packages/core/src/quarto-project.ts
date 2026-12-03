@@ -140,7 +140,7 @@ export function quartoProject(input: MaterializeInput, options: QuartoProjectOpt
   const { meta, library } = manuscriptSettings(input);
   const book = meta.template === "thesis";
   const names = new ProjectDocumentNames(book);
-  const expander = createExpander({ ...input, library }, { files: book || Boolean(options.includes), includeName: names.includeName });
+  const expander = createExpander({ ...input, library }, { validateFigures: true, files: book || Boolean(options.includes), includeName: names.includeName });
   const problems = expander.problems;
   const files = new Map<string, string>();
   const layout = layoutFiles(input, meta, problems);
@@ -228,7 +228,7 @@ function bookChapters(input: MaterializeInput, expander: ReturnType<typeof creat
   // Each piece of the main record is expanded as the main record's text (its links resolve from there).
   const expandText = (text: string) => {
     const record = { path: input.main, body: text, frontmatter: {} };
-    const sub = createExpander({ ...input, records: new Map([...input.records, [input.main, record]]) }, { files: true, includeName: names.includeName });
+    const sub = createExpander({ ...input, records: new Map([...input.records, [input.main, record]]) }, { validateFigures: true, files: true, includeName: names.includeName });
     const out = sub.expand(input.main, []);
     for (const [k, v] of sub.media) expander.media.set(k, v);
     for (const k of sub.cited) expander.cited.add(k);

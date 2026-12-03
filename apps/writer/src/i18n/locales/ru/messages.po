@@ -188,6 +188,10 @@ msgstr "{n, plural, one {# слово} few {# слова} many {# слов} othe
 msgid "{path}: A recovered draft has not been reviewed; the collection version will be exported."
 msgstr "{path}: Восстановленный черновик ещё не проверен; при экспорте будет использована версия из коллекции."
 
+#: src/workspace/workspace.ts
+msgid "{path}: Repair the figure Markdown before exporting."
+msgstr "{path}: исправьте Markdown-разметку рисунка перед экспортом."
+
 #: src/ui/Home.tsx
 msgid "{sources, plural, one {# source from mdbase Reader can be cited here.} other {# sources from mdbase Reader can be cited here.}}"
 msgstr "{sources, plural, one {Из mdbase Reader можно цитировать # источник.} few {Из mdbase Reader можно цитировать # источника.} many {Из mdbase Reader можно цитировать # источников.} other {Из mdbase Reader можно цитировать # источника.}}"

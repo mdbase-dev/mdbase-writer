@@ -188,6 +188,10 @@ msgstr "{n, plural, other {単語#語}}"
 msgid "{path}: A recovered draft has not been reviewed; the collection version will be exported."
 msgstr "{path}：復元した下書きが未確認です。移動するとコレクション版が書き出されます。"
 
+#: src/workspace/workspace.ts
+msgid "{path}: Repair the figure Markdown before exporting."
+msgstr "{path}: エクスポートする前に図の Markdown を修正してください。"
+
 #: src/ui/Home.tsx
 msgid "{sources, plural, one {# source from mdbase Reader can be cited here.} other {# sources from mdbase Reader can be cited here.}}"
 msgstr "{sources, plural, other {mdbase Readerの資料#件をここで引用できます。}}"

@@ -10,7 +10,7 @@ import { applySuggestion, bodyHash, linkPath, targetFor, type CommentChange, typ
 // the whole manuscript and reports which embedded records it still needs.
 import { isMdbaseError, type JsonObject, type RecordView as NativeRecord } from "@mdbase-dev/sdk";
 import { ManuscriptAssembler, translateRecord, type WriterRecord, type AssemblyInput, type AssemblyInspection } from "@mdbase-writer/core";
-import { materialize } from "@mdbase-writer/core/materialize";
+import { MalformedFigureError, materialize } from "@mdbase-writer/core/materialize";
 import { quartoProject, type QuartoProjectOptions } from "@mdbase-writer/core/quarto-project";
 import { annotationQuoteBody } from "@mdbase-writer/core/annotation-body";
 import { ANNOTATION_TYPE, isAnnotation } from "@mdbase-writer/core/annotations";
@@ -1382,7 +1382,14 @@ export class ManuscriptWorkspace {
   async exportBundle(signal?: AbortSignal, options: QuartoProjectOptions = {}): Promise<{ bytes: Uint8Array; problems: readonly string[] }> {
     const assembler = new ManuscriptAssembler();
     const prepared = await this.preflight(input => assembler.inspect(input), signal);
-    const project = quartoProject({ ...prepared.input, formatProblem: diagnosticMessage }, options);
+    let project: ReturnType<typeof quartoProject>;
+    try {
+      project = quartoProject({ ...prepared.input, formatProblem: diagnosticMessage }, options);
+    } catch (error) {
+      if (!(error instanceof MalformedFigureError)) throw error;
+      const path = error.recordPath;
+      throw new UserFacingError(t`${path}: Repair the figure Markdown before exporting.`);
+    }
     signal?.throwIfAborted();
     const files: [string, Uint8Array | string][] = [...project.files];
     for (const [collectionPath, target] of [...project.media, ...project.bibliographies]) {

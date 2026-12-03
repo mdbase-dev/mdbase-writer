@@ -188,6 +188,10 @@ msgstr "{n, plural, one {# palabra} other {# palabras}}"
 msgid "{path}: A recovered draft has not been reviewed; the collection version will be exported."
 msgstr "{path}: hay un borrador recuperado que no se ha revisado; se exportará la versión de la colección."
 
+#: src/workspace/workspace.ts
+msgid "{path}: Repair the figure Markdown before exporting."
+msgstr "{path}: Corrige el Markdown de la figura antes de exportar."
+
 #: src/ui/Home.tsx
 msgid "{sources, plural, one {# source from mdbase Reader can be cited here.} other {# sources from mdbase Reader can be cited here.}}"
 msgstr "{sources, plural, one {# fuente de mdbase Reader que puedes citar aquí.} other {# fuentes de mdbase Reader que puedes citar aquí.}}"
