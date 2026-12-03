@@ -1028,6 +1028,17 @@ describe("native Writer domain backend", () => {
     expect(new Uint8Array(await h.client.files.download(stored))).toEqual(bytes);
     expect(await h.backend.writeFile("figures/new.png", bytes)).toEqual({ok: true, value: "figures/new.png"});
   });
+  it("reports an uncertain file settlement without linking the image or replaying it", async () => {
+    const h = await fixture();
+    const upload = vi.spyOn(h.client.files, "upload");
+    const settle = vi.spyOn(h.client.files, "settle").mockRejectedValue(new MdbaseError({
+      code: "outcome_unknown", recovery: "resolve_outcome", message: "The file has not been confirmed.",
+    }));
+    const result = await h.backend.writeFile("figures/pending.png", Uint8Array.of(1));
+    expect(result.ok).toBe(false);
+    expect(upload).toHaveBeenCalledOnce();
+    expect(settle).toHaveBeenCalledWith(await upload.mock.results[0]!.value, {signal: expect.any(AbortSignal)});
+  });
   it("says so when the collection refuses an upload", async () => {
     const h = await fixture();
     vi.spyOn(h.client.files, "upload").mockRejectedValue(new MdbaseError({code: "forbidden", recovery: "none", message: "upload refused", reason: "access_required"}));
