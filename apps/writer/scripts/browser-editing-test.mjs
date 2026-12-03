@@ -107,6 +107,27 @@ try {
   await page.locator(".outline-manuscript").click();
   const editor = page.locator(".cm-content[contenteditable=true]");
   await editor.click();
+  // Use the native clipboard so the browser chooses which formats each shortcut delivers.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+  const plain = "Bold, italic and source.";
+  await page.evaluate(async text => {
+    const html = '<strong>Bold</strong>, <em>italic</em> and <a href="https://example.org/source">source</a>.';
+    await navigator.clipboard.write([new ClipboardItem({
+      "text/plain": new Blob([text], { type: "text/plain" }),
+      "text/html": new Blob([html], { type: "text/html" }),
+    })]);
+  }, plain);
+  for (const [shortcut, expected] of [
+    ["ControlOrMeta+v", "**Bold**, *italic* and [source](https://example.org/source)."],
+    ["ControlOrMeta+Shift+v", plain],
+  ]) {
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press(shortcut);
+    await page.waitForFunction(expected => {
+      const workspace = window.writer.workspace;
+      return workspace.getSnapshot().records.get(workspace.main)?.snapshot.body === expected;
+    }, expected, { timeout: 5000 });
+  }
   await page.keyboard.press("Control+a");
   await page.keyboard.insertText(`# Long editing test\n\n## Section one\n\n${"A sentence with several words. ".repeat(380)}\n\n## Section two\n\n- First item\n- Second item\n\n[Link](https://example.com)\n`);
   assert.match(await body(), /^# Long editing test/);
