@@ -2,6 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 import { useEffect, useState, type ReactNode } from "react";
+import { preloadModule } from "react-dom";
 import type { Mdbase, MdbaseApplicationConnection, MdbaseClient } from "@mdbase-dev/sdk";
 import { ConnectLayout } from "@mdbase-dev/ui/screens";
 import { NextWriterRecords } from "../backend/next-records.js";
@@ -28,6 +29,17 @@ export interface SdkWriterRootProps {
 export function SdkWriterRoot({ sdk, renderNative }: SdkWriterRootProps) {
   useLingui();
   const notice = useWriterConnectionNotice(sdk);
+  useEffect(() => {
+    const hints = document.querySelectorAll<HTMLMetaElement>('meta[name="writer-workspace-module"]');
+    if (!hints.length || renderNative) return;
+    const warmWorkspace = () => {
+      if (sdk.getSnapshot().phase.kind === "opening") {
+        for (const hint of hints) preloadModule(hint.content);
+      }
+    };
+    warmWorkspace();
+    return sdk.subscribe(warmWorkspace);
+  }, [sdk, renderNative]);
   return <ConnectionNoticeContext.Provider value={notice}>
     <WriterCollectionGate mdbase={sdk}>
       {connection => <>

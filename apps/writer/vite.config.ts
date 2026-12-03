@@ -35,6 +35,16 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       lingui(),
       // Paints the shared opening screen from index.html, with the saved theme, before any script runs.
       mdbaseOpeningPage({ app: "writer", title: "Opening mdbase writer", themeColor: { light: "#fcfcfd", dark: "#131314" } }),
+      {
+        name: "writer-workspace-preload-urls",
+        apply: "build",
+        transformIndexHtml(_html, { bundle }) {
+          return Object.values(bundle ?? {}).flatMap(chunk =>
+            chunk.type === "chunk" && /\/src\/(ui\/Manuscripts\.tsx|backend\/native\.ts)$/.test(chunk.facadeModuleId ?? "")
+              ? [{ tag: "meta", attrs: { name: "writer-workspace-module", content: `/${chunk.fileName}` } }]
+              : []);
+        },
+      },
       offlineShellPlugin(),
     ],
     worker: { format: "es" },

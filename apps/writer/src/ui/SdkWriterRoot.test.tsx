@@ -78,7 +78,8 @@ it("hands Writer the gate's ready connection and retires that scope when the col
 it("opens the manuscript list with the shared collection switcher in the top bar", async () => {
   const h = await readyFixture();
   const {container} = render(<App sdk={h.mdbase} />);
-  await screen.findByRole("button", { name: /Original manuscript/ });
+  // This first mount also transforms the on-demand editor modules under Vitest.
+  await screen.findByRole("button", { name: /Original manuscript/ }, { timeout: 5000 });
   expect(screen.queryByText("Continue writing")).toBeNull();
   const trigger = await screen.findByRole("button", {name: "Writing Owner"});
   expect(container.querySelector(".topbar-slot")?.contains(trigger)).toBe(true);
@@ -93,7 +94,7 @@ it("opens the manuscript list with the shared collection switcher in the top bar
 it("replaces the revoked collection's list and opens an approved collection without reloading", async () => {
   const h = await readyFixture();
   render(<App sdk={h.mdbase} />);
-  await screen.findByRole("button", {name: /Original manuscript/});
+  await screen.findByRole("button", {name: /Original manuscript/}, { timeout: 5000 });
   vi.spyOn(h.client(), "describe").mockRejectedValue(new MdbaseError({code: "unauthenticated", recovery: "reauthorize", message: "Collection read refused"}));
   // A new record changes discovery, so Writer reads the collection again and finds
   // its access gone. (Saving a manuscript leaves discovery as it is.)
