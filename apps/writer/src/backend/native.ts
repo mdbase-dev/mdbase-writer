@@ -832,10 +832,12 @@ export class NativeWriterBackend implements WriterBackend {
     return this.safely(async () => {
       const metadata = await this.metadata(); const original = metadata.files.get(path);
       if (!original) throw new Error("Writer cannot find this file in its native index.");
-      const seen = await this.connection.files.get(original.id, {signal: this.signal}); this.check(metadata.generation);
+      // A different file can invalidate discovery during the transfer. Pin this
+      // read to its original file ID, path and digest in the current collection.
+      const seen = await this.connection.files.get(original.id, {signal: this.signal}); this.check();
       if (seen.id !== original.id || seen.path !== path || seen.digest !== original.digest || seen.hold || seen.state === "pending_upload" || seen.confirmedSeq <= 0) throw new Error("Writer's file changed or is protected.");
-      const bytes = await this.connection.files.download(seen, {signal: this.signal}); this.check(metadata.generation);
-      const current = await this.connection.files.get(original.id, {signal: this.signal}); this.check(metadata.generation);
+      const bytes = await this.connection.files.download(seen, {signal: this.signal}); this.check();
+      const current = await this.connection.files.get(original.id, {signal: this.signal}); this.check();
       if (current.id !== original.id || current.digest !== seen.digest || current.path !== path || current.hold || current.state === "pending_upload" || current.confirmedSeq <= 0 || bytes.byteLength !== current.size) throw new Error("Writer's downloaded file changed or is protected.");
       return bytes;
     });

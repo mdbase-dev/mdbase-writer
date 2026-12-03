@@ -935,6 +935,51 @@ describe("workspace reliability", () => {
     expect(workspace.dependencyDiagnostics()).toEqual([]);
     expect((await workspace.exportBundle()).problems).toEqual([]);
   });
+  it("exports the original image to Word while another figure finishes storing", async () => {
+    const app = await createDemoApp({ name: "Manuscript", records: [
+      demoRecord("main.md", { type: "writer-manuscript", csl: "ieee" }, "![Original](figures/original.png){#fig-original}"),
+    ] });
+    const connection = app.mdbase.connection(app.client().collection)!;
+    const backend = new NativeWriterBackend(connection, { collectionName: "Manuscript", signal: new AbortController().signal });
+    const original = new Uint8Array([1, 2, 3]);
+    const uploaded = await connection.files.upload("figures/original.png", original);
+    await uploaded.confirmed;
+    const workspace = new ManuscriptWorkspace(backend, "main.md");
+    const download = connection.files.download.bind(connection.files);
+    let resume!: () => void;
+    const stored = new Promise<void>(resolve => { resume = resolve; });
+    const held = vi.spyOn(connection.files, "download").mockImplementationOnce(async (...args) => {
+      const bytes = await download(...args);
+      await stored;
+      return bytes;
+    });
+    try {
+      await ready(workspace);
+      const word = workspace.exportDocx();
+      await vi.waitFor(() => expect(held).toHaveBeenCalledOnce());
+      const changed = vi.fn();
+      const unsubscribe = backend.onExternalChange(changed);
+      try {
+        expect(await workspace.addFigure({ name: "new.png", bytes: new Uint8Array([4, 5, 6]) })).toEqual(ok("figures/new.png"));
+        await vi.waitFor(() => expect(changed).toHaveBeenCalledWith(["figures/new.png"]));
+      } finally {
+        unsubscribe();
+        resume();
+      }
+      const result = await word;
+      expect(result.problems).toEqual([]);
+      expect(result.bytes).toBeDefined();
+      expect(vi.mocked(toDocx).mock.calls.at(-1)![1]).toContainEqual(["media/figures/original.png", original]);
+      expect(held).toHaveBeenCalledTimes(1);
+    } finally {
+      resume();
+      held.mockRestore();
+      await workspace.dispose();
+      backend.dispose();
+      await app.close();
+    }
+  });
+
   it("reports the same actionable missing-image problem once in PDF, Word and bundles", async () => {
     const { replica, client, open } = await fixture();
     replica.editElsewhere("main.md", { body: "# Introduction\n\n![Figure](gone.png){#fig-gone}\n\nRefer to @fig-gone.\n" });
