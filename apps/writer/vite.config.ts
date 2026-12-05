@@ -60,6 +60,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@lingui/core",
         "@mdbase-dev/sdk/testing",
         "@myriaddreamin/typst.ts/compiler",
+        "@myriaddreamin/typst.ts/fs/memory",
         "@myriaddreamin/typst.ts/options.init",
         "@myriaddreamin/typst.ts/renderer",
         "pandoc-wasm/core",
