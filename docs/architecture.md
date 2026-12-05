@@ -125,6 +125,13 @@ canvas preview  ◀──── artifact ────────  raw-block iso
   Typst diagnostics back to records, and queries block positions for
   click-to-source. Initial library/path snapshots are followed by upsert/remove
   deltas (including quotation identities/source keys), not repeated unchanged lists.
+  Writer's own fonts load up front; the others (for some layouts) are described
+  to the compiler from `font-info.json` and fetched the first time a document
+  uses one. Typst packages (`app/compile/packages.ts`) resolve synchronously,
+  mid-compile: from a collection extension's `typst/packages/` once its files
+  have loaded (until then the compile reports them needed and the next one
+  finds them), then from the bundled packages, then by a synchronous download
+  from Typst Universe, retried after a minute when it fails.
 - **Recovery** (`app/workspace`) opens chapters independently of the compiler.
   Checked, time-bounded downloads, bounded asset retries and compiler/renderer
   retry controls keep writing available after preview failures; stale pages are
@@ -181,7 +188,9 @@ citeproc from the same CSL and CSL-JSON, and takes Word styles from
 
 The Quarto project export (`quarto-project.ts`) uses `quarto` mode instead and
 leaves cross-references to Quarto. It writes `_quarto.yml`, the layout as a
-format extension (`_extensions/writer-<layout>/`), the manuscript as `.qmd`
+format extension (`_extensions/writer-<layout>/`, with the Typst packages it
+imports under `typst/packages/` and its fonts under `fonts/`; the app loads
+the packages module and fetches the fonts only to export), the manuscript as `.qmd`
 (chapters inlined, as `{{< include >}}` files, or, for a thesis, as a Quarto
 book's chapter files), the cited Reader sources as CSL-JSON, bibliography
 files at their collection-relative paths under `bibliography/`, the style and the images. Chapters and includes share a project-wide
@@ -219,15 +228,16 @@ perf harness in `apps/writer/scripts/perf/`.
   rebuilds citeproc (about 1 s at 1,000 clusters); inserting or changing a
   citation is incremental.
 - Word output takes its structure from Pandoc, not from the Typst template: a
-  collection layout affects the PDF only (the Word export uses the article
-  styles). Cross-reference words ("Figure", "Abschnitt") come from Quarto's
+  layout other than article and thesis affects the PDF only (the Word export
+  uses the article styles). Cross-reference words ("Figure", "Abschnitt") come from Quarto's
   language files.
-- Two layouts (article, thesis), six citation styles and eight CSL locales
-  are bundled; others come from the collection (styles, layouts) or fall
+- Nine layouts (article, thesis, report, preprint, APA, IEEE, ACM, Springer
+  LNCS, Springer Nature), nine citation styles and eight CSL locales are
+  bundled; others come from the collection (styles, layouts) or fall
   back to en-US (locales).
-- A collection layout loads only the extension manifest and the partials it
-  lists (or, for a `.typ` template, that one file): files they import, Lua
-  filters and fonts are not loaded. Code cells are never run.
+- A collection layout loads only the extension manifest, the partials it
+  lists and the Typst packages it carries (or, for a `.typ` template, that one
+  file): other files they import, Lua filters and fonts are not loaded. Code cells are never run.
 - Continue tracks the opening chapter alongside the active editor. If its read fails while still selected, Writer opens the main manuscript and shows the chapter path and read error.
 - Adding files (figures, an imported project's images, bibliographies and
   extensions) needs the optional `files:add` permission, asked for with the

@@ -1,0 +1,15 @@
+title: Writer ACM
+author: mdbase Writer
+version: 1.0.0
+quarto-required: ">=1.9.0"
+contributes:
+  formats:
+    typst:
+      # ACM's two-column conference proceedings format (acmart's sigconf),
+      # without the ACM rights block and reference, which the venue supplies.
+      csl: association-for-computing-machinery
+      reference-section-title: References
+      template-partials:
+        - typst-template.typ
+        - page.typ
+        - typst-show.typ

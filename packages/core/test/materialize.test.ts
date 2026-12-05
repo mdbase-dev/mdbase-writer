@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { quartoProject } from "../src/quarto-project.js";
 import { cleanForPandoc, materialize, splitFrontmatter, type WriterRecord } from "../src/index.js";
 import { loadLibrary, loadStyles } from "./helpers.js";
+import { bundledPackages } from "./typst-world.js";
 
 const record = (path: string, text: string): WriterRecord => ({ path, ...splitFrontmatter(text) });
 
@@ -53,6 +54,26 @@ describe("materialize", () => {
     expect(markdown).toContain("Second[^ch02-1-2], again[^ch02-1-2]. Literal `[^1]`.");
     expect(markdown).toContain("[^ch02-1-2]: Second definition.");
     expect(markdown).toContain("[^ch02-1]: Original.");
+  });
+
+  it("ships a bundled layout's Typst packages and fonts with the Quarto project", () => {
+    const main = record(input.main, "---\ntitle: Paper\ntemplate: ieee\n---\n\nText [@badiouBeing07].\n");
+    const fixture = { ...input, records: new Map([[main.path, main]]) };
+    const project = quartoProject(fixture, { packages: bundledPackages });
+    const ext = "_extensions/writer-ieee";
+    expect(project.files.get(`${ext}/typst/packages/preview/charged-ieee/0.1.4/typst.toml`)).toContain("charged-ieee");
+    expect([...project.fonts.values()]).toContain(`${ext}/fonts/texgyretermes-regular.otf`);
+    expect(project.fonts.get("LICENSE-TeXGyre-GUST.txt")).toBe(`${ext}/fonts/LICENSE-TeXGyre-GUST.txt`);
+    const document = project.files.get(project.main)!;
+    expect(document).toContain(`font-paths:\n  - ${ext}/fonts`);
+    // IEEE's own heading for the references, from its extension, not Writer's "Bibliography".
+    expect(document).not.toContain("reference-section-title");
+    expect(project.files.get("style.csl")).toContain("IEEE");
+    // Without the packages, Quarto downloads them; the article needs neither packages nor fonts.
+    expect([...quartoProject(fixture).files.keys()].some((p) => p.includes("/typst/packages/"))).toBe(false);
+    const article = quartoProject({ ...fixture, records: new Map([[main.path, record(main.path, "Text.")]]) }, { packages: bundledPackages });
+    expect(article.fonts.size).toBe(0);
+    expect(article.files.get(article.main)).not.toContain("font-paths");
   });
 
   it("stops Quarto export on an unfinished figure destination", () => {

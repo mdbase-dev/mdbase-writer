@@ -265,7 +265,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
 .first-run ol { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.6rem; max-width: 38rem; color: var(--ink-soft); }
 .first-run strong { color: var(--ink); }
 .new-manuscript { display: grid; gap: 0.8rem; grid-template-columns: 1fr 1.3fr; align-items: end; }
-.new-manuscript button { grid-column: 1 / -1; justify-self: start; }
+.new-manuscript > button { grid-column: 1 / -1; justify-self: start; }
 .adopt-note { display: grid; gap: 0.8rem; justify-items: start; }
 .note-picker { display: grid; gap: 0.4rem; width: 100%; }
 .note-list { list-style: none; margin: 0; padding: 2px; display: grid; gap: 1px; max-height: 15rem; overflow: auto; border: 1px solid var(--line); border-radius: var(--control-radius); }
@@ -278,6 +278,25 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
 .new-dialog .mdbase-dialog-body > p { margin: -0.5rem 0 0; }
 .new-dialog .mdbase-dialog-body > p.adopt-offer { margin: 0; }
 .new-manuscript .field-problem { display: block; margin-top: 0.3rem; }
+.mdbase-dialog.new-dialog { width: min(50rem, calc(100vw - 32px)); }
+/* Layouts as pictures of their first page, named underneath; the chosen one is outlined whole. */
+.field-label { font-size: 13px; color: var(--ink-soft); }
+.layout-choice, .layout-field { display: grid; gap: 0.3rem; min-width: 0; }
+.layout-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr)); gap: 0.4rem; }
+.layout-gallery.is-compact { grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); }
+.layout-option { display: grid; align-content: start; gap: 0.2rem; min-width: 0; padding: 0.35rem; border: 1px solid transparent; border-radius: var(--control-radius); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--motion-quick) ease, border-color var(--motion-quick) ease; }
+.layout-option:hover { background: var(--subtle); }
+.layout-option[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.layout-option img, .layout-current img { display: block; width: 100%; aspect-ratio: 17 / 22; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 2px; background: #fff; }
+.layout-name { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+.layout-note { font-size: 11.5px; line-height: 1.3; color: var(--muted); }
+.layout-current { display: flex; gap: 0.7rem; align-items: center; }
+.layout-current img { flex: none; width: 2.75rem; }
+.layout-current-text { flex: 1; display: grid; gap: 0.1rem; min-width: 0; }
+.layout-field .field-problem { display: block; }
+.layout-style-offer { margin: 0; }
+.layout-style-offer .text-button { margin-left: -0.4rem; }
+.layout-browse { display: grid; gap: 0.6rem; }
 .or-divider { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 12px; }
 .or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .import-quarto { display: flex; flex-wrap: wrap; gap: 0.6rem; }

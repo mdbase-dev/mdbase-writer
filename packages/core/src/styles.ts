@@ -6,6 +6,9 @@ export const STYLES = [
   { id: "modern-language-association", title: "MLA 9th edition" },
   { id: "harvard-cite-them-right", title: "Harvard (Cite Them Right)" },
   { id: "ieee", title: "IEEE" },
+  { id: "association-for-computing-machinery", title: "ACM" },
+  { id: "springer-lecture-notes-in-computer-science", title: "Springer LNCS" },
+  { id: "springer-basic-brackets", title: "Springer (numeric)" },
 ] as const;
 export type StyleId = (typeof STYLES)[number]["id"];
 

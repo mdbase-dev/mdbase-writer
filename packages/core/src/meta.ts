@@ -10,6 +10,8 @@ import {
 import {
   extensionCandidates,
   formatLayoutName,
+  LAYOUT_ORDER,
+  type BundledLayoutName,
   formatOptions,
   parseExtension,
   type LayoutExtension,
@@ -18,8 +20,8 @@ import {
 import { crossrefOptions, DEFAULT_SECTION_NUMBERING, type CrossrefOptions } from "./quarto.js";
 import { dirname, joinPath, resolveLinkTarget, type Frontmatter } from "./records.js";
 
-export const TEMPLATES = ["article", "thesis"] as const;
-export type TemplateName = (typeof TEMPLATES)[number];
+export const TEMPLATES = LAYOUT_ORDER;
+export type TemplateName = BundledLayoutName;
 export const DEFAULT_STYLE = "chicago-notes-bibliography";
 export const DEFAULT_LOCALE = "en-US";
 /** Writer's numbering for manuscripts that predate `number-sections`: numbered, "1.1". */

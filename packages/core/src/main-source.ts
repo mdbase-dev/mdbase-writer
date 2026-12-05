@@ -61,14 +61,31 @@ export function templateVariables(meta: ManuscriptMeta): Record<string, Template
   for (const [key, value] of Object.entries(meta.options)) v[key] = templateValue(value, PLAIN.has(key));
   const language = typstLanguage(meta.lang);
   const term = (key: QuartoLanguageKey) => quartoTerm(key, meta.lang);
-  const authors = meta.authors.map((a) => ({
+  // As Quarto normalizes them: each distinct affiliation numbered once, in
+  // the order the authors list them, so a layout can mark authors "¹ ²".
+  const affiliations: { [key: string]: TemplateValue }[] = [];
+  const affiliationKeys: string[] = [];
+  const affiliationOf = (x: ManuscriptMeta["authors"][number]["affiliations"][number]) => {
+    const key = JSON.stringify(x);
+    let index = affiliationKeys.indexOf(key);
+    if (index === -1) {
+      index = affiliationKeys.push(key) - 1;
+      affiliations.push({
+        id: `aff-${index + 1}`,
+        number: index + 1,
+        name: translateInline(x.name),
+        ...(x.department ? { department: translateInline(x.department) } : {}),
+        ...(x.city ? { city: translateInline(x.city) } : {}),
+        ...(x.region ? { region: translateInline(x.region) } : {}),
+        ...(x.country ? { country: translateInline(x.country) } : {}),
+      });
+    }
+    return affiliations[index]!;
+  };
+  const authors = meta.authors.map((a, i) => ({
     name: { literal: translateInline(a.name) },
-    affiliations: a.affiliations.map((x) => ({
-      name: translateInline(x.name),
-      ...(x.department ? { department: translateInline(x.department) } : {}),
-      ...(x.city ? { city: translateInline(x.city) } : {}),
-      ...(x.country ? { country: translateInline(x.country) } : {}),
-    })),
+    number: i + 1,
+    affiliations: a.affiliations.map(affiliationOf),
     ...(a.email ? { email: escapeMarkup(a.email) } : {}),
     ...(a.orcid ? { orcid: a.orcid } : {}),
     ...(a.url ? { url: escapeMarkup(a.url) } : {}),
@@ -84,6 +101,8 @@ export function templateVariables(meta: ManuscriptMeta): Record<string, Template
     author: authors,
     authors,
     "by-author": authors,
+    affiliations,
+    "by-affiliation": affiliations,
     lang: language.lang,
     region: language.region?.toUpperCase(),
     keywords: meta.keywords.map((k) => typstString(k).slice(1, -1)),

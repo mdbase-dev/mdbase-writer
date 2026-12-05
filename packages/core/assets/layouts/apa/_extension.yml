@@ -1,0 +1,18 @@
+title: Writer APA
+author: mdbase Writer
+version: 1.0.0
+quarto-required: ">=1.9.0"
+contributes:
+  formats:
+    typst:
+      # A manuscript in APA style (7th edition): a professional paper, or with
+      # `documentmode: stu` a student paper. `shorttitle`, `course`,
+      # `professor`, `duedate` and `author-note` follow the apaquarto
+      # extension's names.
+      csl: apa
+      papersize: us-letter
+      reference-section-title: References
+      template-partials:
+        - typst-template.typ
+        - page.typ
+        - typst-show.typ

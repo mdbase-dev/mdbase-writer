@@ -47,6 +47,18 @@ const SKIPPED = /(?:^|\/)(?:\.quarto|_book|_site|_freeze|_manuscript|\.git|\.Rpr
 /** Settings that only mean something to Quarto's build. */
 /** A book's own settings that describe the document (the rest are for its website). */
 const BOOK_KEYS = new Set(["title", "subtitle", "author", "date", "date-format", "abstract", "keywords", "lang"]);
+/** Drops the font folders of Writer's bundled layouts from `font-paths`, which a project Writer exported names. */
+function dropBundledFontPaths(frontmatter: Record<string, unknown>): void {
+  const paths = frontmatter["font-paths"];
+  if (paths === undefined) return;
+  const kept = (Array.isArray(paths) ? paths : [paths]).filter((p) => {
+    const layout = typeof p === "string" ? /^_extensions\/writer-([^/]+)\/fonts\/?$/.exec(p)?.[1] : undefined;
+    return !(layout && layout in BUNDLED_LAYOUTS);
+  });
+  if (kept.length) frontmatter["font-paths"] = kept;
+  else delete frontmatter["font-paths"];
+}
+
 const BUILD_KEYS = new Set(["project", "book", "website", "manuscript", "execute", "jupyter", "engine", "knitr", "freeze", "citeproc", "link-citations", "filters", "resources", "render"]);
 
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -186,6 +198,7 @@ export function importQuartoProject(input: QuartoImportInput): QuartoImport {
     for (const c of appendices) add(c, true);
     const bookSettings = Object.fromEntries(Object.entries(book).filter(([key]) => BOOK_KEYS.has(key)));
     frontmatter = mergeOptions(settings(projectMeta), bookSettings);
+    dropBundledFontPaths(frontmatter);
     if (!formatLayoutName(frontmatter["format"])) frontmatter["template"] = "thesis";
     const title = typeof frontmatter["title"] === "string" ? frontmatter["title"] : "book";
     mainPath = joinPath(input.folder, `${slug(title) || "book"}.md`);
@@ -200,6 +213,7 @@ export function importQuartoProject(input: QuartoImportInput): QuartoImport {
     const { body, frontmatter: own } = splitFrontmatter(text(main) ?? "");
     frontmatter = mergeOptions(settings(projectMeta), own);
     for (const key of BUILD_KEYS) delete frontmatter[key];
+    dropBundledFontPaths(frontmatter);
     mainPath = recordPath.get(main) ?? joinPath(input.folder, "manuscript.md");
     converted.add(main);
     mainBody = convertBody(body, main, [main]);

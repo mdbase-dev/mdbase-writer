@@ -10,7 +10,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "thumbnails": "WRITER_THUMBNAILS=write vitest run test/layout-render.test.ts -t thumbnails"
   },
   "dependencies": {
     "@lezer/common": "^1.2.3",

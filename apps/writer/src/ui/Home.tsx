@@ -4,7 +4,8 @@ import { plural as countLabel } from "./records.js";
 import { formatNumber } from "../i18n/presentation.js";
 import { useLingui } from "@lingui/react";
 // The collection's manuscripts, and creating a new one.
-import { TEMPLATES, type TemplateName } from "@mdbase-writer/core/meta";
+import { DEFAULT_STYLE, type TemplateName } from "@mdbase-writer/core/meta";
+import { layoutStyle } from "@mdbase-writer/core/layouts";
 import { pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
 import { STYLES, type StyleId } from "@mdbase-writer/core/styles";
 import { signalMdbaseMark } from "@mdbase-dev/ui/mark-activity";
@@ -23,6 +24,7 @@ import type { Command } from "@mdbase-dev/ui/command-palette";
 import { chapterEmbeds } from "../workspace/chapters.js";
 import { wordCount } from "../words.js";
 import { PlusIcon, SearchIcon, MoreIcon } from "./icons.js";
+import { LayoutGallery } from "./LayoutGallery.js";
 import { byRecentlyEdited, noteName, relativeTime, styleName, templateName } from "./names.js";
 import { DraftStore } from "../workspace/drafts.js";
 import { folderProject, importQuarto, zipProject, type QuartoImportResult } from "../workspace/import-quarto.js";
@@ -43,7 +45,6 @@ const NOTES_SHOWN = 8;
 const UNTYPED_SHOWN = 20;
 /** Placeholder rows shown immediately while a collection's manuscripts are loading. */
 const SKELETON_ROWS = [[46, 28], [62, 34], [38, 24], [54, 30], [42, 26], [58, 32]] as const;
-const templateOptions = () => TEMPLATES.map((t) => ({ value: t, label: templateName(t) }));
 const styleOptions = () => STYLES.map((s) => ({ value: s.id, label: styleName(s.id) }));
 
 interface HomeProps { backend: WriterBackend; onOpen(path: string): void; collectionPicker?: ReactNode; returnPath?: string | null; opening?: boolean; initialCreate?: boolean }
@@ -476,7 +477,15 @@ function NewManuscriptDialog({ backend, open, onClose, onOpen, candidates }: {
   useLingui();
   const [title, setTitle] = useState("");
   const [template, setTemplate] = useState<TemplateName>("article");
-  const [style, setStyle] = useState<StyleId>("chicago-notes-bibliography");
+  const [style, setStyle] = useState<StyleId>(DEFAULT_STYLE);
+  // The style follows the layout (IEEE's for the IEEE paper) until one is chosen by hand.
+  const [styleChosen, setStyleChosen] = useState(false);
+  const chooseLayout = (layout: TemplateName) => {
+    setTemplate(layout);
+    const own = layoutStyle(layout);
+    if (own && STYLES.some((s) => s.id === own)) setStyle(own as StyleId);
+    else if (!styleChosen) setStyle(DEFAULT_STYLE);
+  };
   const [creating, setCreating] = useState(false);
   const [starter, setStarter] = useState(false);
   const [notePath, setNotePath] = useState("");
@@ -621,13 +630,13 @@ function NewManuscriptDialog({ backend, open, onClose, onOpen, candidates }: {
             />
           </label>
           {untitled && <span id="new-title-problem" className="field-problem severity-error"><Trans>Give the manuscript a title; it can be changed later.</Trans></span>}</div>
-          <label><Trans>
-            Layout
-            <Select aria-label={t`Layout`} value={template} options={templateOptions()} onChange={setTemplate} />
-          </Trans></label>
+          <div className="span-2 layout-choice">
+            <span className="field-label"><Trans>Layout</Trans></span>
+            <LayoutGallery label={t`Layout`} value={template} onChange={chooseLayout} />
+          </div>
           <label><Trans>
             Citation style
-            <Select aria-label={t`Citation style`} value={style} options={styleOptions()} onChange={setStyle} />
+            <Select aria-label={t`Citation style`} value={style} options={styleOptions()} onChange={(s) => { setStyle(s); setStyleChosen(true); }} />
           </Trans></label>
           <label className="span-2 starter-option"><Trans><input type="checkbox" checked={starter} onChange={(event) => setStarter(event.target.checked)} /> Include a worked example of citations, figures and chapters</Trans></label>
           <button className="mdbase-button is-primary" type="submit" disabled={creating || adopting}>

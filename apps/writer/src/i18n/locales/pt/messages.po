@@ -286,6 +286,10 @@ msgstr "Uma quebra de página não pode ficar dentro de um div, lista ou citaç�
 msgid "Abstract"
 msgstr "Resumo"
 
+#: src/ui/names.ts
+msgid "ACM paper"
+msgstr "Artigo ACM"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Actual size"
 msgstr "Tamanho real"
@@ -348,6 +352,14 @@ msgstr "Anotações indisponíveis: {0} <0>Tentar anotações novamente</0>"
 #: src/ui/names.ts
 msgid "APA 7th edition"
 msgstr "7ª edição da APA"
+
+#: src/ui/names.ts
+msgid "APA 7th edition, double-spaced"
+msgstr "7ª edição da APA, espaço duplo"
+
+#: src/ui/names.ts
+msgid "APA paper"
+msgstr "Trabalho APA"
 
 #: src/ui/WorkspaceView.tsx
 msgid "appearance dark light"
@@ -443,6 +455,11 @@ msgstr "Alterar o layout"
 msgid "Change the word goal"
 msgstr "Alterar a meta de palavras"
 
+#: src/ui/Settings.tsx
+msgctxt "open the layout gallery"
+msgid "Change…"
+msgstr "Alterar…"
+
 #: src/ui/records.ts
 msgid "Changed elsewhere"
 msgstr "Alterado em outro lugar"
@@ -521,6 +538,10 @@ msgstr "Escolher coleção"
 #: src/ui/WorkspaceView.tsx
 msgid "Choose export format"
 msgstr "Escolher formato de exportação"
+
+#: src/ui/Settings.tsx
+msgid "Choose one…"
+msgstr "Escolha um…"
 
 #: src/editor/citation-editor.tsx
 #: src/ui/WorkspaceView.tsx
@@ -793,6 +814,11 @@ msgstr "Fechar o menu ou diálogo atual"
 msgid "Document actions"
 msgstr "Ações do documento"
 
+#: src/ui/Settings.tsx
+msgctxt "close the layout gallery"
+msgid "Done"
+msgstr "Concluído"
+
 #: src/ui/OutlinePanel.tsx
 msgid "Double-click or F2 to rename"
 msgstr "Clique duas vezes ou pressione F2 para renomear"
@@ -1048,6 +1074,14 @@ msgstr "A nota de rodapé [^{value}] é mencionada mais de uma vez."
 msgid "for citation terms and hyphenation"
 msgstr "para termos de citação e hifenização"
 
+#: src/ui/names.ts
+msgid "For Springer Nature journals"
+msgstr "Para periódicos da Springer Nature"
+
+#: src/ui/names.ts
+msgid "For Springer’s Lecture Notes in Computer Science"
+msgstr "Para as Lecture Notes in Computer Science da Springer"
+
 #: src/ui/NativeSignIn.tsx
 msgid "Forget collection"
 msgstr "Esquecer coleção"
@@ -1113,6 +1147,10 @@ msgstr "Os destaques não estão configurados nesta coleção."
 msgid "Highlights from Reader"
 msgstr "Destaques do Reader"
 
+#: src/ui/names.ts
+msgid "IEEE paper"
+msgstr "Artigo IEEE"
+
 #: src/i18n/diagnostics.ts
 msgid "Image “{value}” is missing. Add it to the collection or correct its path."
 msgstr "A imagem “{value}” não foi encontrada. Adicione-a à coleção ou corrija o caminho."
@@ -1161,6 +1199,10 @@ msgstr "Em {0}{1}{2}{3}{4}{5}"
 #: src/ui/SourcesPanel.tsx
 msgid "In highlights <0>{0}</0>{1}"
 msgstr "Nos destaques <0>{0}</0>{1}"
+
+#: src/ui/names.ts
+msgid "In the style of a LaTeX preprint on arXiv"
+msgstr "No estilo de um preprint em LaTeX no arXiv"
 
 #: src/ui/OutlinePanel.tsx
 msgid "In the whole manuscript; citations, code and math are not counted"
@@ -1266,9 +1308,9 @@ msgstr "Idioma"
 msgid "Layout"
 msgstr "Diagramação"
 
-#: src/ui/Home.tsx
-msgid "Layout<0/>"
-msgstr "Diagramação<0/>"
+#: src/ui/Settings.tsx
+msgid "Layouts in the collection"
+msgstr "Layouts na coleção"
 
 #: src/ui/Manuscripts.tsx
 #: src/ui/WorkspaceView.tsx
@@ -1655,6 +1697,10 @@ msgstr "Sobre a formação de recifes de coral"
 msgid "On the manuscript list, use the arrow keys or J and K, then Enter to open."
 msgstr "Na lista de manuscritos, use as setas ou J e K e depois Enter para abrir."
 
+#: src/ui/names.ts
+msgid "One column, with notes or references"
+msgstr "Uma coluna, com notas ou referências"
+
 #: src/i18n/diagnostics.ts
 msgid "Only {value} was imported as the manuscript; {other} became records it does not embed."
 msgstr "Apenas {value} foi importado como manuscrito; {other} viraram registros que ele não incorpora."
@@ -1834,6 +1880,10 @@ msgstr "A exportação para PDF excedeu o tempo limite. Tente novamente a prévi
 msgid "Preparing the preview. You can keep writing."
 msgstr "Preparando a prévia. Você pode continuar escrevendo."
 
+#: src/ui/names.ts
+msgid "Preprint"
+msgstr "Pré-publicação"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Preview"
 msgstr "Prévia"
@@ -1991,6 +2041,11 @@ msgstr "Substituir tudo"
 #: src/ui/WorkspaceView.tsx
 msgid "Replace with “{0}”"
 msgstr "Substituir por “{0}”"
+
+#: src/ui/names.ts
+msgctxt "layout name"
+msgid "Report"
+msgstr "Relatório"
 
 #: src/ui/WorkspaceView.tsx
 msgid "Resize sidebar panels"
@@ -2337,6 +2392,18 @@ msgstr "Dividir barra lateral"
 msgid "split stack outline comments sources"
 msgstr "dividir, empilhar, estrutura de tópicos, comentários, fontes"
 
+#: src/ui/names.ts
+msgid "Springer (numeric)"
+msgstr "Springer (numérico)"
+
+#: src/ui/names.ts
+msgid "Springer LNCS paper"
+msgstr "Artigo Springer LNCS"
+
+#: src/ui/names.ts
+msgid "Springer Nature article"
+msgstr "Artigo da Springer Nature"
+
 #: src/editor/Editor.tsx
 msgid "Start writing. Type / to insert or @ to cite."
 msgstr "Comece a escrever. Digite / para inserir ou @ para citar."
@@ -2622,6 +2689,15 @@ msgstr "Este documento já foi excluído."
 msgid "This fenced div has no closing :::."
 msgstr "Este div delimitado não tem o ::: de fechamento."
 
+#: src/workspace/workspace.ts
+msgid "This layout applies to PDF only. Word uses the article styles; pagination and layout will differ."
+msgstr "Este layout se aplica somente ao PDF. O Word usa os estilos do artigo; a paginação e o layout serão diferentes."
+
+#. placeholder {0}: styleName(implied)
+#: src/ui/Settings.tsx
+msgid "This layout is meant for {0} citations."
+msgstr "Este layout foi feito para citações no estilo {0}."
+
 #: src/backend/index-problem.ts
 msgid "This library is too large to index at once. Try opening a smaller collection."
 msgstr "Esta biblioteca é grande demais para ser indexada de uma só vez. Tente abrir uma coleção menor."
@@ -2640,6 +2716,14 @@ msgstr "Dica"
 msgid "Title"
 msgstr "Título"
 
+#: src/ui/names.ts
+msgid "Title page, contents and chapters"
+msgstr "Folha de rosto, sumário e capítulos"
+
+#: src/ui/names.ts
+msgid "Title page, contents and running heads"
+msgstr "Folha de rosto, sumário e cabeçalhos"
+
 #. placeholder {0}: shortcutLabel("mod+,")
 #: src/ui/WorkspaceView.tsx
 msgid "Title, authors, abstract, citation style, layout and language ({0})"
@@ -2648,6 +2732,14 @@ msgstr "Título, autores, resumo, estilo de citação, layout e idioma ({0})"
 #: src/ui/WorkspaceView.tsx
 msgid "track changes"
 msgstr "controlar alterações"
+
+#: src/ui/names.ts
+msgid "Two columns, for IEEE conferences"
+msgstr "Duas colunas, para conferências do IEEE"
+
+#: src/ui/names.ts
+msgid "Two columns, in ACM’s conference format"
+msgstr "Duas colunas, no formato de conferências da ACM"
 
 #: src/ui/DeleteDocumentDialog.tsx
 msgid "Type <0>{expectedName}</0> to confirm"
@@ -2725,6 +2817,11 @@ msgstr "Atualize o mdbase Connect e tente novamente."
 #: src/ui/Home.tsx
 msgid "Updating…"
 msgstr "Atualizando…"
+
+#. placeholder {0}: styleName(implied)
+#: src/ui/Settings.tsx
+msgid "Use {0}"
+msgstr "Usar {0}"
 
 #: src/ui/Home.tsx
 msgid "Use a note you already have…"

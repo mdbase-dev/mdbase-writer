@@ -1,0 +1,19 @@
+title: Writer LNCS
+author: mdbase Writer
+version: 1.0.0
+quarto-required: ">=1.9.0"
+contributes:
+  formats:
+    typst:
+      # Springer's Lecture Notes in Computer Science: numbered references,
+      # "Fig. 1", sections and subsections numbered.
+      csl: springer-lecture-notes-in-computer-science
+      section-numbering: "1.1"
+      reference-section-title: References
+      crossref:
+        fig-title: Fig.
+        fig-prefix: Fig.
+      template-partials:
+        - typst-template.typ
+        - page.typ
+        - typst-show.typ

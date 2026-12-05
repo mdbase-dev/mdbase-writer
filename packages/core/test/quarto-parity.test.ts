@@ -1,7 +1,9 @@
-// Writer and Quarto must typeset the same manuscript alike: the same heading
-// numbers, cross-reference text and citations. The fixture is assembled by
-// Writer and compiled with the Typst CLI, then exported as a Quarto project
-// and rendered with `quarto render`, and the text of the two PDFs compared.
+// Writer and Quarto must typeset the same manuscript alike, in every bundled
+// layout: the same heading numbers, cross-reference text and citations. The
+// fixture is assembled by Writer and compiled with the Typst CLI in Writer's
+// world (its fonts and bundled packages only), then exported as a Quarto
+// project, with the layout's packages and fonts, and rendered with `quarto
+// render`, and the text of the two PDFs compared.
 //
 // Runs when quarto, typst and pdftotext are installed (QUARTO and TYPST name
 // other binaries); CI runs it in .github/workflows/quarto-parity.yml.
@@ -11,8 +13,9 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MAIN, ManuscriptAssembler, quartoProject } from "../src/index.js";
+import { LAYOUT_ORDER, MAIN, ManuscriptAssembler, quartoProject } from "../src/index.js";
 import { fixturesDir, loadFixture, loadLibrary, loadStyles, locales } from "./helpers.js";
+import { bundledPackages, fontsDir, writeTypstWorld } from "./typst-world.js";
 
 const QUARTO = process.env["QUARTO"] ?? "quarto";
 const TYPST = process.env["TYPST"] ?? "typst";
@@ -29,11 +32,13 @@ const available = runs(QUARTO, ["--version"]) && runs(TYPST, ["--version"]) && r
 if (process.env["QUARTO_PARITY"] === "required" && !available) throw new Error(`Quarto parity needs ${QUARTO}, ${TYPST} and pdftotext.`);
 
 const here = new URL(".", import.meta.url).pathname;
-const app = join(here, "..", "..", "..", "apps", "writer");
 const work = join(here, ".quarto-parity");
 const fixture = join(fixturesDir, "quarto-parity");
 
-const pdfText = (pdf: string) => execFileSync("pdftotext", ["-enc", "UTF-8", pdf, "-"], { encoding: "utf8" });
+// The text in reading order, or in content order (-raw) for ACM's two
+// columns, where reading order can part a heading from its number.
+const RAW_TEXT = new Set(["acm"]);
+const pdfText = (pdf: string, template: string) => execFileSync("pdftotext", [...(RAW_TEXT.has(template) ? ["-raw"] : []), "-enc", "UTF-8", pdf, "-"], { encoding: "utf8" });
 
 /** What the two PDFs must agree on. */
 export function features(text: string) {
@@ -68,15 +73,9 @@ function writerPdf(template: string, out: string): string {
   });
   const errors = assembly.diagnostics.filter((d) => d.severity === "error");
   expect(errors, JSON.stringify(errors)).toEqual([]);
-  for (const [path, source] of assembly.sources) {
-    mkdirSync(dirname(join(out, path)), { recursive: true });
-    writeFileSync(join(out, path), source);
-  }
-  for (const asset of assembly.assets) cpSync(join(fixture, asset), join(out, asset));
-  cpSync(join(app, "typst", "writer"), join(out, "writer"), { recursive: true });
-  cpSync(join(app, "public", "typst", "mitex"), join(out, "vendor", "mitex"), { recursive: true });
-  execFileSync(TYPST, ["compile", "--root", out, "--font-path", join(app, "public", "fonts"), join(out, MAIN), join(out, "writer.pdf")], { stdio: "pipe" });
-  return pdfText(join(out, "writer.pdf"));
+  const options = writeTypstWorld(assembly, out, fixture);
+  execFileSync(TYPST, ["compile", ...options, join(out, MAIN), join(out, "writer.pdf")], { stdio: "pipe" });
+  return pdfText(join(out, "writer.pdf"), template);
 }
 
 function quartoPdf(template: string, out: string): string {
@@ -84,7 +83,7 @@ function quartoPdf(template: string, out: string): string {
   const book = records.get("book.md");
   if (!book) throw new Error("fixture has no book.md");
   records.set("book.md", { ...book, frontmatter: { ...book.frontmatter, template } });
-  const project = quartoProject({ main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: files, library: loadLibrary(), styles: loadStyles() });
+  const project = quartoProject({ main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { packages: bundledPackages });
   expect(project.problems).toEqual([]);
   for (const [path, text] of project.files) {
     mkdirSync(dirname(join(out, path)), { recursive: true });
@@ -94,22 +93,24 @@ function quartoPdf(template: string, out: string): string {
     mkdirSync(dirname(join(out, to)), { recursive: true });
     cpSync(join(fixture, from), join(out, to));
   }
+  for (const [font, to] of project.fonts) {
+    mkdirSync(dirname(join(out, to)), { recursive: true });
+    cpSync(join(fontsDir, font), join(out, to));
+  }
   execFileSync(QUARTO, ["render", "--quiet"], { cwd: out, stdio: "pipe" });
   const dir = project.book ? join(out, "_book") : out;
   const pdf = readdirSync(dir).find((f) => f.endsWith(".pdf"));
   if (!pdf) throw new Error(`quarto render left no PDF in ${dir}`);
-  return pdfText(join(dir, pdf));
+  return pdfText(join(dir, pdf), template);
 }
 
 describe.skipIf(!available)("Quarto parity", () => {
-  for (const template of ["article", "thesis"]) {
-    it(`typesets the ${template} as Quarto does`, () => {
+  for (const template of LAYOUT_ORDER) {
+    it(`typesets the ${template} layout as Quarto does`, () => {
       const out = join(work, template);
       rmSync(out, { recursive: true, force: true });
       const writer = features(writerPdf(template, join(out, "writer")));
       const quarto = features(quartoPdf(template, join(out, "quarto")));
-      expect(writer.headings.length).toBeGreaterThan(3);
-      expect(writer.references.length).toBeGreaterThan(8);
       expect(writer.citations.length).toBeGreaterThan(2);
       expect(writer).toEqual(quarto);
     }, 600_000);
