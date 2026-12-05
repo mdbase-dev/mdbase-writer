@@ -34,7 +34,8 @@ These recordings use sample data, not a real collection.
 - Build a longer manuscript from separate chapter records.
 - Add headings, figures, footnotes, labels, and cross-references.
 - Leave comments and suggested edits alongside the text.
-- Choose an article or thesis layout, or a Quarto Typst extension in the collection, and a
+- Choose a layout from a gallery (article, thesis or book, report, preprint, APA, IEEE, ACM,
+  Springer LNCS or Springer Nature), or a Quarto Typst extension in the collection, and a
   citation style.
 - Export PDF, Word (DOCX), or a Quarto project that `quarto render` builds to the same document.
   Exports check embedded chapters and images first and tell you before downloading anything
@@ -183,10 +184,11 @@ used last in this browser.
 
 - **PDF:** the typeset document, using the selected layout.
 - **Word (DOCX):** an editable document with formatted citations and resolved cross-references.
-  Word uses its own document styles, not the exact PDF layout. A custom Typst layout affects
-  PDF only; Word uses article styles for those layouts.
+  Word uses its own document styles, not the exact PDF layout. Only the article and thesis
+  layouts have Word styles of their own; with any other layout, Word uses the article styles.
 - **Quarto project (ZIP):** a project that `quarto render` builds: the manuscript as `.qmd`,
-  the layout as a Quarto extension, references, citation style, bibliography files and images.
+  the layout as a Quarto extension (with the Typst packages and fonts it needs), references,
+  citation style, bibliography files and images.
   A thesis becomes a Quarto book with a file per chapter. **Export Quarto project with a file
   per chapter** in the command palette keeps an article's chapters as separate files too.
 

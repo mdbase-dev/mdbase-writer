@@ -5,15 +5,18 @@
 // `{{< include >}}`), the cited sources as CSL-JSON beside any bibliography
 // files the manuscript names, the citation style and the images. A
 // manuscript in the thesis layout becomes a Quarto book: each record
-// embedded at the top level of the main record is a chapter.
+// embedded at the top level of the main record is a chapter. A bundled
+// layout's extension carries the Typst Universe packages it imports (under
+// `typst/packages/`, where Quarto looks for them) and the fonts it uses that
+// Typst does not embed.
 import type { SyntaxNode } from "@lezer/common";
 import { stringify as yamlStringify } from "yaml";
 
 import { isAnnotation } from "./annotations.js";
 import { parseBibliography } from "./bibliography.js";
-import { BUNDLED_LAYOUTS } from "./bundled-layouts.js";
+import { BUNDLED_LAYOUTS, LAYOUT_PACKAGES } from "./bundled-layouts.js";
 import { exportMarkdownParser } from "./export-markdown.js";
-import { formatOptions, parseExtension } from "./layouts.js";
+import { formatOptions, LAYOUT_FONTS, parseExtension } from "./layouts.js";
 import { citedReferences, createExpander, manuscriptSettings, qmdName, quartoNumbering, type MaterializeInput } from "./materialize.js";
 import type { Author, ManuscriptMeta } from "./meta.js";
 import { joinPath, resolveLinkTarget } from "./records.js";
@@ -21,6 +24,13 @@ import { joinPath, resolveLinkTarget } from "./records.js";
 export interface QuartoProjectOptions {
   /** Each embedded record in its own .qmd file, brought in with `{{< include >}}` (a book's chapters always are). */
   readonly includes?: boolean;
+  /**
+   * The bundled Typst packages' files (`loadBundledPackages` in
+   * bundled-packages.ts), for a layout that imports some. Passed in so that the app loads them only
+   * to export; without them the project names the packages, and Quarto
+   * downloads them from Typst Universe.
+   */
+  readonly packages?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 export interface QuartoProject {
@@ -30,6 +40,8 @@ export interface QuartoProject {
   readonly media: ReadonlyMap<string, string>;
   /** Collection path → project path, for bibliography files copied as they are. */
   readonly bibliographies: ReadonlyMap<string, string>;
+  /** Writer's font file (apps/writer/public/fonts) → project path, for the fonts the layout uses. */
+  readonly fonts: ReadonlyMap<string, string>;
   readonly problems: readonly string[];
   /** The project is a Quarto book (the thesis layout). */
   readonly book: boolean;
@@ -57,14 +69,29 @@ export function quartoAuthors(authors: readonly Author[]): unknown[] {
   });
 }
 
+interface LayoutFiles {
+  readonly format: string;
+  readonly files: [string, string][];
+  /** Font file → project path. */
+  readonly fonts: Map<string, string>;
+  /** The folder holding the fonts, for `font-paths`. */
+  readonly fontDir?: string;
+}
+
 /** The format name and extension files for the manuscript's layout. */
-function layoutFiles(input: MaterializeInput, meta: ManuscriptMeta, problems: string[]): { format: string; files: [string, string][] } {
+function layoutFiles(input: MaterializeInput, meta: ManuscriptMeta, problems: string[], options: QuartoProjectOptions): LayoutFiles {
   const texts = input.texts;
   const problem = input.formatProblem ?? ((message: string) => message);
   const layout = meta.layout;
   if (layout.kind === "bundled") {
     const name = `writer-${layout.name}`;
-    return { format: `${name}-typst`, files: Object.entries(BUNDLED_LAYOUTS[layout.name] ?? {}).map(([file, text]) => [`_extensions/${name}/${file}`, text]) };
+    const files: [string, string][] = Object.entries(BUNDLED_LAYOUTS[layout.name] ?? {}).map(([file, text]) => [`_extensions/${name}/${file}`, text]);
+    for (const id of LAYOUT_PACKAGES[layout.name] ?? []) {
+      for (const [file, text] of Object.entries(options.packages?.[id] ?? {})) files.push([`_extensions/${name}/typst/packages/${id}/${file}`, text]);
+    }
+    const fontDir = `_extensions/${name}/fonts`;
+    const fonts = new Map((LAYOUT_FONTS[layout.name] ?? []).map((file) => [file, `${fontDir}/${file}`]));
+    return { format: `${name}-typst`, files, fonts, ...(fonts.size ? { fontDir } : {}) };
   }
   if (layout.kind === "extension") {
     const manifestPath = [joinPath(layout.dir, "_extension.yml"), joinPath(layout.dir, "_extension.yaml")].find((p) => texts?.has(p)) ?? joinPath(layout.dir, "_extension.yml");
@@ -75,14 +102,14 @@ function layoutFiles(input: MaterializeInput, meta: ManuscriptMeta, problems: st
       if (text !== undefined) files.push([`_extensions/${layout.name}/${partial}`, text]);
     }
     problems.push(problem(`The ${layout.name} extension's manifest and template partials are included; copy any other files it needs (filters, fonts) from ${layout.dir}.`, { code: "export-extension-files", values: [layout.name, layout.dir] }));
-    return { format: `${layout.name}-typst`, files };
+    return { format: `${layout.name}-typst`, files, fonts: new Map() };
   }
   problems.push(problem(`The .typ layout ${layout.path} is not a Quarto extension; the project uses Quarto's own Typst format.`, { code: "export-legacy-layout", values: [layout.path] }));
-  return { format: "typst", files: [] };
+  return { format: "typst", files: [], fonts: new Map() };
 }
 
 /** Document settings for Quarto: the manuscript's own, with Writer's rewritten. */
-function documentSettings(meta: ManuscriptMeta, frontmatter: Readonly<Record<string, unknown>>, bibliography: readonly string[], book: boolean): Record<string, unknown> {
+function documentSettings(meta: ManuscriptMeta, frontmatter: Readonly<Record<string, unknown>>, bibliography: readonly string[], book: boolean, fontDir?: string): Record<string, unknown> {
   // The manuscript's own settings: the layout's defaults come back from its extension.
   const own: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(frontmatter)) if (!OWN_KEYS.has(key) && value !== undefined) own[key] = value;
@@ -98,8 +125,14 @@ function documentSettings(meta: ManuscriptMeta, frontmatter: Readonly<Record<str
     citeproc: true,
     "link-citations": true,
   };
-  // Writer heads the bibliography "Bibliography" unless told otherwise; Pandoc adds no heading.
-  if (typeof settings["reference-section-title"] !== "string") settings["reference-section-title"] = "Bibliography";
+  // Typst finds the layout's fonts beside the extension (paths are relative to the document).
+  if (fontDir) {
+    const own = settings["font-paths"];
+    settings["font-paths"] = [...(Array.isArray(own) ? own : typeof own === "string" ? [own] : []), fontDir];
+  }
+  // Writer heads the bibliography "Bibliography" unless told otherwise (the
+  // layout's extension may: IEEE's says "References"); Pandoc adds no heading.
+  if (typeof meta.options["reference-section-title"] !== "string") settings["reference-section-title"] = "Bibliography";
   if (book) {
     // A book's title, authors and date go under `book:`.
     for (const key of ["title", "subtitle", "author", "date", "abstract"]) delete settings[key];
@@ -143,7 +176,7 @@ export function quartoProject(input: MaterializeInput, options: QuartoProjectOpt
   const expander = createExpander({ ...input, library }, { validateFigures: true, files: book || Boolean(options.includes), includeName: names.includeName });
   const problems = expander.problems;
   const files = new Map<string, string>();
-  const layout = layoutFiles(input, meta, problems);
+  const layout = layoutFiles(input, meta, problems, options);
   for (const [path, text] of layout.files) files.set(path, text);
 
   // Bibliography files travel as they are; references.json holds the Reader sources.
@@ -174,13 +207,13 @@ export function quartoProject(input: MaterializeInput, options: QuartoProjectOpt
         chapters: chapters.chapters,
         ...(chapters.appendices.length ? { appendices: chapters.appendices } : {}),
       },
-      ...documentSettings(meta, mainFrontmatter, bibliography, true),
+      ...documentSettings(meta, mainFrontmatter, bibliography, true, layout.fontDir),
       format,
     })}\n`);
     main = ".";
   } else {
     const body = expander.expand(input.main, []).trim();
-    files.set("manuscript.qmd", `${frontmatter({ ...documentSettings(meta, mainFrontmatter, bibliography, false), format })}${body}\n`);
+    files.set("manuscript.qmd", `${frontmatter({ ...documentSettings(meta, mainFrontmatter, bibliography, false, layout.fontDir), format })}${body}\n`);
     for (const [name, text] of expander.files) files.set(name, text);
     files.set("_quarto.yml", `${yaml({ project: { type: "default", render: ["manuscript.qmd"] } })}\n`);
     main = "manuscript.qmd";
@@ -190,7 +223,7 @@ export function quartoProject(input: MaterializeInput, options: QuartoProjectOpt
   files.set("references.json", `${JSON.stringify(references, null, 2)}\n`);
   files.set("style.csl", input.styles.get(meta.style) ?? input.texts?.get(meta.style) ?? "");
   files.set("README.md", projectReadme(book, main));
-  return { files, media: expander.media, bibliographies, problems, book, main };
+  return { files, media: expander.media, bibliographies, fonts: layout.fonts, problems, book, main };
 }
 
 function dateValue(value: unknown): unknown {

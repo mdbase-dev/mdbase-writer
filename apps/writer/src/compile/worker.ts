@@ -4,7 +4,8 @@
 // while a compile runs, later messages only update state, and the next
 // compile uses the newest of everything.
 import { createTypstCompiler, type TypstCompiler } from "@myriaddreamin/typst.ts/compiler";
-import { disableDefaultFontAssets, loadFonts } from "@myriaddreamin/typst.ts/options.init";
+import { disableDefaultFontAssets, loadFonts, withAccessModel, withPackageRegistry } from "@myriaddreamin/typst.ts/options.init";
+import { MemoryAccessModel } from "@myriaddreamin/typst.ts/fs/memory";
 import compilerPackage from "@myriaddreamin/typst-ts-web-compiler/package.json";
 import {
   MAIN,
@@ -17,7 +18,11 @@ import {
   type WriterRecord,
 } from "@mdbase-writer/core";
 
+import { LAYOUT_PACKAGES } from "@mdbase-writer/core/bundled-layouts";
+import { BUNDLED_PACKAGES, loadBundledPackages } from "@mdbase-writer/core/bundled-packages";
 import { PathIndex, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
+import fontInfo from "./font-info.json";
+import { downloadSync, importedPackages, WriterPackageRegistry } from "./packages.js";
 import { sourceMarks, type RawMark } from "./marks.js";
 import { fetchPreviewAsset } from "../async.js";
 import type { BlockPosition, CompileResult, FromWorker, ToWorker, SourceMark, WriterDiagnostic } from "./protocol.js";
@@ -26,7 +31,16 @@ import { loadStyles } from "./styles.js";
 declare const self: DedicatedWorkerGlobalScope;
 
 const runtime = import.meta.glob("../../typst/**/*.typ", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+/** Fonts the article and thesis layouts use, loaded before the first compile. */
 const FONTS = ["LibertinusSerif-Regular.otf", "LibertinusSerif-Italic.otf", "LibertinusSerif-Bold.otf", "LibertinusSerif-BoldItalic.otf", "NewCMMath-Regular.otf", "DejaVuSansMono.ttf"];
+/**
+ * The rest of public/fonts, for the other layouts: the compiler knows their
+ * families and coverage from font-info.json and fetches a font the first
+ * time a document uses it.
+ */
+const lazyFonts = (baseUrl: string) => Object.entries(fontInfo as Record<string, { info: unknown; conditions?: unknown }>)
+  .filter(([file]) => !FONTS.includes(file))
+  .map(([file, cache]) => ({ ...cache, blob: () => downloadSync(`${baseUrl}fonts/${file}`) ?? new Uint8Array() }));
 const MITEX = ["lib.typ", "mitex.typ", "mitex.wasm", "specs/mod.typ", "specs/prelude.typ", "specs/latex/standard.typ"];
 /** Shown for an image until its bytes arrive. */
 const PENDING_IMAGE = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"/>');
@@ -44,6 +58,13 @@ async function compilerUrl(baseUrl: string): Promise<string> {
 }
 
 let compiler: TypstCompiler | undefined;
+const packageFiles = new MemoryAccessModel();
+const packages = new WriterPackageRegistry({
+  files: packageFiles,
+  bundled: Object.keys(BUNDLED_PACKAGES),
+  collectionFiles: () => filePaths,
+  download: downloadSync,
+});
 const assembler = new ManuscriptAssembler();
 let library = new Map<string, CslItem>();
 let styles = new Map<string, string>();
@@ -72,36 +93,72 @@ const bytes = async (url: string) => new Uint8Array(await (await fetchPreviewAss
 
 const mark = (name: string) => { if (import.meta.env.DEV) performance.mark(`writer:${name}`); };
 let preparation: Promise<{ compiler: TypstCompiler; initMs: number }> | undefined;
+/** What building a compiler needs, fetched once: a rebuilt compiler reuses it. */
+let compilerAssets: { baseUrl: string; fonts: Promise<Uint8Array[]>; mitex: Promise<Uint8Array[]>; module: Promise<Response> } | undefined;
+
 function prepare(baseUrl: string) {
   return preparation ??= (async () => {
     const started = performance.now();
     mark("compiler-start");
-    const c = createTypstCompiler();
-    const fonts = Promise.all(FONTS.map((f) => bytes(`${baseUrl}fonts/${f}`))).then((loaded) => {
-      mark("fonts-ready");
-      return loaded;
-    });
-    void fonts.catch(() => {});
     // Start WASM streaming while the fonts download. Only the builder needs
     // the font bytes, once the module is ready.
-    const initializer = c.init({
-      getModule: () => compilerUrl(baseUrl).then(fetchPreviewAsset),
-      beforeBuild: [
-        disableDefaultFontAssets(),
-        async (stage, context) => loadFonts(await fonts)(stage, context),
-      ],
-    });
-    const [, mitex] = await Promise.all([
-      initializer,
-      Promise.all(MITEX.map((f) => bytes(`${baseUrl}typst/mitex/${f}`))),
-    ]);
-    mark("wasm-ready");
-    MITEX.forEach((f, i) => c.mapShadow(`/vendor/mitex/${f}`, mitex[i] ?? new Uint8Array()));
-    for (const [path, source] of Object.entries(runtime)) c.addSource(path.replace(/^\.\.\/\.\.\/typst/, ""), source);
+    compilerAssets = {
+      baseUrl,
+      fonts: Promise.all(FONTS.map((f) => bytes(`${baseUrl}fonts/${f}`))).then((loaded) => {
+        mark("fonts-ready");
+        return loaded;
+      }),
+      mitex: Promise.all(MITEX.map((f) => bytes(`${baseUrl}typst/mitex/${f}`))),
+      module: compilerUrl(baseUrl).then(fetchPreviewAsset),
+    };
+    void compilerAssets.fonts.catch(() => {});
+    void compilerAssets.mitex.catch(() => {});
+    void compilerAssets.module.catch(() => {});
+    const c = await buildCompiler();
     mark("compiler-prepared");
     // Do not expose the compiler to drain until the init snapshot has arrived.
     return { compiler: c, initMs: performance.now() - started };
   })();
+}
+
+/**
+ * A compiler with Writer's fonts, file access, packages and Typst runtime.
+ * The WASM module is instantiated once, by the first; a later one (see
+ * `rebuildCompiler`) only builds a new world on it.
+ */
+async function buildCompiler(): Promise<TypstCompiler> {
+  const { baseUrl, fonts, mitex, module } = compilerAssets!;
+  const c = createTypstCompiler();
+  await c.init({
+    getModule: () => module,
+    beforeBuild: [
+      disableDefaultFontAssets(),
+      async (stage, context) => loadFonts([...await fonts, ...lazyFonts(baseUrl)])(stage, context),
+      withAccessModel(packageFiles),
+      withPackageRegistry(packages),
+    ],
+  });
+  mark("wasm-ready");
+  const mitexFiles = await mitex;
+  MITEX.forEach((f, i) => c.mapShadow(`/vendor/mitex/${f}`, mitexFiles[i] ?? new Uint8Array()));
+  for (const [path, source] of Object.entries(runtime)) c.addSource(path.replace(/^\.\.\/\.\.\/typst/, ""), source);
+  return c;
+}
+
+/**
+ * Typst keeps a package it could not find as not found for the compiler's
+ * life (`reset` does not forget it), so once such a package may be found a
+ * new compiler takes over, with the old one's sources and files.
+ */
+async function rebuildCompiler(old: TypstCompiler): Promise<TypstCompiler> {
+  const c = await buildCompiler();
+  for (const [path, data] of assetData) c.mapShadow(`/${path}`, data);
+  for (const asset of requestedAssets) if (!assetData.has(asset)) c.mapShadow(`/${asset}`, PENDING_IMAGE);
+  for (const [path, source] of pushed) c.addSource(path, source);
+  compiler = c;
+  // The wrapper has no dispose of its own; free the WASM compiler it holds.
+  (old as unknown as { compiler?: { free(): void } }).compiler?.free();
+  return c;
 }
 
 async function init(message: Extract<ToWorker, { type: "init" }>) {
@@ -169,7 +226,15 @@ interface TypstDiagnostic {
   readonly message: string;
 }
 
+/** Gives the registry the files of bundled packages it does not have yet. */
+async function loadPackages(ids: readonly string[]): Promise<void> {
+  const missing = ids.filter((id) => !packages.hasBundled(id));
+  if (!missing.length) return;
+  for (const [id, files] of Object.entries(await loadBundledPackages(missing))) packages.addBundled(id, files);
+}
+
 async function compile(c: TypstCompiler): Promise<CompileResult> {
+  // `c` changes when the compiler is rebuilt (see rebuildCompiler).
   const started = performance.now();
   const assembly = assembler.assemble({ main, records, recordPaths, filePaths, library, styles, locales, texts, annotationPaths, sourceKeys });
   const assembled = performance.now();
@@ -182,8 +247,25 @@ async function compile(c: TypstCompiler): Promise<CompileResult> {
     }
   }
   pushSources(c, assembly.sources);
+  // The bundled packages the layout and the document import, before Typst
+  // asks for them: one it asks for too soon stays not found.
+  const layout = assembly.meta.layout;
+  await loadPackages([...(layout.kind === "bundled" ? LAYOUT_PACKAGES[layout.name] ?? [] : []), ...importedPackages(assembly.sources.values(), BUNDLED_PACKAGES)]);
+  if (packages.takeRetry()) c = await rebuildCompiler(c);
 
   let outcome = await typeset(c);
+  // A bundled package Typst asked for that the scan missed (an import built
+  // from a string): load it and typeset again with a new compiler.
+  const bundledNeeded = packages.takeNeededBundled();
+  if (bundledNeeded.length) {
+    await loadPackages(bundledNeeded);
+    if (packages.takeRetry()) c = await rebuildCompiler(c);
+    outcome = await typeset(c);
+  }
+  // A package in a collection extension whose files are still loading: the
+  // compile after they arrive uses it, so its "not found" is not a problem.
+  const pendingPackages = packages.takeNeeded().filter((p) => !loadedAssets.has(p));
+  if (pendingPackages.length) outcome = { ...outcome, diagnostics: outcome.diagnostics.filter((d) => !/package/i.test(d.message)) };
   // An error inside a raw Typst block can swallow the rest of its file (an
   // unclosed parenthesis). Replace just the offending blocks and try again.
   const broken = brokenRawBlocks(assembly, outcome.diagnostics);
@@ -215,7 +297,7 @@ async function compile(c: TypstCompiler): Promise<CompileResult> {
     meta: assembly.meta,
     order: assembly.order,
     unloaded: assembly.unloaded,
-    neededAssets,
+    neededAssets: [...neededAssets, ...pendingPackages.filter((p) => !neededAssets.includes(p))],
     labels: [...assembly.labels],
     references: assembly.debug.bibliography,
     timings: {
@@ -388,6 +470,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
         if (TEXT_FILE_EXTENSION.test(path)) texts.set(path, new TextDecoder().decode(data));
         assetData.set(path, data);
         compiler?.mapShadow(`/${path}`, data);
+        packages.addCollectionFile(path, data);
         loadedAssets.add(path);
       }
       break;

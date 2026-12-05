@@ -1,0 +1,16 @@
+title: Writer report
+author: mdbase Writer
+version: 1.0.0
+quarto-required: ">=1.9.0"
+contributes:
+  formats:
+    typst:
+      # A report or working paper: a title page, the contents, numbered
+      # sections.
+      papersize: a4
+      toc: true
+      toc-depth: 2
+      template-partials:
+        - typst-template.typ
+        - page.typ
+        - typst-show.typ

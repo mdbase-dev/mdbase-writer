@@ -10,3 +10,5 @@ apps/writer/public/.well-known/
 apps/writer/out/
 apps/writer/src/generated/
 packages/core/test/.quarto-parity/
+packages/core/test/.layout-render/
+packages/core/.typst-packages-work/

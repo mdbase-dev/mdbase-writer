@@ -1,0 +1,14 @@
+title: Writer preprint
+author: mdbase Writer
+version: 1.0.0
+quarto-required: ">=1.9.0"
+contributes:
+  formats:
+    typst:
+      # The look of a LaTeX preprint on arXiv.
+      section-numbering: "1.1"
+      reference-section-title: References
+      template-partials:
+        - typst-template.typ
+        - page.typ
+        - typst-show.typ

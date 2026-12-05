@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { importQuartoProject, quartoProject, splitFrontmatter, type WriterRecord } from "../src/index.js";
 import { loadFixture, loadLibrary, loadStyles } from "./helpers.js";
+import { bundledPackages } from "./typst-world.js";
 
 const texts = (files: Record<string, string>) => new Map(Object.entries(files));
 const importOf = (files: Record<string, string>, extra: string[] = []) =>
@@ -103,13 +104,14 @@ describe("importQuartoProject", () => {
     expect(JSON.parse(project.files.get("references.json")!)).toEqual([expect.objectContaining({ id: key })]);
   });
 
-  for (const template of ["article", "thesis"]) {
+  for (const template of ["article", "thesis", "ieee"]) {
     it(`reads back a ${template} Writer exported`, () => {
       const { records, files } = loadFixture("quarto-parity");
       const book = records.get("book.md") as WriterRecord;
       records.set("book.md", { ...book, frontmatter: { ...book.frontmatter, template } });
-      const project = quartoProject({ main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { includes: true });
-      const result = importQuartoProject({ paths: [...project.files.keys(), ...project.media.values()], texts: new Map(project.files), folder: "imported", styles: loadStyles() });
+      const project = quartoProject({ main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { includes: true, packages: bundledPackages });
+      const result = importQuartoProject({ paths: [...project.files.keys(), ...project.media.values(), ...project.fonts.values()], texts: new Map(project.files), folder: "imported", styles: loadStyles() });
+      expect(result.manuscript.frontmatter["font-paths"]).toBeUndefined();
       expect(result.problems).toEqual([]);
       expect(result.manuscript.frontmatter).toMatchObject({ title: "Parity", csl: "apa", "number-sections": true, nocite: "@agambenBartleby99" });
       expect(result.manuscript.frontmatter["format"]).toEqual({ [`writer-${template}-typst`]: "default" });

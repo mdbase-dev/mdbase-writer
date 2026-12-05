@@ -8,11 +8,15 @@ are Writer's own, deliberately; they are listed at the end.
 The two are kept alike by a test: `packages/core/test/quarto-parity.test.ts`
 typesets a fixture manuscript (`packages/core/test/fixtures/quarto-parity`)
 with Writer, exports it, renders the project with Quarto 1.11.9, and compares
-the PDFs' heading numbers, cross-reference text and citations, for the
-article and the thesis layout. CI runs it (`.github/workflows/quarto-parity.yml`)
-when `packages/core` or `apps/writer/typst` change. Locally it runs when
-`quarto`, `typst` (0.14.2, the version of Writer's in-browser compiler) and
-`pdftotext` are on the `PATH`, or named by `QUARTO` and `TYPST`.
+the PDFs' heading numbers, cross-reference text and citations, in every
+bundled layout. `packages/core/test/layout-render.test.ts` typesets a sample
+paper (`packages/core/test/fixtures/layout-sample`) in each layout with only
+Writer's fonts and bundled packages, as the browser does, and again with only
+Typst's embedded fonts and the fonts the layout's export ships, and fails on
+any warning. CI runs both (`.github/workflows/quarto-parity.yml`) when
+`packages/core`, `apps/writer/typst` or Writer's fonts change. Locally they
+run when `quarto`, `typst` (0.14.2, the version of Writer's in-browser
+compiler) and `pdftotext` are on the `PATH`, or named by `QUARTO` and `TYPST`.
 
 ## Supported
 
@@ -106,8 +110,9 @@ number. New manuscripts write `number-sections: true`, which numbers as
 Quarto does ("1.1.a" at the third level). Exports write the numbering out,
 so Quarto matches either way.
 
-`template` is Writer's own: it names the layout (`article`, `thesis`, a
-Quarto extension in the collection, or a `.typ` file). A `format:` naming an
+`template` is Writer's own: it names the layout (a bundled one, such as
+`article`, `thesis` or `ieee`, a Quarto extension in the collection, or a
+`.typ` file). A `format:` naming an
 extension (`format: acme-typst`) chooses it too. Exports turn it into
 Quarto's `format:`.
 
@@ -122,12 +127,47 @@ Typst and the definitions Quarto provides, under Quarto's parameter names.
 The thesis layout also has a `numbering.typ` partial, which only Quarto
 reads, for chapter-based numbering in Quarto's own output.
 
+Writer bundles these layouts, offered in a gallery (**New manuscript** and
+**Settings → Layout → Change…**) with a picture of each one's first page:
+
+| `template` | Layout | Built on | Defaults |
+|---|---|---|---|
+| `article` | One column, notes or references | Writer's own | A4 |
+| `thesis` | Title page, contents, chapters | Writer's own | A4, contents, chapter numbering |
+| `report` | Title page, contents, running heads | Writer's own | A4, contents |
+| `preprint` | A LaTeX preprint on arXiv | [arkheion](https://typst.app/universe/package/arkheion) 0.1.2 | sections numbered |
+| `apa` | APA 7th edition paper, professional or student (`documentmode: stu`) | Writer's own, with apaquarto's field names (`shorttitle`, `course`, `professor`, `duedate`, `author-note`) | APA style, US Letter |
+| `ieee` | IEEE conference paper | [charged-ieee](https://typst.app/universe/package/charged-ieee) 0.1.4 | IEEE style, "Fig. 1", "TABLE I", US Letter |
+| `acm` | ACM conference paper (acmart's sigconf, without the rights block) | [faithful-acmart](https://typst.app/universe/package/faithful-acmart) 0.2.0 | ACM style |
+| `lncs` | Springer Lecture Notes in Computer Science | Writer's own, adapted from [fine-lncs](https://typst.app/universe/package/fine-lncs) | LNCS style, "Fig. 1", sections numbered |
+| `springer-nature` | Springer Nature journal article | [stellar-springer-nature](https://typst.app/universe/package/stellar-springer-nature) 0.1.0 | Springer numeric style, "Fig. 1", sections numbered |
+
+A layout's citation style is a default: a manuscript's own `csl` wins.
+Choosing a layout in **New manuscript** also chooses its style, until you
+choose one yourself; in **Settings**, a layout whose style the manuscript
+does not use offers to switch to it.
+
+The Typst Universe packages the bundled layouts import are vendored in
+`packages/core/assets/typst-packages/` (with `scripts/vendor-typst-packages.mjs`)
+and bundled, so they typeset offline. The fonts the layouts use beyond
+Writer's own (TeX Gyre Termes and Cursor, Libertinus Sans and Math, New
+Computer Modern, Inconsolata) are in `apps/writer/public/fonts`; the browser
+fetches each the first time a document uses it.
+
+A Typst package a manuscript imports itself (in a `{=typst}` block or a
+collection layout) is found, as `quarto render` would find it, in a Quarto
+extension in the collection (`_extensions/…/typst/packages/<namespace>/<name>/<version>/`),
+then among the bundled ones, then, for `@preview` packages, downloaded from
+Typst Universe (packages.typst.org), as the Typst CLI does. Only the
+package's name and version are sent.
+
 A Quarto Typst extension in the collection works as a layout: put it in an
 `_extensions/<name>/` (or `_extensions/<org>/<name>/`) folder beside the
 manuscript or in a folder above it, and choose it under **Settings →
-Layout**. Writer loads the manifest and the partials it lists; files those
-import, filters and fonts are not loaded (Quarto's default partials stand in
-for any it does not list). The collection must include these files in its
+Layout**. Writer loads the manifest and the partials it lists, and the Typst
+packages under its `typst/packages/`; other files those import, filters and
+fonts are not loaded (Quarto's default partials stand in for any it does not
+list). The collection must include these files in its
 index. A single `.typ` file defining
 `template(title:, subtitle:, authors:, abstract:, date:, body)` still works,
 as before.
@@ -135,7 +175,9 @@ as before.
 ### Export and import
 
 **Export → Quarto project** writes a zip that `quarto render` builds: the
-layout under `_extensions/writer-<layout>/`, the manuscript as
+layout under `_extensions/writer-<layout>/`, with the Typst packages it
+imports under `typst/packages/` and the fonts it needs that Typst does not
+embed under `fonts/` (named by `font-paths`), the manuscript as
 `manuscript.qmd` (with embedded records inlined, or each in its own
 `_name.qmd` file brought in with `{{< include >}}`, from the command palette's
 **Export Quarto project with a file per chapter**), the cited Reader sources
@@ -153,7 +195,8 @@ bibliography files and extensions keep their paths beside the manuscript:
 Writer asks, when you choose the project, to add files to the collection, and
 lists any it could not add for you to copy in.
 A style identical to a bundled one is named by its id. Writer's own layouts
-in a project it exported are recognised and not copied.
+in a project it exported, with their packages and fonts, are recognised and
+not copied.
 
 ## Deliberate differences
 

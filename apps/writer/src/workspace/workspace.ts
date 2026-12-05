@@ -12,6 +12,7 @@ import { isMdbaseError, type JsonObject, type RecordView as NativeRecord } from 
 import { ManuscriptAssembler, translateRecord, type WriterRecord, type AssemblyInput, type AssemblyInspection } from "@mdbase-writer/core";
 import { MalformedFigureError, materialize } from "@mdbase-writer/core/materialize";
 import { quartoProject, type QuartoProjectOptions } from "@mdbase-writer/core/quarto-project";
+import { BUNDLED_LAYOUT_NAMES } from "@mdbase-writer/core/layouts";
 import { annotationQuoteBody } from "@mdbase-writer/core/annotation-body";
 import { ANNOTATION_TYPE, isAnnotation } from "@mdbase-writer/core/annotations";
 import { IMAGE_EXTENSION, PathIndex, pathIndex, resolveLinkTarget, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
@@ -329,7 +330,7 @@ export class ManuscriptWorkspace {
     const translated = record && this.translated(this.main, record.body);
     const template = record?.frontmatter["template"], style = record?.frontmatter["csl"];
     return !translated || translated.includes.length > 0 || translated.images.length > 0
-      || template !== undefined && template !== "article" && template !== "thesis"
+      || template !== undefined && !BUNDLED_LAYOUT_NAMES.includes(String(template))
       || style !== undefined && !STYLES.some((s) => s.id === style);
   }
 
@@ -1381,10 +1382,14 @@ export class ManuscriptWorkspace {
    */
   async exportBundle(signal?: AbortSignal, options: QuartoProjectOptions = {}): Promise<{ bytes: Uint8Array; problems: readonly string[] }> {
     const assembler = new ManuscriptAssembler();
-    const prepared = await this.preflight(input => assembler.inspect(input), signal);
+    const [prepared, packages] = await Promise.all([
+      this.preflight(input => assembler.inspect(input), signal),
+      // The layouts' Typst packages, for the layout's extension: the app loads them only to export.
+      import("@mdbase-writer/core/bundled-packages").then(({ BUNDLED_PACKAGES, loadBundledPackages }) => loadBundledPackages(Object.keys(BUNDLED_PACKAGES))),
+    ]);
     let project: ReturnType<typeof quartoProject>;
     try {
-      project = quartoProject({ ...prepared.input, formatProblem: diagnosticMessage }, options);
+      project = quartoProject({ ...prepared.input, formatProblem: diagnosticMessage }, { ...options, packages });
     } catch (error) {
       if (!(error instanceof MalformedFigureError)) throw error;
       const path = error.recordPath;
@@ -1396,6 +1401,12 @@ export class ManuscriptWorkspace {
       const bytes = this.assetBytes.get(collectionPath);
       if (bytes && !this.current.assetProblems.has(collectionPath)) files.push([target, bytes.slice()]);
     }
+    // The layout's fonts, from the same files the preview uses.
+    files.push(...await Promise.all([...project.fonts].map(async ([file, target]): Promise<[string, Uint8Array]> => {
+      const response = await fetchChecked(`${import.meta.env.BASE_URL}fonts/${file}`, signal);
+      return [target, new Uint8Array(await response.arrayBuffer())];
+    })));
+    signal?.throwIfAborted();
     return { bytes: zip(files), problems: [...new Set([...prepared.problems, ...project.problems])] };
   }
 
@@ -1408,7 +1419,10 @@ export class ManuscriptWorkspace {
     if (this.current.phase === "ready" && !signal?.aborted) preparePandoc();
     const { out, media, problems, meta } = await this.materialize(signal);
     if (meta.customTemplate) problems.push(t`Your custom Typst layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
-    const template = meta.customTemplate ? "article" : meta.template;
+    // Article and thesis have Word styles of their own; other bundled layouts are PDF formats.
+    const ownWordStyles = !meta.customTemplate && (meta.template === "article" || meta.template === "thesis");
+    if (!meta.customTemplate && !ownWordStyles) problems.push(t`This layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
+    const template = ownWordStyles ? meta.template : "article";
     // The layout's Word styles (public/docx, from scripts/reference-docx.mjs).
     const referenceResponse = await fetchChecked(`${import.meta.env.BASE_URL}docx/${template}.docx`, signal);
     const reference = new Uint8Array(await referenceResponse.arrayBuffer());

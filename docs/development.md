@@ -165,24 +165,53 @@ This command needs a local Pandoc installation.
 `packages/core/test/quarto-parity.test.ts` typesets the fixture in
 `packages/core/test/fixtures/quarto-parity` with Writer, exports it as a Quarto project,
 renders that with Quarto, and compares the two PDFs' heading numbers, cross-reference text
-and citations, for the article and the thesis layout. It needs `quarto` (1.11.9 in CI),
+and citations, in every bundled layout. `layout-render.test.ts` typesets a sample paper in
+each layout with only Writer's fonts and bundled packages, and with only the fonts the layout's
+export ships, and fails on any Typst warning. They need `quarto` (1.11.9 in CI),
 `typst` 0.14.2 (the compiler version typst.ts bundles) and `pdftotext` on the `PATH`, or
 `QUARTO` and `TYPST` naming the binaries; without them it is skipped, unless
 `QUARTO_PARITY=required`, which CI sets:
 
 ```sh
-QUARTO=~/quarto/bin/quarto TYPST=~/typst/typst pnpm --filter @mdbase-writer/core test test/quarto-parity.test.ts
+QUARTO=~/quarto/bin/quarto TYPST=~/typst/typst pnpm --filter @mdbase-writer/core test test/quarto-parity.test.ts test/layout-render.test.ts
 ```
 
-Its work goes to `packages/core/test/.quarto-parity/` (ignored), which is kept for inspection.
-CI runs it in `.github/workflows/quarto-parity.yml` when `packages/core` or `apps/writer/typst`
-change. What Writer supports of Quarto is listed in [quarto-compatibility.md](quarto-compatibility.md).
+Their work goes to `packages/core/test/.quarto-parity/` and `.layout-render/` (ignored), kept
+for inspection. CI runs them in `.github/workflows/quarto-parity.yml` when `packages/core`,
+`apps/writer/typst` or `apps/writer/public/fonts` change. What Writer supports of Quarto is listed in [quarto-compatibility.md](quarto-compatibility.md).
 
 The bundled layouts are Quarto Typst extensions in `packages/core/assets/layouts`. After editing
 one, regenerate the copy the assembler loads (a test fails while it is stale):
 
 ```sh
 node packages/core/scripts/bundle-layouts.mjs          # --check only reports
+```
+
+It also bundles the Typst Universe packages the layouts import, vendored in
+`packages/core/assets/typst-packages/` with their licences. To add or update one (it follows
+the package's own imports, and records each archive's SHA-256 in `packages.json`):
+
+```sh
+node packages/core/scripts/vendor-typst-packages.mjs @preview/charged-ieee:0.1.4 ...
+node packages/core/scripts/bundle-layouts.mjs
+```
+
+A package must compile with Typst 0.14 and have a licence compatible with Writer's MIT licence.
+The fonts a layout uses must be in `apps/writer/public/fonts` (or Typst's embedded fonts), and
+listed for its Quarto export in `LAYOUT_FONTS` (`packages/core/src/layouts.ts`); the layout
+tests check both. After adding or changing a font, regenerate what the compile worker knows
+about each (`apps/writer/src/compile/font-info.json`; a test fails while it is stale):
+
+```sh
+node apps/writer/scripts/font-info.mjs                 # --check only reports
+```
+
+The gallery's pictures (`apps/writer/public/layouts/<layout>.png`) are the first page of the
+sample paper in each layout; after changing a layout, redraw them (ImageMagick, when installed,
+makes them smaller):
+
+```sh
+TYPST=~/typst/typst pnpm --filter @mdbase-writer/core thumbnails
 ```
 
 `packages/core/src/quarto-language.ts` holds Quarto's words for cross-references in each
@@ -206,23 +235,26 @@ Reader sources implement `dev.mdbase.reader.source`; their `csl` field holds CSL
 `csl.id` as the citekey. Citations follow Pandoc syntax; labels and cross-references follow Quarto.
 
 Citation formatting uses citeproc-js in the preview and Pandoc's citeproc for Word output.
-Six styles and eight CSL locales are bundled. A manuscript's `csl` can also name a `.csl` file
+Nine styles and eight CSL locales are bundled. A manuscript's `csl` can also name a `.csl` file
 in the collection; `lang` selects its locale.
 
 The preview is typeset with Typst in a Web Worker, drawing only pages near the viewport.
 Layouts are Quarto Typst format extensions: Writer evaluates their `typst-template.typ`,
 `page.typ` and `typst-show.typ` partials (Pandoc templates) with the manuscript's settings, as
-Quarto does, so the same extension typesets in both. Alongside the bundled article and thesis
-layouts, a manuscript can use an extension in the collection, found in an `_extensions/` folder
-beside the manuscript or above it; only the manifest and the partials it lists are loaded. A
+Quarto does, so the same extension typesets in both. Alongside the bundled layouts (article,
+thesis, report, preprint, APA, IEEE, ACM, Springer LNCS and Springer Nature), a manuscript can
+use an extension in the collection, found in an `_extensions/` folder beside the manuscript or
+above it; only the manifest, the partials it lists and the Typst packages under its
+`typst/packages/` are loaded. Other Typst Universe packages are downloaded when a manuscript
+imports them. A
 `.typ` file in the collection that defines
 
 ```typst
 template(title:, subtitle:, authors:, abstract:, date:, body)
 ```
 
-still works too; it is one file, and its imports are not loaded. Collection layouts affect
-PDF only; Word export uses article styles for them.
+still works too; it is one file, and its imports are not loaded. Layouts other than article
+and thesis affect PDF only; Word export uses article styles for them.
 
 See [the architecture notes](architecture.md) for data contracts, comments and suggested edits,
 record sessions, source maps, compilation, export materialisation, performance measurements,

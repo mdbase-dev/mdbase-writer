@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  BUNDLED_LAYOUT_NAMES,
   Citeproc,
   collectionLayouts,
   conditionalVisibility,
@@ -16,6 +17,8 @@ import {
   formatLayoutName,
   formatOptions,
   kindPrefix,
+  LAYOUT_ORDER,
+  layoutStyle,
   manuscriptMeta,
   mergeOptions,
   nocite,
@@ -28,6 +31,7 @@ import {
   refKindOf,
   renderTemplate,
   shortcode,
+  STYLES,
   TemplateError,
   withBibliographies,
 } from "../src/index.js";
@@ -85,6 +89,17 @@ describe("layouts as Quarto extensions", () => {
     expect(formatLayoutName("writer-mine-typst")).toBe("writer-mine");
     expect(formatLayoutName("typst")).toBeUndefined();
     expect(formatOptions({ html: { toc: false }, typst: { toc: true } })).toEqual({ toc: true });
+  });
+
+  it("offers every bundled layout, each with the citation style it implies", () => {
+    expect([...LAYOUT_ORDER].sort()).toEqual([...BUNDLED_LAYOUT_NAMES].sort());
+    expect(layoutStyle("ieee")).toBe("ieee");
+    expect(layoutStyle("apa")).toBe("apa");
+    expect(layoutStyle("article")).toBeUndefined();
+    for (const name of LAYOUT_ORDER) {
+      const style = layoutStyle(name);
+      if (style) expect(STYLES.map((s) => s.id as string)).toContain(style);
+    }
   });
 
   it("layers settings as Quarto does: maps merge, the rest is replaced", () => {

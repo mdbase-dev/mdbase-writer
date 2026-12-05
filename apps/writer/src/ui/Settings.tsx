@@ -11,13 +11,14 @@ import type { JsonObject } from "@mdbase-dev/sdk";
 import { Select, type SelectItems } from "@mdbase-dev/ui/select";
 import { LOCALES, STYLES } from "@mdbase-writer/core/styles";
 import { TEMPLATES, type MetaField } from "@mdbase-writer/core/meta";
-import { collectionLayouts, formatLayoutName } from "@mdbase-writer/core/layouts";
+import { collectionLayouts, formatLayoutName, layoutStyle } from "@mdbase-writer/core/layouts";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { WriterDiagnostic } from "../compile/protocol.js";
 import type { ManuscriptWorkspace, RecordView } from "../workspace/workspace.js";
 import { ChevronUp, CloseIcon, MinusIcon, PlusIcon } from "./icons.js";
-import { styleName, templateName } from "./names.js";
+import { layoutDescription, styleName, templateName } from "./names.js";
+import { isBundledLayout, LayoutGallery, layoutThumbnail } from "./LayoutGallery.js";
 import { intlLocale } from "../i18n/presentation.js";
 import { InterfaceLanguage } from "../i18n/provider.js";
 import { useOverlay } from "@mdbase-dev/ui/overlay";
@@ -164,16 +165,17 @@ export function Settings({
           ]}
           {...props("csl")}
         />
-        <SelectField
-          label={t`Layout`}
+        <LayoutField
           value={template}
+          style={style}
           onCommit={(v) => patch({ template: v })}
-          options={[
-            ...TEMPLATES.map((t) => ({ value: t as string, label: templateName(t) })),
+          onStyle={(csl) => patch({ csl })}
+          collection={[
             ...(extensions.length ? [{ label: t`Quarto extensions in the collection`, options: extensions.map((e) => ({ value: e, label: e })) }] : []),
             ...fileOptions(t`Typst templates in the collection`, typFiles, template, [...TEMPLATES, ...extensions]),
           ]}
           {...props("template")}
+          label={t`Layout`}
         />
         <label className="pref-row">
           <input type="checkbox" checked={fm["number-sections"] !== false} onChange={(e) => patch({ "number-sections": e.target.checked })} />
@@ -378,6 +380,68 @@ function SelectField(props: FieldProps & { value: string; onCommit(value: string
     <FieldFrame {...props} id={problemId}>
       <Select ref={element} aria-label={label} value={value} options={options} aria-invalid={problems.length > 0 || undefined} aria-describedby={problems.length ? problemId : undefined} onChange={onCommit} />
     </FieldFrame>
+  );
+}
+
+/**
+ * The layout: the chosen one's picture and name, with the gallery of bundled
+ * layouts and the collection's own behind "Change…", so the sheet stays short.
+ * A bundled layout that implies a citation style (IEEE's, APA's) offers it
+ * when the manuscript uses another.
+ */
+function LayoutField(props: FieldProps & { value: string; style: string; onCommit(value: string): void; onStyle(style: string): void; collection: SelectItems }) {
+  useLingui();
+  const { value, style, onCommit, onStyle, collection, field, problems, focus, label } = props;
+  const [browsing, setBrowsing] = useState(false);
+  const element = useRef<HTMLButtonElement>(null);
+  const problemId = useId();
+  const galleryId = useId();
+  useFocusRequest(field, focus, element);
+  const bundled = isBundledLayout(value);
+  const implied = bundled ? layoutStyle(value) : undefined;
+  return (
+    <div className={problems.length ? "layout-field has-problem" : "layout-field"}>
+      <span className="field-label">{label}</span>
+      <div className="layout-current">
+        {bundled && <img src={layoutThumbnail(value)} alt="" />}
+        <span className="layout-current-text">
+          <span className="layout-name">{templateName(value)}</span>
+          {bundled && <span className="layout-note">{layoutDescription(value)}</span>}
+        </span>
+        <button
+          ref={element}
+          type="button"
+          className="mdbase-button"
+          aria-expanded={browsing}
+          aria-controls={galleryId}
+          aria-invalid={problems.length > 0 || undefined}
+          aria-describedby={problems.length ? problemId : undefined}
+          onClick={() => setBrowsing(!browsing)}
+        >
+          {browsing ? t({ message: "Done", context: "close the layout gallery" }) : t({ message: "Change…", context: "open the layout gallery" })}
+        </button>
+      </div>
+      {problems.map((p, i) => (
+        <span key={i} id={i === 0 ? problemId : undefined} className={`field-problem severity-${p.severity}`}>{p.message}</span>
+      ))}
+      {implied && implied !== style && (
+        <p className="layout-style-offer muted small">
+          <Trans>This layout is meant for {styleName(implied)} citations.</Trans>{" "}
+          <button type="button" className="text-button" onClick={() => onStyle(implied)}><Trans>Use {styleName(implied)}</Trans></button>
+        </p>
+      )}
+      {browsing && (
+        <div id={galleryId} className="layout-browse">
+          <LayoutGallery compact label={label} value={value} onChange={onCommit} />
+          {collection.length > 0 && (
+            <label className="layout-collection">
+              <span><Trans>From the collection</Trans></span>
+              <Select aria-label={t`Layouts in the collection`} value={bundled ? "" : value} placeholder={t`Choose one…`} options={collection} onChange={onCommit} />
+            </label>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

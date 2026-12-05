@@ -1,21 +1,26 @@
 name: Quarto parity
 
 # Writer and Quarto must typeset a manuscript alike: this renders the parity
-# fixture with Writer (through the Typst CLI) and with `quarto render`, and
-# compares heading numbers, cross-reference text and citations
-# (packages/core/test/quarto-parity.test.ts). It runs only when the
-# translator, the layouts or Writer's Typst library change.
+# fixture in every bundled layout with Writer (through the Typst CLI) and
+# with `quarto render`, and compares heading numbers, cross-reference text
+# and citations (packages/core/test/quarto-parity.test.ts). It also checks
+# that each layout typesets with Writer's fonts and packages alone, and with
+# only the fonts its Quarto export ships, without a warning
+# (layout-render.test.ts). It runs only when the translator, the layouts,
+# Writer's Typst library or its fonts change.
 on:
   pull_request:
     paths:
       - packages/core/**
       - apps/writer/typst/**
+      - apps/writer/public/fonts/**
       - .github/workflows/quarto-parity.yml
   push:
     branches: [main]
     paths:
       - packages/core/**
       - apps/writer/typst/**
+      - apps/writer/public/fonts/**
       - .github/workflows/quarto-parity.yml
 
 permissions:
@@ -66,12 +71,14 @@ jobs:
       - name: Compare Writer with Quarto
         env:
           QUARTO_PARITY: required
-        run: pnpm --filter @mdbase-writer/core run test test/quarto-parity.test.ts
+        run: pnpm --filter @mdbase-writer/core run test test/quarto-parity.test.ts test/layout-render.test.ts
       - name: Upload both PDFs on failure
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: quarto-parity
-          path: packages/core/test/.quarto-parity/
+          path: |
+            packages/core/test/.quarto-parity/
+            packages/core/test/.layout-render/
           if-no-files-found: ignore
           retention-days: 7

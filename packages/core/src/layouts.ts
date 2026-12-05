@@ -1,14 +1,43 @@
 // Layouts are Quarto Typst format extensions: a directory with an
 // `_extension.yml` contributing a `typst` format, whose template partials
 // (`typst-template.typ`, `page.typ`, `typst-show.typ`) Writer evaluates as
-// Quarto does. Writer bundles two (article, thesis); a collection can hold
-// more under `_extensions/`, as a Quarto project does.
+// Quarto does. Writer bundles its own (article, thesis, report, apa, lncs) and
+// some built on Typst Universe templates (ieee, acm, springer-nature,
+// preprint); a collection can hold more under `_extensions/`, as a Quarto
+// project does.
 import { parse as parseYaml } from "yaml";
 
 import { BUNDLED_LAYOUTS } from "./bundled-layouts.js";
 import { dirname, joinPath } from "./records.js";
 
 export const BUNDLED_LAYOUT_NAMES = Object.keys(BUNDLED_LAYOUTS);
+
+/** The bundled layouts, in the order Writer offers them. */
+export const LAYOUT_ORDER = ["article", "thesis", "report", "preprint", "apa", "ieee", "acm", "lncs", "springer-nature"] as const;
+export type BundledLayoutName = (typeof LAYOUT_ORDER)[number];
+
+const TERMES = ["texgyretermes-regular.otf", "texgyretermes-italic.otf", "texgyretermes-bold.otf", "texgyretermes-bolditalic.otf", "texgyrecursor-regular.otf", "texgyrecursor-italic.otf", "texgyrecursor-bold.otf", "texgyrecursor-bolditalic.otf", "LICENSE-TeXGyre-GUST.txt"];
+const LIBERTINUS_SANS = ["LibertinusSans-Regular.otf", "LibertinusSans-Italic.otf", "LibertinusSans-Bold.otf", "LICENSE-Libertinus-OFL.txt"];
+
+/**
+ * The files from Writer's fonts (apps/writer/public/fonts) that a bundled
+ * layout uses and Typst does not carry itself (it embeds Libertinus Serif,
+ * New Computer Modern and DejaVu Sans Mono), with their licences: the
+ * Quarto export ships them with the layout.
+ */
+export const LAYOUT_FONTS: Readonly<Record<string, readonly string[]>> = {
+  report: LIBERTINUS_SANS,
+  apa: TERMES,
+  ieee: TERMES,
+  acm: [...LIBERTINUS_SANS, "LibertinusMath-Regular.otf", "Inconsolatazi4-Regular.otf", "Inconsolatazi4-Bold.otf", "LICENSE-Inconsolata-OFL.txt"],
+  lncs: ["NewCMMono10-Regular.otf", "NewCMMono10-Italic.otf", "NewCMMono10-Bold.otf", "LICENSE-NewComputerModern-GUST.txt"],
+};
+
+/** The citation style a bundled layout uses when the manuscript names none. */
+export function layoutStyle(name: string): string | undefined {
+  const csl = parseExtension(BUNDLED_LAYOUTS[name]?.["_extension.yml"] ?? "")?.defaults["csl"];
+  return typeof csl === "string" ? csl : undefined;
+}
 
 /** The partials Writer evaluates, in the order Quarto's Typst template includes them. */
 export const LAYOUT_PARTIALS = ["typst-template.typ", "page.typ", "typst-show.typ"] as const;

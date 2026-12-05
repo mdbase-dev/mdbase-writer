@@ -11,7 +11,7 @@ const mock = vi.hoisted(() => ({
   })),
 }));
 vi.mock("@myriaddreamin/typst.ts/compiler", () => ({ createTypstCompiler: () => mock }));
-vi.mock("@myriaddreamin/typst.ts/options.init", () => ({ disableDefaultFontAssets: () => {}, loadFonts: () => {} }));
+vi.mock("@myriaddreamin/typst.ts/options.init", () => ({ disableDefaultFontAssets: () => {}, loadFonts: () => {}, withAccessModel: () => {}, withPackageRegistry: () => {} }));
 vi.mock("../async.js", () => ({ fetchPreviewAsset: vi.fn(async () => new Response(new Uint8Array([1]))) }));
 
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); vi.resetModules(); });

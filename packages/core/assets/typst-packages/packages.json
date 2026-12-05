@@ -1,0 +1,18 @@
+{
+  "preview/arkheion/0.1.2": {
+    "sha256": "5b5ef3a44b7db9d0edcda3157242016890aafa0286b8b8da51b8959c64e0c6ae",
+    "license": "MIT"
+  },
+  "preview/charged-ieee/0.1.4": {
+    "sha256": "ae040669d934fe01915c1a781a5e69db9ebdcab9839f6cd9c73294973882ceca",
+    "license": "MIT-0"
+  },
+  "preview/faithful-acmart/0.2.0": {
+    "sha256": "f253c2cee8ee8bacc9b7d416e8b8f0e55fb55d09c66cd78baefae197b6b4ae2b",
+    "license": "MIT AND MIT-0"
+  },
+  "preview/stellar-springer-nature/0.1.0": {
+    "sha256": "e182a8b273439f3ad187d9351c87e659c62707f9db5d076b44e740b4abf2f967",
+    "license": "MIT-0"
+  }
+}

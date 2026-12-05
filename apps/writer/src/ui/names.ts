@@ -5,9 +5,34 @@ import { formatDate, formatRelative } from "../i18n/presentation.js";
 
 /** A bundled layout's name, or a collection template's file name. */
 export function templateName(template: string): string {
-  if (template === "article") return t`Article`;
-  if (template === "thesis") return t`Thesis or book`;
-  return template.split("/").pop() ?? template;
+  switch (template) {
+    case "article": return t`Article`;
+    case "thesis": return t`Thesis or book`;
+    case "report": return t({ message: "Report", context: "layout name" });
+    case "preprint": return t`Preprint`;
+    case "apa": return t`APA paper`;
+    case "ieee": return t`IEEE paper`;
+    case "acm": return t`ACM paper`;
+    case "lncs": return t`Springer LNCS paper`;
+    case "springer-nature": return t`Springer Nature article`;
+    default: return template.split("/").pop() ?? template;
+  }
+}
+
+/** What a bundled layout looks like, in a few words, under its name in the gallery. */
+export function layoutDescription(template: string): string {
+  switch (template) {
+    case "article": return t`One column, with notes or references`;
+    case "thesis": return t`Title page, contents and chapters`;
+    case "report": return t`Title page, contents and running heads`;
+    case "preprint": return t`In the style of a LaTeX preprint on arXiv`;
+    case "apa": return t`APA 7th edition, double-spaced`;
+    case "ieee": return t`Two columns, for IEEE conferences`;
+    case "acm": return t`Two columns, in ACM’s conference format`;
+    case "lncs": return t`For Springer’s Lecture Notes in Computer Science`;
+    case "springer-nature": return t`For Springer Nature journals`;
+    default: return "";
+  }
 }
 
 /** A bundled citation style's title, or a collection style's file name. */
@@ -17,6 +42,7 @@ export function styleName(style: string): string {
     case "chicago-author-date": return t`Chicago (author-date)`;
     case "apa": return t`APA 7th edition`;
     case "modern-language-association": return t`MLA 9th edition`;
+    case "springer-basic-brackets": return t`Springer (numeric)`;
     default: return STYLES.find((s) => s.id === style)?.title ?? style.split("/").pop() ?? style;
   }
 }
