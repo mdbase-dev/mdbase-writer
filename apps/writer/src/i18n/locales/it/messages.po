@@ -1163,6 +1163,10 @@ msgstr "L'immagine «{value}» non è presente. Aggiungila alla raccolta o corre
 msgid "Image could not be loaded: {problem}"
 msgstr "Impossibile caricare l'immagine: {problem}"
 
+#: src/i18n/diagnostics.ts
+msgid "Image paths are read from the document’s folder, so other apps will not find “{value}”. Write “{other}” to name it from the collection root."
+msgstr "I percorsi delle immagini si leggono dalla cartella del documento, quindi le altre app non troveranno «{value}». Scrivi «{other}» per indicarla dalla radice della raccolta."
+
 #: src/ui/WorkspaceView.tsx
 msgid "image picture photo upload"
 msgstr "immagine foto caricamento"
@@ -2412,12 +2416,12 @@ msgstr "Articolo Springer Nature"
 msgid "Start writing. Type / to insert or @ to cite."
 msgstr "Inizia a scrivere. Digita / per inserire o @ per citare."
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. The figure could not be inserted in {active}."
 msgstr "Il file {0} è stato salvato. Non è stato possibile inserire la figura in {active}."
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "{0} archiviato. Scrivi la didascalia."

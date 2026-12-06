@@ -19,7 +19,8 @@ import { exportMarkdownParser } from "./export-markdown.js";
 import { formatOptions, LAYOUT_FONTS, parseExtension } from "./layouts.js";
 import { citedReferences, createExpander, manuscriptSettings, qmdName, quartoNumbering, type MaterializeInput } from "./materialize.js";
 import type { Author, ManuscriptMeta } from "./meta.js";
-import { joinPath, resolveLinkTarget } from "./records.js";
+import { LinkLookup, linkOccurrence } from "./links.js";
+import { joinPath } from "./records.js";
 
 export interface QuartoProjectOptions {
   /** Each embedded record in its own .qmd file, brought in with `{{< include >}}` (a book's chapters always are). */
@@ -241,11 +242,12 @@ function bookChapters(input: MaterializeInput, expander: ReturnType<typeof creat
   const body = main?.body ?? "";
   const tree = exportMarkdownParser.parse(body);
   const segments: { embed?: string; text: string }[] = [{ text: "" }];
+  const links = new LinkLookup(input.links);
   let pos = 0;
   for (let c: SyntaxNode | null = tree.topNode.firstChild; c; c = c.nextSibling) {
     if (c.name !== "EmbedBlock") continue;
     const target = /^!\[\[([^\]|#]+)/.exec(body.slice(c.from, c.to))?.[1]?.trim() ?? "";
-    const resolved = resolveLinkTarget(target, input.main, input.recordPaths);
+    const resolved = links.record(input.main, linkOccurrence(target, true));
     if (!resolved) continue;
     const record = input.records.get(resolved);
     // Leave highlights in the surrounding text for the ordinary quotation expander.

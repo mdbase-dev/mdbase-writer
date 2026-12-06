@@ -3,6 +3,7 @@ import type { JsonObject, RecordView as SdkRecordView, RecordSession as SdkRecor
 export type { RecordSessionSnapshot } from "@mdbase-dev/sdk";
 import type { CslItem, StyleId, TemplateName } from "@mdbase-writer/core";
 import type { SourceAnnotation } from "@mdbase-writer/core/annotations";
+import type { LinkTarget } from "@mdbase-writer/core/links";
 import type { CommentChange, CommentRecord } from "@mdbase-dev/ui/comments";
 
 import { chapterEmbeds } from "../workspace/chapters.js";
@@ -179,6 +180,12 @@ export interface WriterBackend {
   annotationsForSource(path: string): Promise<Result<SourceAnnotation[]>>;
   /** Every annotated source's Reader annotations, by the source's path, read together. */
   allAnnotations?(): Promise<Result<ReadonlyMap<string, SourceAnnotation[]>>>;
+  /**
+   * Where links written in the record at `from` lead, one answer per link as
+   * the collection resolves it (spec 08): a record or file, or null when the
+   * link names nothing or is ambiguous. `from` need not exist yet.
+   */
+  resolveLinks(from: string, occurrences: readonly string[]): Promise<Result<(LinkTarget | null)[]>>;
   readFile(path: string): Promise<Result<Uint8Array>>;
   /** Stores a file (an image for a figure) at `path`, or at `path` numbered when that is taken; resolves to its path. */
   writeFile?(path: string, bytes: Uint8Array, mediaType?: string): Promise<Result<string>>;
@@ -222,7 +229,7 @@ export function manuscriptFrontmatter(frontmatter: JsonObject, fields: Readonly<
 }
 
 export const manuscriptBody = (starter = false, citekey?: string): string => starter
-  ? `# Introduction {#sec-intro}\n\nStart writing here. This manuscript stays ordinary Markdown in your collection.\n\n${citekey ? `A cited claim [@${citekey}, p. 12].` : "Add a source in Reader, then type [@ to find it by author or title."}\n\n## A labelled figure\n\nReplace the path below with an image in your collection. Until then, Writer will report a missing image.\n\n![An example figure](figures/example.png){#fig-example}\n\nRefer to it with @fig-example, and to this section with @sec-intro.\n\n## Chapters\n\nUse **Add chapter** in the Outline to create and embed a chapter. Existing records can be embedded on a line of their own with \`![[chapters/one]]\`.\n\n## Finishing\n\nUse Settings to choose a layout and citation style. Export PDF, Word, or a Quarto project.\n`
+  ? `# Introduction {#sec-intro}\n\nStart writing here. This manuscript stays ordinary Markdown in your collection.\n\n${citekey ? `A cited claim [@${citekey}, p. 12].` : "Add a source in Reader, then type [@ to find it by author or title."}\n\n## A labelled figure\n\nReplace the path below with an image in your collection. Until then, Writer will report a missing image.\n\n![An example figure](/figures/example.png){#fig-example}\n\nRefer to it with @fig-example, and to this section with @sec-intro.\n\n## Chapters\n\nUse **Add chapter** in the Outline to create and embed a chapter. Existing records can be embedded on a line of their own with \`![[chapters/one]]\`.\n\n## Finishing\n\nUse Settings to choose a layout and citation style. Export PDF, Word, or a Quarto project.\n`
   : "";
 
 /** The citekey of a CSL-JSON item in a Reader source's `csl` field. */

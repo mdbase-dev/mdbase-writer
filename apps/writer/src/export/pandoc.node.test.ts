@@ -7,6 +7,7 @@ import { materialize, splitFrontmatter, type CslItem, type WriterRecord } from "
 import { STYLES } from "@mdbase-writer/core/styles";
 import { describe, expect, it } from "vitest";
 import { pandocWarnings } from "./warnings.js";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 const root = resolve(import.meta.dirname, "../..");
 const csl = resolve(root, "../../packages/core/assets/csl");
@@ -33,7 +34,7 @@ describe("Word export", () => {
     const out = materialize({
       main: record.path,
       records,
-      recordPaths: new Set(records.keys()),
+      links: collectionLinks(records.keys(), ["manuscripts/figures/reef-stages.svg", photoPath]),
       filePaths: new Set(["manuscripts/figures/reef-stages.svg", photoPath]),
       library,
       styles,

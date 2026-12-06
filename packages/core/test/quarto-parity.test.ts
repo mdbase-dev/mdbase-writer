@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { LAYOUT_ORDER, MAIN, ManuscriptAssembler, quartoProject } from "../src/index.js";
 import { fixturesDir, loadFixture, loadLibrary, loadStyles, locales } from "./helpers.js";
 import { bundledPackages, fontsDir, writeTypstWorld } from "./typst-world.js";
+import { collectionLinks } from "../src/testing.js";
 
 const QUARTO = process.env["QUARTO"] ?? "quarto";
 const TYPST = process.env["TYPST"] ?? "typst";
@@ -65,7 +66,7 @@ function writerPdf(template: string, out: string): string {
   const assembly = new ManuscriptAssembler().assemble({
     main: "book.md",
     records,
-    recordPaths: new Set(records.keys()),
+    links: collectionLinks(new Set(records.keys()), files),
     filePaths: files,
     library: loadLibrary(),
     styles: loadStyles(),
@@ -83,7 +84,7 @@ function quartoPdf(template: string, out: string): string {
   const book = records.get("book.md");
   if (!book) throw new Error("fixture has no book.md");
   records.set("book.md", { ...book, frontmatter: { ...book.frontmatter, template } });
-  const project = quartoProject({ main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { packages: bundledPackages });
+  const project = quartoProject({ main: "book.md", records, links: collectionLinks(new Set(records.keys()), files), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { packages: bundledPackages });
   expect(project.problems).toEqual([]);
   for (const [path, text] of project.files) {
     mkdirSync(dirname(join(out, path)), { recursive: true });

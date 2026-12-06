@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 import { annotationContract, commentContract, manuscriptContract, sourceContract, CollectionSchema, CollectionStore, type WriterSchemaDescription, type CollectionRow } from "./collection.js";
 const impl = (name: string, fields: Record<string, string>) => ({ typeName: name, typeVersion: 1, digest: "test", fields });
 const description: WriterSchemaDescription = {
@@ -11,6 +12,11 @@ const description: WriterSchemaDescription = {
 };
 const row = (path: string, types: string[], contractFields: CollectionRow["contractFields"] = {}): CollectionRow => ({ path, types, contractFields, modified: "2026-01-01" });
 const fresh = () => new CollectionStore(new CollectionSchema(description));
+/** Answers the store's pending field links as the collection would. */
+function answer(store: CollectionStore) {
+  const links = collectionLinks(store.index.recordPaths, store.index.filePaths);
+  store.answerFieldLinks([...store.unansweredSourceLinks, ...store.unansweredCommentLinks].map((link) => [link, links.get(link.path)?.get(link.occurrence) ?? null] as const));
+}
 const sorted = <T>(map: ReadonlyMap<string, T>) => [...map].sort(([a], [b]) => a.localeCompare(b));
 function snapshot(store: CollectionStore) {
   return { records: [...store.index.recordPaths].sort(), notes: [...store.index.notePaths].sort(), files: [...store.index.filePaths].sort(),
@@ -31,6 +37,10 @@ describe("collection semantics", () => {
     expect(store.index.notePaths).toEqual(["main.md", "note.md"]);
     expect(store.library.map((e) => e.key)).toEqual(["mixed", "a"]);
     expect(store.manuscripts.find((m) => m.path === "main.md")).toMatchObject({ title: "Mapped", template: "book", style: "apa" });
+    // Until the collection answers where the source links lead, no highlight belongs to a source.
+    expect([...store.annotationsForSource("sources/a.md").keys()]).toEqual([]);
+    expect([...store.commentScope(["main.md"])]).toEqual([]);
+    answer(store);
     expect([...store.annotationsForSource("sources/a.md").keys()]).toEqual(["annotations/a.md"]);
     expect([...store.commentScope(["main.md"])]).toEqual(["comments/a.md"]);
     expect(store.people.get("person")).toBe("Person");
@@ -43,12 +53,13 @@ describe("collection semantics", () => {
   });
   it("retains stable snapshots for body-only note updates, and invalidates only affected annotations", () => {
     const store = fresh();
-    store.upsert([row("note.md", []), row("sources/a.md", ["book"], { source: { csl: { id: "a" } } }), row("annotations/a.md", ["highlight"], { annotation: { source: "[[a]]" } })]);
+    store.upsert([row("note.md", []), row("sources/a.md", ["book"], { source: { csl: { id: "a" } } }), row("annotations/a.md", ["highlight"], { annotation: { source: "[[sources/a]]" } })]);
+    answer(store);
     const index = store.index, library = store.library;
     store.annotationsForSource("sources/a.md");
     expect(store.upsert([row("note.md", [])])).toEqual({ paths: ["note.md"] });
     expect(store.index).toBe(index); expect(store.library).toBe(library);
-    expect(store.upsert([row("annotations/a.md", ["highlight"], { annotation: { source: "[[a]]" } })])).toMatchObject({ annotations: true, annotationSources: ["sources/a.md"] });
+    expect(store.upsert([row("annotations/a.md", ["highlight"], { annotation: { source: "[[sources/a]]" } })])).toMatchObject({ annotations: true, annotationSources: ["sources/a.md"] });
     expect(store.remove(["sources/a.md"])).toMatchObject({ annotationSources: null });
   });
   it("counts each source's annotations, and follows them as they change", () => {
@@ -56,9 +67,11 @@ describe("collection semantics", () => {
     store.upsert([row("sources/a.md", ["book"], { source: { csl: { id: "a" } } }), row("sources/b.md", ["book"], { source: { csl: { id: "b" } } }),
       row("annotations/1.md", ["highlight"], { annotation: { source: "[[a]]" } }), row("annotations/2.md", ["highlight"], { annotation: { source: "[[sources/a|A]]" } }),
       row("annotations/lost.md", ["highlight"], { annotation: { source: "[[elsewhere]]" } })]);
+    answer(store);
     expect([...store.annotationCounts()]).toEqual([["sources/a.md", 2]]);
     store.upsert([row("annotations/3.md", ["highlight"], { annotation: { source: "[[b]]" } })]);
     store.remove(["annotations/1.md", "annotations/2.md"]);
+    answer(store);
     expect([...store.annotationCounts()]).toEqual([["sources/b.md", 1]]);
   });
   it("keeps an invalid projection in the index without inventing source fields", () => {

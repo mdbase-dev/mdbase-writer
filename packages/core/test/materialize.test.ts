@@ -9,6 +9,7 @@ import { quartoProject } from "../src/quarto-project.js";
 import { cleanForPandoc, materialize, splitFrontmatter, type WriterRecord } from "../src/index.js";
 import { loadLibrary, loadStyles } from "./helpers.js";
 import { bundledPackages } from "./typst-world.js";
+import { collectionLinks } from "../src/testing.js";
 
 const record = (path: string, text: string): WriterRecord => ({ path, ...splitFrontmatter(text) });
 
@@ -20,7 +21,7 @@ const records = new Map([
 const input = {
   main: "book.md",
   records,
-  recordPaths: new Set(records.keys()),
+  links: collectionLinks(new Set(records.keys()), new Set(["figures/site.svg", "figures/plot.png"])),
   filePaths: new Set(["figures/site.svg", "figures/plot.png"]),
   library: loadLibrary(),
   styles: loadStyles(),
@@ -46,7 +47,7 @@ describe("materialize", () => {
       ["one.md", record("one.md", "First[^1].\n\n[^1]: First definition.")],
       ["two.md", record("two.md", "Second[^1], again[^1]. Literal `[^1]`.\n\n[^1]: Second definition.\n\nReserved[^ch02-1].\n\n[^ch02-1]: Original.")],
     ]);
-    const fixture = { ...input, records: chapters, recordPaths: new Set(chapters.keys()) };
+    const fixture = { ...input, records: chapters, links: collectionLinks(new Set(chapters.keys()), input.filePaths) };
     const project = quartoProject(fixture);
     const markdown = format === "Word" ? materialize({ ...fixture, crossReferences: "resolved" }).markdown : project.files.get(project.main)!;
     expect(markdown).toContain("First[^1].");

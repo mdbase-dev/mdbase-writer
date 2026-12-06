@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 import { materialize, splitFrontmatter } from "@mdbase-writer/core";
 import { expect, it } from "vitest";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 const root = resolve(import.meta.dirname, "../..");
 
@@ -18,7 +19,7 @@ it("preserves literal punctuation, Unicode, headings and footnote links in Pando
     "chapter.md": `###### Deep {#sec-deep}\n\n\`${literal}\`[^boundary]\n\n[^boundary]: Back to @sec-overview and @sec-deep.`,
   }).map(([path, text]) => [path, { path, ...splitFrontmatter(text) }]));
   const bundle = materialize({
-    main, records, recordPaths: new Set(records.keys()), filePaths: new Set(),
+    main, records, links: collectionLinks(records.keys()), filePaths: new Set(),
     library: new Map(), styles: new Map(), crossReferences: "resolved",
   });
 

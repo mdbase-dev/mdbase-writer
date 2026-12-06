@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { importQuartoProject, quartoProject, splitFrontmatter, type WriterRecord } from "../src/index.js";
 import { loadFixture, loadLibrary, loadStyles } from "./helpers.js";
 import { bundledPackages } from "./typst-world.js";
+import { collectionLinks } from "../src/testing.js";
 
 const texts = (files: Record<string, string>) => new Map(Object.entries(files));
 const importOf = (files: Record<string, string>, extra: string[] = []) =>
@@ -22,7 +23,7 @@ describe("importQuartoProject", () => {
     expect(result.manuscript.body).toContain("\n\n![[methods]]\n\n");
     expect(result.manuscript.body).toContain("See [[appendix#sec-a|the appendix]] and ![A figure](figures/a.png){#fig-a}.");
     expect(result.records.map((r) => r.path)).toEqual(["manuscripts/paper/methods.md", "manuscripts/paper/parts/detail.md", "manuscripts/paper/appendix.md"]);
-    expect(result.records[0]?.body).toBe("## Methods\n\n![[parts/detail]]\n");
+    expect(result.records[0]?.body).toBe("## Methods\n\n![[manuscripts/paper/parts/detail]]\n");
     expect([...result.files]).toEqual([
       ["figures/a.png", "manuscripts/paper/figures/a.png"],
       ["parts/img.png", "manuscripts/paper/parts/img.png"],
@@ -90,7 +91,7 @@ describe("importQuartoProject", () => {
           body: `> The ${name} passage.\n\nMy reading note.` }];
       }),
     ]);
-    const project = quartoProject({ main: main.path, records, recordPaths: new Set(records.keys()),
+    const project = quartoProject({ main: main.path, records, links: collectionLinks(new Set([...records.keys(), source]), new Set()),
       filePaths: new Set(), annotationPaths: new Set(["first.md", "second.md"]),
       sourceKeys: new Map([[source, key]]), library: loadLibrary(), styles: loadStyles() });
     expect(project.problems).toEqual([]);
@@ -109,7 +110,7 @@ describe("importQuartoProject", () => {
       const { records, files } = loadFixture("quarto-parity");
       const book = records.get("book.md") as WriterRecord;
       records.set("book.md", { ...book, frontmatter: { ...book.frontmatter, template } });
-      const project = quartoProject({ main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { includes: true, packages: bundledPackages });
+      const project = quartoProject({ main: "book.md", records, links: collectionLinks(new Set(records.keys()), files), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { includes: true, packages: bundledPackages });
       const result = importQuartoProject({ paths: [...project.files.keys(), ...project.media.values(), ...project.fonts.values()], texts: new Map(project.files), folder: "imported", styles: loadStyles() });
       expect(result.manuscript.frontmatter["font-paths"]).toBeUndefined();
       expect(result.problems).toEqual([]);

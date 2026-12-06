@@ -23,7 +23,8 @@ import {
   quartoTerm,
   refKindOf,
 } from "./quarto.js";
-import { IMAGE_EXTENSION, missingImageMessage, resolveLinkTarget, type Frontmatter, type WriterRecord } from "./records.js";
+import { LinkLookup, linkOccurrence, type LinkAnswers } from "./links.js";
+import { IMAGE_EXTENSION, missingImageMessage, rootedImageMessage, type Frontmatter, type WriterRecord } from "./records.js";
 import { HEADER, PLACEHOLDER, translateInline, translateRecord, type Diagnostic, type LabelTarget, type TranslatedRecord } from "./translate.js";
 
 import { manuscriptMeta, type ManuscriptMeta, type MetaField } from "./meta.js";
@@ -47,6 +48,8 @@ export interface AssemblyDiagnostic extends Diagnostic {
   readonly metadata?: "index" | "library" | "annotations";
   /** Set when a citation names a citekey or label that does not exist, for suggesting others. */
   readonly unknown?: { readonly kind: "citekey" | "label"; readonly key: string };
+  /** A fix that rewrites a link inside the problem's range: `text` becomes `replacement`. */
+  readonly rewrite?: { readonly text: string; readonly replacement: string };
 }
 
 
@@ -54,9 +57,9 @@ export interface AssemblyInput {
   readonly main: string;
   /** Records loaded so far, by collection path. */
   readonly records: ReadonlyMap<string, WriterRecord>;
-  /** Every Markdown record path in the collection (for resolving embeds). */
-  readonly recordPaths: ReadonlySet<string>;
-  /** Every non-record file path in the collection (for resolving images). */
+  /** Where the links written in the records lead, as the collection answered (embeds and images). */
+  readonly links: LinkAnswers;
+  /** Every non-record file path in the collection (for the files the settings name, and layout extensions). */
   readonly filePaths: ReadonlySet<string>;
   readonly library: ReadonlyMap<string, CslItem>;
   /** Bundled citation styles by id. */
@@ -80,6 +83,8 @@ export interface Assembly {
   readonly order: readonly string[];
   /** Embedded records that exist in the collection but are not loaded yet. */
   readonly unloaded: readonly string[];
+  /** Links the collection has not answered yet, by the record they are written in: ask, then assemble again. */
+  readonly unanswered: ReadonlyMap<string, ReadonlySet<string>>;
   /** Collection files the document uses: images, and a style or template the settings name. */
   readonly assets: readonly string[];
   /** Line (0-based) of the main Typst file → the setting written on it. */
@@ -93,7 +98,7 @@ export interface Assembly {
   readonly debug: { readonly citations: readonly string[]; readonly bibliography: readonly { key: string; text: string }[] };
 }
 
-export type AssemblyInspection = Pick<Assembly, "meta" | "order" | "unloaded" | "assets" | "diagnostics">;
+export type AssemblyInspection = Pick<Assembly, "meta" | "order" | "unloaded" | "unanswered" | "assets" | "diagnostics">;
 
 type Plan =
   | { kind: "text"; text: string }
@@ -213,6 +218,7 @@ export class ManuscriptAssembler {
     });
     for (const p of problems) diagnostics.push({ record: input.main, from: 0, to: 0, severity: "warning", message: p.message, ...(p.copy ? { copy: p.copy } : {}), field: p.field });
     const library = this.library(input, meta, diagnostics);
+    const links = new LinkLookup(input.links);
 
     // Include order, depth-first as Typst evaluates it. An embedded
     // annotation is included as its quotation, which maps to the embed in the
@@ -234,7 +240,7 @@ export class ManuscriptAssembler {
       files.add(path);
       if (embed && isAnnotation(record, input.annotationPaths)) {
         hosts.set(path, embed.host);
-        const quotation = embeddedQuotation(record, input.sourceKeys ?? new Map());
+        const quotation = embeddedQuotation(record, input.sourceKeys ?? new Map(), links);
         if (quotation.problem) diagnostics.push({ record: embed.host, from: embed.from, to: embed.to, ...quotation.problem });
         translated.set(path, this.translate(path, quotation.markdown, embed.from));
         return;
@@ -243,8 +249,11 @@ export class ManuscriptAssembler {
       const tr = this.translate(path, record.body);
       translated.set(path, tr);
       const targets = tr.includes.map((inc) => {
-        const resolved = resolveLinkTarget(inc.target, path, input.recordPaths);
+        const occurrence = linkOccurrence(inc.target, inc.wikilink);
+        const resolved = links.record(path, occurrence);
         if (!resolved) {
+          // Not answered yet: the caller asks the collection and assembles again.
+          if (!links.answered(path, occurrence)) return null;
           diagnostics.push({ record: path, from: inc.from, to: inc.to, severity: "error", metadata: "index", message: `No record matches the embed ![[${inc.target}]].`, copy: { code: "embed-missing", values: [inc.target] } });
           return null;
         }
@@ -388,7 +397,10 @@ export class ManuscriptAssembler {
       const ref = (translated.get(path) as TranslatedRecord).images[index];
       if (!ref) return "none";
       const remote = /^[a-z]+:\/\//i.test(ref.target);
-      const resolved = remote ? null : resolveLinkTarget(ref.target, path, input.filePaths, "");
+      const occurrence = linkOccurrence(ref.target, ref.wikilink);
+      const target = remote ? null : links.target(path, occurrence);
+      const resolved = target?.kind === "file" ? target.path : null;
+      if (!remote && !links.answered(path, occurrence)) return `missing-image(${typstString(ref.target)})`;
       if (!resolved || !IMAGE_EXTENSION.test(resolved)) {
         diagnostics.push({
           record: recordOf(path),
@@ -401,6 +413,18 @@ export class ManuscriptAssembler {
         });
         return `missing-image(${typstString(ref.target)})`;
       }
+      if (target?.fromRoot) {
+        const rooted = `/${ref.target}`;
+        diagnostics.push({
+          record: recordOf(path),
+          from: ref.from,
+          to: ref.to,
+          severity: "warning",
+          message: rootedImageMessage(ref.target, rooted),
+          copy: { code: "image-root-relative", values: [ref.target, rooted] },
+          rewrite: { text: ref.target, replacement: rooted },
+        });
+      }
       assets.add(resolved);
       return `image(${typstString(`/${resolved}`)}${ref.width ? `, width: ${ref.width}` : ""})`;
     };
@@ -412,7 +436,7 @@ export class ManuscriptAssembler {
           if (token[1] === PLACEHOLDER.image[0]) imageExpression(path, Number(token[2]));
         }
       }
-      return { meta, order, unloaded: [...unloaded], assets: [...assets], diagnostics };
+      return { meta, order, unloaded: [...unloaded], unanswered: links.pending, assets: [...assets], diagnostics };
     }
 
     const uncited = meta.nocite.includes("*") ? [...library.keys()] : meta.nocite.filter((k) => library.has(k));
@@ -496,6 +520,7 @@ export class ManuscriptAssembler {
       maps,
       order,
       unloaded: [...unloaded],
+      unanswered: links.pending,
       assets: [...assets],
       mainFields: new Map(main.fields),
       rawBlocks,

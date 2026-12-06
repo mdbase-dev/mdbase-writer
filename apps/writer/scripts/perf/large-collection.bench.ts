@@ -10,7 +10,7 @@ import type { JsonObject } from "@mdbase-dev/sdk";
 import manifest from "../../src/generated/mdbase-app.json";
 import { demoContracts, demoRecord } from "../../src/backend/demo-fixture.js";
 import { NativeWriterBackend } from "../../src/backend/native.js";
-import { PathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
+import { PathIndex } from "@mdbase-writer/core/records";
 import { commentFromRecord, commentThreads } from "@mdbase-dev/ui/comments";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -211,13 +211,12 @@ it("large collection baseline (opt-in)", async () => {
           set58100: measure(() => new Set(snap.recordPaths)),
           readingOrder: measure(() => workspace!.readingOrder()),
           chapterPaths100Embeds: measure(() => {
-            // Same two per-embed resolution calls as workspace.isChapter + chapterPaths;
-            // collection-generation candidates are now shared.
-            const candidates = snap.recordIndex;
+            // Same two per-embed lookups as workspace.isChapter + chapterPaths, in the
+            // collection's answers (the first round asks, so the measure includes it).
             for (let i = 0; i < 100; i++) {
               const target = `notes/note-${pad(i)}`;
-              resolveLinkTarget(target, main, candidates);
-              resolveLinkTarget(target, main, candidates);
+              workspace!.embeddedRecord(main, target);
+              workspace!.embeddedRecord(main, target);
             }
           }, 3),
           stats100Records: measure(() => {

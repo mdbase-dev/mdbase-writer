@@ -42,5 +42,6 @@ export async function createDemoBackend() {
   const author = records.get("people/Jordan Ellis.md");
   if (!author) throw new Error("Missing demo author");
   author.frontmatter["identities"] = [{ issuer: "https://connect.test", subject: "person-0" }];
-  return new SampleWriterBackend(await createDemoApp({ name: "Demo collection", records: [...records.values()] }), new Map(Object.entries(assets).map(([key, url]) => [relative(key), url])), "demo");
+  const backend = new SampleWriterBackend(await createDemoApp({ name: "Demo collection", records: [...records.values()] }), "demo");
+  return backend.addFiles(new Map(Object.entries(assets).map(([key, url]) => [relative(key), url])));
 }

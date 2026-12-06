@@ -10,6 +10,7 @@ import { headings, headingAt } from "../ui/outline.js";
 import { workspaceSaveNotice } from "../ui/records.js";
 import { DraftStore } from "./drafts.js";
 import { ManuscriptWorkspace } from "./workspace.js";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 vi.mock("../compile/client.js", () => {
   class CompileClient {
@@ -17,6 +18,7 @@ vi.mock("../compile/client.js", () => {
     send() {}
     onResult = () => () => {};
     onFailure = () => () => {};
+    onUnanswered = () => () => {};
     terminate() {}
   }
   return { CompileClient, takeCompileClient: () => new CompileClient() };
@@ -75,6 +77,7 @@ async function fixture(beforeReconnect?: () => Promise<void>) {
     kind: "demo", collectionName: "State machine", draftNamespace: "state-machine",
     get records() { return records; },
     listManuscripts: async () => ok([]), createManuscript: async () => fail("unused"),
+    resolveLinks: async (from, occurrences) => ok(occurrences.map((occurrence) => collectionLinks(paths).get(from)?.get(occurrence) ?? null)),
     deleteDocument: async () => fail("unused"), adoptManuscript: async () => fail("unused"),
     createRecord: async (path, body) => {
       replica.seed({ path, body });
@@ -246,7 +249,7 @@ it.each(seeds)("maintains chapter, outline and citation state (seed %i)", async 
         reference.set(row.path, { path: row.path, frontmatter: {}, body: chapterBody(row) });
         actual.set(row.path, { path: row.path, frontmatter: {}, body });
       }
-      const input = { main, recordPaths: new Set([main, ...order]), filePaths: new Set<string>(), styles, locales };
+      const input = { main, links: collectionLinks([main, ...order]), filePaths: new Set<string>(), styles, locales };
       const live = { ...input, records: actual, library: citationLibrary };
       const result = assembler.assemble(live);
       const fresh = new ManuscriptAssembler().assemble({ ...input, records: reference, library: citationLibrary });

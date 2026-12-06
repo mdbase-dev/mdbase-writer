@@ -4,12 +4,13 @@
 import { annotationBodyText } from "./annotation-body.js";
 import type { DiagnosticCopy } from "./diagnostics.js";
 import { parseCiteItem } from "./cite-items.js";
-import { PathIndex, resolveLinkTarget, type Frontmatter, type WriterRecord } from "./records.js";
+import { fieldLinkOccurrence, type LinkLookup } from "./links.js";
+import type { Frontmatter, WriterRecord } from "./records.js";
 
 /** A Reader annotation: a quotation and/or note on a source, with where it is in the source. */
 export interface SourceAnnotation {
   readonly path: string;
-  /** Collection path of the annotated source record. */
+  /** The link to the annotated source, as the collection is asked where it leads (`[[sources/smith]]`). */
   readonly source: string;
   readonly quote: string | null;
   readonly note: string;
@@ -20,10 +21,9 @@ export interface SourceAnnotation {
 /** Reader's starter type for annotations (collections may implement the contract with others). */
 export const ANNOTATION_TYPE = "reader-annotation";
 
-/** The source link under Reader's rules, shared by metadata discovery and body parsing. */
+/** The source link of an annotation's `source` field, as the collection is asked about it; shared by metadata discovery and body parsing. */
 export function annotationSourceLink(link: string): string | null {
-  const target = /^\[\[([^\]|#]+)/.exec(link.trim())?.[1]?.trim() ?? link.trim();
-  return target ? /\.md$/i.test(target) ? target : `${target}.md` : null;
+  return link.trim() ? fieldLinkOccurrence(link) : null;
 }
 
 /** Reader's locator label ("p. 12") from an annotation's fields, when it has one. */
@@ -85,18 +85,14 @@ export function blockQuotation(key: string | null, annotation: Pick<SourceAnnota
   return quoted.join("\n");
 }
 
-const sourceIndexes = new WeakMap<ReadonlyMap<string, string>, PathIndex>();
-
-/** The collection path of an annotation's source, from source record paths → citekeys. */
-export function annotationSourcePath(annotation: Pick<SourceAnnotation, "path" | "source">, sourceKeys: ReadonlyMap<string, string>): string | null {
-  let index = sourceIndexes.get(sourceKeys);
-  if (!index) { index = new PathIndex(sourceKeys.keys()); sourceIndexes.set(sourceKeys, index); }
-  return resolveLinkTarget(annotation.source, annotation.path, index);
+/** The collection path of an annotation's source record, where the collection says its source link leads. */
+export function annotationSourcePath(annotation: Pick<SourceAnnotation, "path" | "source">, links: LinkLookup): string | null {
+  return links.record(annotation.path, annotation.source);
 }
 
 /** The citekey of an annotation's source, from source record paths → citekeys. */
-export function annotationKey(annotation: Pick<SourceAnnotation, "path" | "source">, sourceKeys: ReadonlyMap<string, string>): string | null {
-  const path = annotationSourcePath(annotation, sourceKeys);
+export function annotationKey(annotation: Pick<SourceAnnotation, "path" | "source">, sourceKeys: ReadonlyMap<string, string>, links: LinkLookup): string | null {
+  const path = annotationSourcePath(annotation, links);
   return path ? (sourceKeys.get(path) ?? null) : null;
 }
 
@@ -109,14 +105,15 @@ export interface EmbeddedQuotation {
 }
 
 /** What an embedded annotation renders as: its quotation as a block quote, cited. */
-export function embeddedQuotation(record: WriterRecord, sourceKeys: ReadonlyMap<string, string>): EmbeddedQuotation {
+export function embeddedQuotation(record: WriterRecord, sourceKeys: ReadonlyMap<string, string>, links: LinkLookup): EmbeddedQuotation {
   if (record.annotation === "unavailable") {
     return { markdown: "", problem: { severity: "error", message: `Writer could not verify the type of ${record.path} and left out the embed.`, copy: { code: "embed-type-unavailable", values: [record.path] } } };
   }
   const annotation = sourceAnnotation(record.path, record.frontmatter, record.body);
   if (!annotation?.quote) return { markdown: "", problem: { severity: "error", metadata: "annotations", message: `The annotation ${record.path} has no quotation to embed.`, copy: { code: "annotation-empty", values: [record.path] } } };
-  const key = annotationKey(annotation, sourceKeys);
+  const key = annotationKey(annotation, sourceKeys, links);
   const markdown = blockQuotation(key, annotation);
-  if (key) return { markdown, key };
+  // An unanswered source link is asked about before the quotation is final.
+  if (key || !links.answered(annotation.path, annotation.source)) return key ? { markdown, key } : { markdown };
   return { markdown, problem: { severity: "warning", metadata: "library", message: `No source in the library matches ${annotation.source}, so the quotation from ${record.path} is not cited.`, copy: { code: "annotation-uncited", values: [annotation.source, record.path] } } };
 }

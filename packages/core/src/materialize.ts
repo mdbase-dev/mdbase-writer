@@ -16,14 +16,16 @@ import type { CslItem } from "./citeproc.js";
 import { CITEKEY } from "./markdown.js";
 import { exportMarkdownParser, hasExpandableLink } from "./export-markdown.js";
 import { applyTextEdits, type TextEdit } from "./text-edits.js";
-import { IMAGE_EXTENSION, missingImageMessage, resolveLinkTarget, type WriterRecord } from "./records.js";
+import { LinkLookup, linkOccurrence, type LinkAnswers } from "./links.js";
+import { IMAGE_EXTENSION, missingImageMessage, type WriterRecord } from "./records.js";
 
 export interface MaterializeInput {
   /** Presentation-only warnings; never applied to materialized manuscript text. */
   readonly formatProblem?: (message: string, copy?: DiagnosticCopy) => string;
   readonly main: string;
   readonly records: ReadonlyMap<string, WriterRecord>;
-  readonly recordPaths: ReadonlySet<string>;
+  /** Where the links written in the records lead, as the collection answered. */
+  readonly links: LinkAnswers;
   readonly filePaths: ReadonlySet<string>;
   readonly library: ReadonlyMap<string, CslItem>;
   /** Bundled citation styles by id. */
@@ -103,8 +105,9 @@ export function createExpander(input: MaterializeInput, options: { validateFigur
     return encodeURI(bundled).replace(/[()#?]/g, char => `%${char.charCodeAt(0).toString(16)}`);
   };
 
-  const embed = (node: SyntaxNode, target: string, path: string, stack: readonly string[], edits: TextEdit[]) => {
-    const resolved = resolveLinkTarget(target, path, input.recordPaths);
+  const links = new LinkLookup(input.links);
+  const embed = (node: SyntaxNode, target: string, wikilink: boolean, path: string, stack: readonly string[], edits: TextEdit[]) => {
+    const resolved = links.record(path, linkOccurrence(target, wikilink));
     if (!resolved || resolved === path || stack.includes(resolved)) {
       problems.push(problem(`The embed ![[${target}]] in ${path} was left out.`, { code: "embed-omitted", values: [target, path] }));
       edits.push({ from: node.from, to: node.to, text: "" });
@@ -112,7 +115,7 @@ export function createExpander(input: MaterializeInput, options: { validateFigur
     }
     const embedded = input.records.get(resolved);
     if (embedded && isAnnotation(embedded, input.annotationPaths)) {
-      const quotation = embeddedQuotation(embedded, input.sourceKeys ?? new Map());
+      const quotation = embeddedQuotation(embedded, input.sourceKeys ?? new Map(), links);
       if (quotation.problem) problems.push(`${path}: ${problem(quotation.problem.message, quotation.problem.copy)}`);
       if (quotation.key && input.library.has(quotation.key)) cited.add(quotation.key);
       edits.push({ from: node.from, to: node.to, text: quotation.markdown });
@@ -175,11 +178,11 @@ export function createExpander(input: MaterializeInput, options: { validateFigur
           const m = /^!\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\](\{[^}]*\})?/.exec(raw);
           const target = (m?.[1] ?? "").trim();
           if (IMAGE_EXTENSION.test(target)) {
-            const file = resolveLinkTarget(target, path, input.filePaths, "");
+            const file = links.file(path, linkOccurrence(target, true));
             edits.push({ from: node.from, to: node.to, text: file ? `![](${mediaPath(file)})${m?.[3] ?? ""}` : raw });
             if (!file) problems.push(`${path}: ${problem(missingImageMessage(target), { code: "image-missing", values: [target] })}`);
           } else {
-            embed(node, target, path, stack, edits);
+            embed(node, target, true, path, stack, edits);
           }
           return;
         }
@@ -196,7 +199,7 @@ export function createExpander(input: MaterializeInput, options: { validateFigur
           }
           const code = /^\{\{<\s*include\s/.test(raw) ? shortcode(raw) : undefined;
           if (code?.name === "include" && code.args[0]) {
-            embed(node, code.args[0].replace(/\.qmd$/i, ""), path, stack, edits);
+            embed(node, code.args[0].replace(/\.qmd$/i, ""), false, path, stack, edits);
             return;
           }
           break;
@@ -206,7 +209,7 @@ export function createExpander(input: MaterializeInput, options: { validateFigur
           if (!url) return;
           const target = body.slice(url.from, url.to).replace(/^<|>$/g, "");
           if (/^[a-z]+:\/\//i.test(target)) return;
-          const file = resolveLinkTarget(target, path, input.filePaths, "");
+          const file = links.file(path, linkOccurrence(target, false));
           if (file) edits.push({ from: url.from, to: url.to, text: mediaPath(file) });
           else problems.push(`${path}: ${problem(missingImageMessage(target), { code: "image-missing", values: [target] })}`);
           return;

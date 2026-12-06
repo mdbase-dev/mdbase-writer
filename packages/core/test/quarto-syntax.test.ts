@@ -6,6 +6,7 @@ import { parse as parseYaml } from "yaml";
 
 import { ManuscriptAssembler, MAIN, quartoProject, resolveCrossReferences, translateRecord, type WriterRecord } from "../src/index.js";
 import { loadFixture, loadLibrary, loadStyles, locales } from "./helpers.js";
+import { collectionLinks } from "../src/testing.js";
 
 const typst = (md: string) => translateRecord(md, { markers: false });
 
@@ -51,7 +52,7 @@ describe("translation", () => {
 describe("assembly", () => {
   const assemble = (body: string, frontmatter: Record<string, unknown> = {}) => {
     const records = new Map<string, WriterRecord>([["paper.md", { path: "paper.md", body, frontmatter: { title: "A *Paper*", ...frontmatter } }]]);
-    return new ManuscriptAssembler().assemble({ main: "paper.md", records, recordPaths: new Set(records.keys()), filePaths: new Set(), library: loadLibrary(), styles: loadStyles(), locales });
+    return new ManuscriptAssembler().assemble({ main: "paper.md", records, links: collectionLinks(new Set(records.keys()), new Set()), filePaths: new Set(), library: loadLibrary(), styles: loadStyles(), locales });
   };
   const body = (a: ReturnType<typeof assemble>) => a.sources.get("/paper.typ") ?? "";
 
@@ -95,7 +96,7 @@ describe("Quarto project export", () => {
     const { records, files } = loadFixture("quarto-parity");
     const book = records.get("book.md") as WriterRecord;
     records.set("book.md", { ...book, frontmatter: { ...book.frontmatter, template } });
-    return quartoProject({ main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { includes });
+    return quartoProject({ main: "book.md", records, links: collectionLinks(new Set(records.keys()), files), filePaths: files, library: loadLibrary(), styles: loadStyles() }, { includes });
   };
 
   it("exports an article as one .qmd with its layout as an extension", () => {
@@ -126,7 +127,7 @@ describe("Quarto project export", () => {
     const records = new Map<string, WriterRecord>(chapters.map((path) => [path, { path, body: `# ${path}`, frontmatter: {} }]));
     const body = ["Opening.", ...chapters.map((path) => `![[${path}]]`)].join("\n\n");
     records.set("book.md", { path: "book.md", body, frontmatter: { template } });
-    const input = { main: "book.md", records, recordPaths: new Set(records.keys()), filePaths: new Set<string>(), library: loadLibrary(), styles: loadStyles() };
+    const input = { main: "book.md", records, links: collectionLinks(new Set(records.keys()), new Set<string>()), filePaths: new Set<string>(), library: loadLibrary(), styles: loadStyles() };
     const { files } = quartoProject(input, { includes: true });
     const names: string[] = template === "thesis"
       ? parseYaml(files.get("_quarto.yml")!).book.chapters.slice(1)

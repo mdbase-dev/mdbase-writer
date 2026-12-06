@@ -32,7 +32,7 @@ await page.addInitScript(() => {
     postMessage(message, ...args) {
       const start = performance.now(); super.postMessage(message, ...args);
       window.workerProfile.messages.push({ type: message.type, at: start, sendMs: performance.now() - start,
-        items: message.library?.length, records: message.recordPaths?.length,
+        items: message.library?.length, files: message.filePaths?.length, links: message.entries?.length,
         // Only in the opt-in profiler: logical size, not wire bytes.
         bytes: message.type === "init" || message.type === "collection" ? new TextEncoder().encode(JSON.stringify(message)).length : undefined });
     }

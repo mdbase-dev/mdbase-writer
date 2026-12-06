@@ -76,7 +76,7 @@ try {
     const nextThread = await page.evaluate(async () => {
       const { placeThreads } = await import("/src/ui/comments.ts");
       const w = window.writer.workspace, snap = w.getSnapshot();
-      return placeThreads(snap.comments, w.readingOrder(), (p) => snap.records.get(p)?.snapshot.body, snap.recordIndex).filter((p) => p.thread.root.status === "open")[50].thread.root.path;
+      return placeThreads(snap.comments, w.readingOrder(), (p) => snap.records.get(p)?.snapshot.body, { answers: snap.links, record: (from, occurrence) => w.linkedRecord(from, occurrence) }).filter((p) => p.thread.root.status === "open")[50].thread.root.path;
     });
     await page.locator(".mdbase-threads > .mdbase-thread .mdbase-thread-anchor").last().focus(); await page.keyboard.press("j");
     await page.waitForFunction((path) => document.activeElement?.closest("[data-thread]")?.getAttribute("data-thread") === path, nextThread);

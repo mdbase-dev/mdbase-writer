@@ -4,7 +4,7 @@ import { createTestApp, type MemoryContract, type TestApp, type TestAppCollectio
 import manifest from "../generated/mdbase-app.json";
 import { domainContract, type Domain } from "./collection.js";
 import { NativeWriterBackend } from "./native.js";
-import { numberedPath, ok, type WriterBackend } from "./types.js";
+import type { WriterBackend } from "./types.js";
 
 const definitions: readonly [Domain, string, readonly string[]][] = [
   ["manuscript", "writer-manuscript", ["title", "subtitle", "author", "affiliations", "authors", "abstract", "date", "keywords", "lang", "csl", "bibliography", "nocite", "template", "number-sections", "toc", "lof", "lot"]],
@@ -28,7 +28,8 @@ export class DemoWriterBackend extends NativeWriterBackend {
   override readonly kind: WriterBackend["kind"] = "demo";
   readonly replica;
   private readonly fixtureLifetime;
-  constructor(readonly fixture: TestApp, private readonly assets: Map<string, string>, override readonly draftNamespace: string) {
+  private readonly demoConnection;
+  constructor(readonly fixture: TestApp, override readonly draftNamespace: string) {
     const client = fixture.client();
     const connection = fixture.mdbase.connection(client.collection);
     if (!connection) throw new Error("Missing demo collection");
@@ -36,27 +37,21 @@ export class DemoWriterBackend extends NativeWriterBackend {
     const lifetime = new AbortController();
     super(connection, { collectionName: connection.displayName, signal: lifetime.signal });
     this.fixtureLifetime = lifetime;
+    this.demoConnection = connection;
     this.replica = fixture.replica();
   }
-  override async index() {
-    const result = await super.index();
-    return result.ok ? ok({ ...result.value, filePaths: [...result.value.filePaths, ...this.assets.keys()] }) : result;
-  }
-  override async readFile(path: string) {
-    const url = this.assets.get(path);
-    if (!url) return super.readFile(path);
-    return ok(new Uint8Array(await (await fetch(url)).arrayBuffer()));
-  }
-  override async writeFile(path: string, bytes: Uint8Array, mediaType?: string) {
-    let target = path;
-    for (let n = 2; this.assets.has(target); n++) target = numberedPath(path, n);
-    this.assets.set(target, URL.createObjectURL(new Blob([bytes as BlobPart], mediaType ? { type: mediaType } : {})));
-    await this.reconcile();
-    return ok(target);
+  /** Adds files (path → URL of their bytes) to the demo collection, so it lists and links them like any other. */
+  async addFiles(files: ReadonlyMap<string, string>): Promise<this> {
+    const uploads = await Promise.all([...files].map(async ([path, url]) => {
+      const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      return this.demoConnection.files.upload(path, bytes, { signal: this.fixtureLifetime.signal });
+    }));
+    this.replica.confirmAll();
+    await Promise.all(uploads.map((upload) => upload.confirmed));
+    return this;
   }
   override dispose() {
     super.dispose();
-    for (const url of this.assets.values()) if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     this.fixtureLifetime.abort();
     void this.fixture.close();
   }

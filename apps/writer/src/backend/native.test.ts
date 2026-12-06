@@ -94,6 +94,25 @@ describe("native Writer domain backend", () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes("file inventory may be incomplete"))).toHaveLength(legacy ? 1 : 0);
   });
 
+  it("asks the collection where links lead, as spec 08 reads them", async () => {
+    const paths = ["book/main.md", "book/a.md", "a.md", "book/sub/b.md", "sub/b.md", "c.md"];
+    const app = await createDemoApp({name: "Links", records: paths.map(path => demoRecord(path, {}, ""))});
+    const client = app.client();
+    const connection = app.mdbase.connection(client.collection)!;
+    const backend = new NativeWriterBackend(connection, {collectionName: "Links", signal: new AbortController().signal});
+    backends.push(backend);
+    const record = (path: string) => ({kind: "record", path});
+    try {
+      expect(await backend.resolveLinks("book/main.md", ["[[a]]", "[[sub/b]]", "[[./sub/b]]", "[[../c]]", "[[../../d]]", "[[missing]]", "[](a.md)", "[](/a.md)", `[[${"x".repeat(5000)}]]`])).toEqual({ok: true, value: [
+        record("book/a.md"), record("sub/b.md"), record("book/sub/b.md"), record("c.md"), null, null, record("book/a.md"), record("a.md"), null,
+      ]});
+      // Where a link leads depends only on the folder it is written in, even for a record that does not exist yet.
+      expect(await backend.resolveLinks("book/new.md", ["[[a]]"])).toEqual({ok: true, value: [record("book/a.md")]});
+    } finally {
+      await app.close();
+    }
+  });
+
   it("lists annotation identities immediately and shares a retryable source-link projection", async () => {
     const source = "sources/paper.md";
     const highlight = "annotations/one.md";
@@ -180,9 +199,9 @@ describe("native Writer domain backend", () => {
     };
     try {
       expect(await backend.annotationsForSource(paper)).toEqual({ok: true, value: [
-        {path: "annotations/h1.md", source: "sources/paper.md", quote: "First passage", note: "A note", locator: "p. 6"},
-        {path: "annotations/h2.md", source: "sources/paper.md", quote: "Second passage", note: ""},
-        {path: "annotations/h3.md", source: "sources/paper.md", quote: "Third passage", note: ""},
+        {path: "annotations/h1.md", source: "[[sources/paper]]", quote: "First passage", note: "A note", locator: "p. 6"},
+        {path: "annotations/h2.md", source: "[[sources/paper]]", quote: "Second passage", note: ""},
+        {path: "annotations/h3.md", source: "[[sources/paper]]", quote: "Third passage", note: ""},
       ]});
       // One read per highlight; its fields came with the query that grouped them.
       expect(get).toHaveBeenCalledTimes(3);

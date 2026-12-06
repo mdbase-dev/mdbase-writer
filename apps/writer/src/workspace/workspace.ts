@@ -15,7 +15,8 @@ import { quartoProject, type QuartoProjectOptions } from "@mdbase-writer/core/qu
 import { BUNDLED_LAYOUT_NAMES } from "@mdbase-writer/core/layouts";
 import { annotationQuoteBody } from "@mdbase-writer/core/annotation-body";
 import { ANNOTATION_TYPE, isAnnotation } from "@mdbase-writer/core/annotations";
-import { IMAGE_EXTENSION, PathIndex, pathIndex, resolveLinkTarget, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
+import { answerEntries, linkOccurrence, type LinkTarget } from "@mdbase-writer/core/links";
+import { IMAGE_EXTENSION, PathIndex, pathIndex, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
 import { STYLES } from "@mdbase-writer/core/styles";
 
 import { NO_PEOPLE, type NewComment, type People } from "../backend/comments.js";
@@ -25,12 +26,13 @@ import { toLocal } from "../backend/comments.js";
 import { UserFacingError, errorMessage, fetchChecked, limitConcurrency, mapConcurrent } from "../async.js";
 import { DraftStore, draftFrontmatter, draftPatch, type LocalDraft } from "./drafts.js";
 import { CompileClient, takeCompileClient } from "../compile/client.js";
-import type { CompileResult, WriterDiagnostic } from "../compile/protocol.js";
+import type { CompileResult, LinksByRecord, WriterDiagnostic } from "../compile/protocol.js";
 import { loadStyles } from "../compile/styles.js";
 import { preparePandoc, toDocx } from "../export/pandoc.js";
 import { wordStyles } from "../export/word-styles.js";
 import { zip } from "../export/zip.js";
 import { appendEmbed, chapterEmbeds, moveEmbed } from "./chapters.js";
+import { CollectionLinks } from "./links.js";
 
 /** Source record path → citekey. */
 const librarySourceKeys = new WeakMap<readonly LibraryEntry[], ReadonlyMap<string, string>>();
@@ -79,6 +81,8 @@ export interface WorkspaceSnapshot {
   readonly filePaths: readonly string[];
   readonly recordIndex: PathIndex;
   readonly fileIndex: PathIndex;
+  /** Where links written in the manuscript's records lead, as the collection answered; replaced as answers arrive. */
+  readonly links: ReadonlyMap<string, ReadonlyMap<string, LinkTarget | null>>;
   /** Records the collection lists as Reader annotations (an embedded one is a quotation). */
   readonly annotationPaths: ReadonlySet<string>;
   readonly annotationVersion: number;
@@ -130,7 +134,7 @@ export class ManuscriptWorkspace {
   /** One intent per unconfirmed comment (by its content): a retry after a lost reply re-sends it, so it lands once. */
   private readonly commentIntents = new Map<string, string>();
   private readonly translations = new Map<string, { body: string; translated: ReturnType<typeof translateRecord> }>();
-  private orderInputs?: Pick<WorkspaceSnapshot, "records" | "recordIndex" | "annotationPaths">;
+  private orderInputs?: Pick<WorkspaceSnapshot, "records" | "links" | "annotationPaths">;
   private missingChapter: string | undefined;
   private lastOrder: readonly string[] = [];
   private lastChapters: readonly (string | null)[] = [];
@@ -144,8 +148,15 @@ export class ManuscriptWorkspace {
   private commentsTimer: ReturnType<typeof setTimeout> | undefined;
   private current: WorkspaceSnapshot;
   private workerLibrary = new Map<string, LibraryEntry["item"]>();
-  private workerRecordPaths: ReadonlySet<string> = new Set();
   private workerFilePaths: ReadonlySet<string> = new Set();
+  /** Whether the collection's index shows as failed because it could not answer about links. */
+  private linksFailed = false;
+  /** Where links lead: the collection's answers, asked as the manuscript needs them. */
+  private readonly links = new CollectionLinks(
+    (from, occurrences) => this.backend.resolveLinks(from, occurrences),
+    () => this.current.fileIndex,
+    (changed, reset) => this.onLinks(changed, reset),
+  );
   private workerAnnotationPaths: ReadonlySet<string> = new Set();
   private workerSourceKeys: ReadonlyMap<string, string> = new Map();
   private commentsScope = "";
@@ -163,7 +174,7 @@ export class ManuscriptWorkspace {
     readonly main: string,
   ) {
     this.drafts = new DraftStore(backend.draftNamespace ?? `${backend.kind}:${backend.collectionName}`);
-    this.current = { main, phase: "loading", indexLoad: LOADING, libraryLoad: LOADING, annotationsLoad: LOADING, commentsLoad: LOADING, records: new Map(), library: [], recordPaths: [], filePaths: [], recordIndex: new PathIndex([]), fileIndex: new PathIndex([]), annotationPaths: new Set(), annotationVersion: 0, assetVersion: 0, compiling: true, pendingSettings: false, comments: [], people: NO_PEOPLE, recoveredDrafts: new Map(), assetProblems: new Map(), recordProblems: new Map() };
+    this.current = { main, phase: "loading", indexLoad: LOADING, libraryLoad: LOADING, annotationsLoad: LOADING, commentsLoad: LOADING, records: new Map(), library: [], recordPaths: [], filePaths: [], recordIndex: new PathIndex([]), fileIndex: new PathIndex([]), links: new Map(), annotationPaths: new Set(), annotationVersion: 0, assetVersion: 0, compiling: true, pendingSettings: false, comments: [], people: NO_PEOPLE, recoveredDrafts: new Map(), assetProblems: new Map(), recordProblems: new Map() };
     this.followCompiler();
     this.cleanups.push(backend.onExternalChange((paths) => this.onExternalChange(paths)));
     if (backend.onCollectionChange) this.cleanups.push(backend.onCollectionChange((delta) => this.onCollectionChange(delta)));
@@ -230,6 +241,7 @@ export class ManuscriptWorkspace {
   private followCompiler(): void {
     this.compileCleanups = [
       this.compile.onResult((result) => this.onResult(result)),
+      this.compile.onUnanswered((links) => void this.answerCompiler(links)),
       this.compile.onFailure((message) => this.update({ previewProblem: message, compiling: false })),
     ];
   }
@@ -289,6 +301,7 @@ export class ManuscriptWorkspace {
       if (!index.ok) return this.update({ indexLoad: failedLoad(index) });
       this.update({ ...(index.value.recordPaths !== this.current.recordPaths ? { recordPaths: index.value.recordPaths } : {}), ...(index.value.filePaths !== this.current.filePaths ? { filePaths: index.value.filePaths } : {}), indexLoad: READY });
       this.sendCollection();
+      void this.links.refresh();
       for (const record of this.assemblyRecords.values()) this.openEmbeds(record.path, record.body);
     } catch (error) { if (generation === this.metadataGeneration && recordPaths === this.current.recordPaths && filePaths === this.current.filePaths) this.update({ indexLoad: failedLoad(indexProblem(error)) }); }
   }
@@ -367,10 +380,10 @@ export class ManuscriptWorkspace {
       client.send({ type: "init", library: this.current.library.map((e) => e.item), baseUrl: import.meta.env.BASE_URL });
       this.previewInitialized = true;
       this.workerLibrary = new Map(this.current.library.map((e) => [e.key, e.item]));
-      this.workerRecordPaths = this.current.recordIndex;
       this.workerFilePaths = this.current.fileIndex;
       this.workerAnnotationPaths = new Set(); this.workerSourceKeys = new Map();
-      client.send({ type: "collection", recordPaths: this.current.recordPaths, filePaths: this.current.filePaths });
+      client.send({ type: "collection", filePaths: this.current.filePaths });
+      client.send({ type: "links", entries: answerEntries(this.links.current), reset: true });
       client.send({ type: "main", path: this.main });
       client.send({ type: "records", upsert: [...this.assemblyRecords.values()] });
       this.sendQuotations();
@@ -463,11 +476,30 @@ export class ManuscriptWorkspace {
 
   private sendCollection(): void {
     if (!this.previewInitialized) return;
-    const records = this.current.recordIndex, files = this.current.fileIndex;
-    const recordUpsert = [...records].filter((p) => !this.workerRecordPaths.has(p)), recordRemove = [...this.workerRecordPaths].filter((p) => !records.has(p));
+    const files = this.current.fileIndex;
     const fileUpsert = [...files].filter((p) => !this.workerFilePaths.has(p)), fileRemove = [...this.workerFilePaths].filter((p) => !files.has(p));
-    if (recordUpsert.length || recordRemove.length || fileUpsert.length || fileRemove.length) this.compile.send({ type: "collection-delta", recordUpsert, recordRemove, fileUpsert, fileRemove });
-    this.workerRecordPaths = records; this.workerFilePaths = files;
+    if (fileUpsert.length || fileRemove.length) this.compile.send({ type: "collection-delta", fileUpsert, fileRemove });
+    this.workerFilePaths = files;
+  }
+
+  /** New answers about links: shown at once, and given to the compiler. */
+  private onLinks(changed: readonly [string, string, LinkTarget | null][], reset: boolean): void {
+    if (this.disposed) return;
+    // A link the collection could not answer is not known to be missing.
+    const problem = this.links.problem;
+    const recovered = !problem && this.linksFailed;
+    this.linksFailed = Boolean(problem);
+    this.update({ links: this.links.current, ...(problem ? { indexLoad: failedLoad(problem) } : recovered ? { indexLoad: READY } : {}) });
+    if (this.previewInitialized && (changed.length || reset)) this.compile.send({ type: "links", entries: changed, reset });
+  }
+
+  /** The compiler waits for these links: ask the collection, then answer it (also with answers it missed). */
+  private async answerCompiler(links: LinksByRecord): Promise<void> {
+    const client = this.compile;
+    await this.links.ask(links);
+    if (this.disposed || client !== this.compile) return;
+    const answers = this.links.current;
+    client.send({ type: "links", entries: links.flatMap(([from, occurrences]) => occurrences.map((occurrence) => [from, occurrence, answers.get(from)?.get(occurrence) ?? null] as const)) });
   }
 
   private sendLibrary(): void {
@@ -697,11 +729,35 @@ export class ManuscriptWorkspace {
 
   private openEmbeds(path: string, body: string): void {
     if (!body.includes("![[") && !body.includes("{{<")) return;
-    const candidates = this.current.recordIndex;
-    for (const embed of this.translated(path, body).includes) {
-      const target = resolveLinkTarget(embed.target, path, candidates);
-      if (target && !this.current.recordProblems.has(target)) void this.loadChapter(target);
-    }
+    const occurrences = this.translated(path, body).includes.map((embed) => linkOccurrence(embed.target, embed.wikilink));
+    if (!occurrences.length) return;
+    void this.links.ask([[path, occurrences]]).then(() => {
+      if (this.disposed) return;
+      for (const occurrence of occurrences) {
+        const target = this.links.current.get(path)?.get(occurrence);
+        if (target?.kind === "record" && !this.current.recordProblems.has(target.path)) void this.loadChapter(target.path);
+      }
+    });
+  }
+
+  /** The record an embed leads to: undefined until the collection has answered, then null when it names none. */
+  private embedTarget(from: string, target: string, wikilink = true): string | null | undefined {
+    return this.linkedRecord(from, linkOccurrence(target, wikilink));
+  }
+
+  /**
+   * The record a link written in `from` leads to, as the collection answered
+   * (`occurrence` as `linkOccurrence` writes it): null when it names none, and
+   * undefined until the collection answers. The snapshot's `links` changes then.
+   */
+  linkedRecord(from: string, occurrence: string): string | null | undefined {
+    const answer = this.links.target(from, occurrence);
+    return answer === undefined ? undefined : answer?.kind === "record" ? answer.path : null;
+  }
+
+  /** The record an embed in `from` leads to (see {@link linkedRecord}). */
+  embeddedRecord(from: string, target: string): string | null | undefined {
+    return this.embedTarget(from, target);
   }
 
   private translated(path: string, body: string) {
@@ -713,12 +769,11 @@ export class ManuscriptWorkspace {
   }
 
   readingOrder(): readonly string[] {
-    const { records, recordIndex, annotationPaths } = this.current;
-    if (this.orderInputs?.records === records && this.orderInputs.recordIndex === recordIndex && this.orderInputs.annotationPaths === annotationPaths) return this.lastOrder;
+    const { records, links, annotationPaths } = this.current;
+    if (this.orderInputs?.records === records && this.orderInputs.links === links && this.orderInputs.annotationPaths === annotationPaths) return this.lastOrder;
     this.missingChapter = undefined;
     const order: string[] = [];
     const seen = new Set<string>();
-    const candidates = this.current.recordIndex;
     const visit = (path: string) => {
       if (seen.has(path)) return;
       seen.add(path);
@@ -728,13 +783,13 @@ export class ManuscriptWorkspace {
       if (!view || view.snapshot.state === "deleted") this.missingChapter ??= path;
       if (!view || (!view.snapshot.body.includes("![[") && !view.snapshot.body.includes("{{<"))) return;
       for (const embed of this.translated(path, view.snapshot.body).includes) {
-        const target = resolveLinkTarget(embed.target, path, candidates);
+        const target = this.embedTarget(path, embed.target, embed.wikilink);
         if (target) visit(target);
         else this.missingChapter ??= embed.target;
       }
     };
     visit(this.main);
-    this.orderInputs = { records, recordIndex, annotationPaths };
+    this.orderInputs = { records, links, annotationPaths };
     if (order.length !== this.lastOrder.length || order.some((path, index) => path !== this.lastOrder[index])) this.lastOrder = order;
     return this.lastOrder;
   }
@@ -877,20 +932,18 @@ export class ManuscriptWorkspace {
     const diagnostics: WriterDiagnostic[] = [];
     if (this.current.indexLoad.phase !== "ready") return diagnostics;
     if (!this.current.assetProblems.size && !this.current.recordProblems.size) return diagnostics;
-    const candidates = this.current.fileIndex;
-    const recordPaths = this.current.recordIndex;
     for (const [path, view] of this.current.records) {
       // Both a Markdown image and a chapter embed start with "![". A problem
       // in another chapter should not reparse an edited chapter of plain prose.
       if (!view.snapshot.body.includes("![")) continue;
       const translated = this.translated(path, view.snapshot.body);
       for (const image of translated.images) {
-        const asset = resolveLinkTarget(image.target, path, candidates, "");
-        const problem = asset && this.current.assetProblems.get(asset);
+        const target = this.links.target(path, linkOccurrence(image.target, image.wikilink));
+        const problem = target?.kind === "file" && this.current.assetProblems.get(target.path);
         if (problem) diagnostics.push({ record: path, from: image.from, to: image.to, severity: "error" as const, origin: "writer" as const, message: t`Image could not be loaded: ${problem}` });
       }
       for (const embed of translated.includes) {
-        const target = resolveLinkTarget(embed.target, path, recordPaths);
+        const target = this.embedTarget(path, embed.target, embed.wikilink);
         const problem = target && this.current.recordProblems.get(target);
         if (problem) diagnostics.push({ record: path, from: embed.from, to: embed.to, severity: "error" as const, origin: "writer" as const, message: t`Chapter could not be loaded: ${problem}` });
       }
@@ -919,6 +972,7 @@ export class ManuscriptWorkspace {
     if (delta.index || delta.library) this.update({ ...(delta.index ? { ...(indexChanged ? { recordPaths: delta.index.recordPaths, filePaths: delta.index.filePaths } : {}), indexLoad: READY } : {}), ...(delta.library ? { library: delta.library, libraryLoad: READY } : {}) });
     if (indexChanged) {
       this.sendCollection();
+      void this.links.refresh();
       for (const record of this.assemblyRecords.values()) this.openEmbeds(record.path, record.body);
     }
     if (delta.library) { this.sendLibrary(); this.sendQuotations(); }
@@ -988,20 +1042,25 @@ export class ManuscriptWorkspace {
 
   /** Whether an embed in the manuscript is a chapter (not a quotation). */
   private isChapter = (target: string): boolean => {
-    const path = resolveLinkTarget(target, this.main, this.current.recordIndex);
+    const path = this.embedTarget(this.main, target);
     return !path || !this.isQuotation(path);
   };
 
   /** The record each of the manuscript's chapter embeds resolves to (null when none does), in order. */
   chapterPaths(): readonly (string | null)[] {
     const body = this.current.records.get(this.main)?.snapshot.body ?? "";
-    const candidates = this.current.recordIndex;
     const chapters = chapterEmbeds(body).flatMap(({ target }) => {
-      const path = resolveLinkTarget(target, this.main, candidates);
+      const path = this.embedTarget(this.main, target) ?? null;
       return path && this.isQuotation(path) ? [] : [path];
     });
     if (chapters.length !== this.lastChapters.length || chapters.some((path, index) => path !== this.lastChapters[index])) this.lastChapters = chapters;
     return this.lastChapters;
+  }
+
+  /** Whether the collection has yet to say where some of the manuscript's embeds lead (they are then asked about). */
+  chaptersPending(): boolean {
+    const body = this.current.records.get(this.main)?.snapshot.body ?? "";
+    return chapterEmbeds(body).reduce((pending, { target }) => this.embedTarget(this.main, target) === undefined || pending, false);
   }
 
   /** Moves the manuscript's chapter embed at index `from` to index `to`. */
@@ -1038,7 +1097,8 @@ export class ManuscriptWorkspace {
     // The index learns the new record (no need to list the collection again), so the embed resolves.
     const recordPaths = [...this.current.recordPaths, path];
     this.update({ recordPaths });
-    this.compile.send({ type: "collection", recordPaths, filePaths: this.current.filePaths });
+    // A new record can change where other links lead, too.
+    await this.links.refresh();
     // Make the new chapter available before the preview has typeset its embed.
     const opened = this.loadChapter(path);
     const body = this.current.records.get(this.main)?.snapshot.body ?? "";
@@ -1089,29 +1149,35 @@ export class ManuscriptWorkspace {
    * path. The index learns the file at once, so the figure typesets without a
    * fresh listing.
    */
-  async addFigure(file: { name: string; bytes: Uint8Array; type?: string }): Promise<Result<string>> {
+  /**
+   * Stores an image in a `figures` folder beside the record it goes into, and
+   * returns its collection path and the link to write in that record (read from
+   * the record's folder, as other mdbase apps read it).
+   */
+  async addFigure(file: { name: string; bytes: Uint8Array; type?: string }, into: string): Promise<Result<{ path: string; link: string }>> {
     if (!this.backend.writeFile) return fail(t`This collection does not accept files from Writer.`);
     const extension = /\.[a-z0-9]{1,5}$/i.exec(file.name)?.[0]?.toLowerCase() ?? "";
     if (!IMAGE_EXTENSION.test(extension)) return fail(t`Figures must be PNG, JPEG, GIF, SVG or WebP images.`);
     const stem = manuscriptSlug(file.name.slice(0, file.name.length - extension.length)) || "figure";
-    const used = [...this.current.fileIndex].find((p) => IMAGE_EXTENSION.test(p) && p.includes("/"));
-    const folder = used ? used.slice(0, used.lastIndexOf("/")) : "figures";
-    const stored = await this.backend.writeFile(`${folder}/${stem}${extension}`, file.bytes, file.type);
+    const folder = into.includes("/") ? into.slice(0, into.lastIndexOf("/") + 1) : "";
+    const stored = await this.backend.writeFile(`${folder}figures/${stem}${extension}`, file.bytes, file.type);
     if (!stored.ok) return stored;
     const path = stored.value;
+    const link = path.startsWith(folder) ? path.slice(folder.length) : `/${path}`;
     this.assetBytes.set(path, file.bytes);
     if (!this.current.fileIndex.has(path)) {
-      const filePaths = [...this.current.filePaths, path];
-      this.update({ filePaths });
-      this.compile.send({ type: "collection", recordPaths: this.current.recordPaths, filePaths });
+      this.update({ filePaths: [...this.current.filePaths, path] });
+      this.sendCollection();
+      void this.links.refresh();
     }
-    return ok(path);
+    return ok({ path, link });
   }
 
   /** An object URL for an image the manuscript uses, once its bytes are loaded for the preview; null until then. */
   imageUrl(target: string, from: string): string | null {
-    const path = resolveLinkTarget(target, from, this.current.fileIndex, "");
-    if (!path) return null;
+    const answer = this.links.target(from, linkOccurrence(target.replace(/^<|>$/g, ""), false));
+    if (answer?.kind !== "file") return null;
+    const path = answer.path;
     const known = this.imageUrls.get(path);
     if (known) return known;
     const bytes = this.assetBytes.get(path);
@@ -1184,7 +1250,8 @@ export class ManuscriptWorkspace {
 
   async reply(thread: CommentThread, text: string): Promise<Result<CommentRecord>> {
     // A reply repeats its thread's document.
-    const document = resolveLinkTarget(linkPath(thread.root.document), thread.root.path, this.current.recordIndex) ?? linkPath(thread.root.document);
+    // Written beside its thread's first comment, the same link leads to the same record.
+    const document = linkPath(thread.root.document);
     const created = await this.createComment(JSON.stringify([thread.root.path, text]), { document, text, thread: thread.root });
     if (created.ok) this.update({ comments: withComment(this.current.comments, created.value) });
     return created;
@@ -1323,11 +1390,15 @@ export class ManuscriptWorkspace {
       const snap = this.current;
       const input: AssemblyInput = {
         main: this.main, records: new Map(this.assemblyRecords),
-        recordPaths: snap.recordIndex, filePaths: snap.fileIndex,
+        links: this.links.current, filePaths: snap.fileIndex,
         library: new Map(snap.library.map((entry) => [entry.key, entry.item])), styles, locales,
         texts: new Map(this.texts), annotationPaths: snap.annotationPaths, sourceKeys: sourceKeys(snap.library),
       };
       const assembly = inspect(input);
+      if (assembly.unanswered.size) {
+        await this.links.ask(assembly.unanswered);
+        continue;
+      }
       const records = assembly.unloaded.filter((path) => !attemptedRecords.has(path));
       const assets = assembly.assets.filter((path) => !attemptedAssets.has(path));
       if (!records.length && !assets.length) {

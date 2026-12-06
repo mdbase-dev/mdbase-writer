@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 // Typed, bounded handle on the compile worker. Every request settles on failure/disposal.
-import type { CompileResult, FromWorker, ToWorker } from "./protocol.js";
+import type { CompileResult, FromWorker, LinksByRecord, ToWorker } from "./protocol.js";
 
 type PdfOutcome = { bytes?: Uint8Array; error?: string };
 let preparedClient: CompileClient | undefined;
@@ -25,6 +25,7 @@ export class CompileClient {
   private readonly worker: Worker;
   private readonly resultListeners = new Set<(result: CompileResult) => void>();
   private readonly failureListeners = new Set<(message: string) => void>();
+  private readonly unansweredListeners = new Set<(links: LinksByRecord) => void>();
   private readonly pdfWaiters = new Map<number, (outcome: PdfOutcome) => void>();
   private nextPdf = 1;
   private stopped: string | undefined;
@@ -47,6 +48,7 @@ export class CompileClient {
         this.compileTimer = undefined;
         for (const l of this.resultListeners) l(m);
       }
+      else if (m.type === "unanswered") for (const l of this.unansweredListeners) l(m.links);
       else if (m.type === "pdf") this.pdfWaiters.get(m.id)?.(m.reason === "document-errors" ? { error: t`The document has errors; fix them to export.` } : m.bytes ? m : { error: t`Export failed.` });
       else if (m.type === "failure") this.fail(t`The compile worker stopped.`);
     };
@@ -77,6 +79,11 @@ export class CompileClient {
   onResult(listener: (result: CompileResult) => void): () => void {
     this.resultListeners.add(listener);
     return () => this.resultListeners.delete(listener);
+  }
+  /** The links a compile waits on: answer them with a `links` message. */
+  onUnanswered(listener: (links: LinksByRecord) => void): () => void {
+    this.unansweredListeners.add(listener);
+    return () => this.unansweredListeners.delete(listener);
   }
   onFailure(listener: (message: string) => void): () => void {
     this.failureListeners.add(listener);

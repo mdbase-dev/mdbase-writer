@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { materialize, translateRecord, lintMath } from "@mdbase-writer/core";
 import { diagnosticMessage } from "./diagnostics.js";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 it("carries serializable guidance across the worker boundary, without changing default English diagnostics", () => {
   const diagnostic = translateRecord("A missing footnote[^東京].").diagnostics[0]!;
@@ -25,7 +26,7 @@ it("formats export warnings only, never manuscript content, metadata, paths or g
   const input = {
     main: "drafts/東京.md",
     records: new Map([["drafts/東京.md", { path: "drafts/東京.md", body: "# Mon manuscrit\n\n![[missing]]", frontmatter: { title: "Mon manuscrit", lang: "fr" } }]]),
-    recordPaths: new Set(["drafts/東京.md"]), filePaths: new Set<string>(), library: new Map(), styles: new Map(),
+    links: collectionLinks(["drafts/東京.md"]), filePaths: new Set<string>(), library: new Map(), styles: new Map(),
   };
   const english = materialize(input);
   const presented = materialize({ ...input, formatProblem: (_message, copy) => `warning:${copy?.code}` });

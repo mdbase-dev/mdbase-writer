@@ -18,7 +18,7 @@ import {
   type LayoutSource,
 } from "./layouts.js";
 import { crossrefOptions, DEFAULT_SECTION_NUMBERING, type CrossrefOptions } from "./quarto.js";
-import { dirname, joinPath, resolveLinkTarget, type Frontmatter } from "./records.js";
+import { dirname, joinPath, type Frontmatter } from "./records.js";
 
 export const TEMPLATES = LAYOUT_ORDER;
 export type TemplateName = BundledLayoutName;
@@ -141,6 +141,24 @@ export function mergeOptions(...layers: readonly Readonly<Record<string, unknown
 }
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
 
+/**
+ * The collection file a setting names (`csl`, `bibliography`, a `.typ`
+ * template). Settings are Quarto options, not mdbase links: Writer's settings
+ * write a collection path, and Quarto reads one from the manuscript's folder.
+ * Either is found, and a file name that is unique in the collection.
+ */
+export function settingFile(value: string, main: string, files: ReadonlySet<string>): string | null {
+  const clean = decodeURI(value.trim()).replace(/^\.\//, "");
+  const exact = joinPath("", clean);
+  if (files.has(exact)) return exact;
+  const relative = joinPath(dirname(main), clean);
+  if (files.has(relative)) return relative;
+  if (clean.includes("/")) return null;
+  const name = clean.toLowerCase();
+  const matches = [...files].filter((file) => file.toLowerCase() === name || file.toLowerCase().endsWith(`/${name}`));
+  return matches.length === 1 ? matches[0]! : null;
+}
+
 export function manuscriptMeta(frontmatter: Frontmatter, context: MetaContext): MetaResult {
   const problems: MetaProblem[] = [];
   const needs: string[] = [];
@@ -154,7 +172,12 @@ export function manuscriptMeta(frontmatter: Frontmatter, context: MetaContext): 
   };
   /** A collection file named by a setting, resolved like a link. */
   const collectionFile = (field: MetaField, value: string, kind: string): string | null => {
-    const resolved = context.filePaths ? resolveLinkTarget(value, main, context.filePaths, "") : null;
+    let resolved: string | null = null;
+    try {
+      resolved = context.filePaths ? settingFile(value, main, context.filePaths) : null;
+    } catch {
+      // A malformed percent escape names no file.
+    }
     if (!resolved) {
       problems.push({ field, message: `No file in the collection matches the ${kind} ${value}.`, copy: { code: field === "csl" ? "style-file-missing" : field === "bibliography" ? "bibliography-file-missing" : "template-file-missing", values: [value] } });
       return null;

@@ -1,8 +1,8 @@
 // Which of the collection's comment threads belong to this manuscript, and
 // where each is in its record's current text.
 import type { CommentAnchor } from "@mdbase-dev/ui/comment-anchors";
-import { commentThreads, linkPath, locate, type CommentRecord, type CommentThread, type PlacedThread as SharedPlacedThread } from "@mdbase-dev/ui/comments";
-import { PathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
+import { commentThreads, locate, type CommentRecord, type CommentThread, type PlacedThread as SharedPlacedThread } from "@mdbase-dev/ui/comments";
+import { fieldLinkOccurrence } from "@mdbase-writer/core/links";
 
 /** A thread on one of the manuscript's records. */
 export type PlacedThread = SharedPlacedThread & { readonly record: string };
@@ -14,34 +14,32 @@ const shown = (t: CommentThread) => !t.root.deletedAt || t.replies.some((r) => !
  * The threads on the manuscript's records, in reading order: by record, then
  * whole-record threads, then by position, then detached threads.
  */
-const pathIndexes = new WeakMap<readonly string[], PathIndex>();
-function candidatesFor(paths: readonly string[] | ReadonlySet<string>): ReadonlySet<string> {
-  if (!Array.isArray(paths)) return paths as ReadonlySet<string>;
-  let index = pathIndexes.get(paths);
-  if (!index) { index = new PathIndex(paths); pathIndexes.set(paths, index); }
-  return index;
+/** Where a comment's document link leads, as the collection answered (undefined until it has). */
+export interface CommentLinks {
+  /** Changes whenever an answer does. */
+  readonly answers: unknown;
+  record(from: string, occurrence: string): string | null | undefined;
 }
 const position = (p: PlacedThread) => p.at === "whole" ? -1 : p.at === null ? Number.MAX_SAFE_INTEGER : p.at.from;
 
 /** Resolve membership only on metadata changes; anchor only changed manuscript bodies. */
 export class ThreadPlacement {
   private comments: readonly CommentRecord[] | undefined;
-  private candidates: ReadonlySet<string> | undefined;
+  private answers: unknown;
   private readonly threads = new Map<string, CommentThread[]>();
   private readonly placed = new Map<string, { body: string; value: PlacedThread[] }>();
   private result: PlacedThread[] = [];
 
-  place(comments: readonly CommentRecord[], order: readonly string[], bodies: (path: string) => string | undefined, paths: readonly string[] | ReadonlySet<string>): PlacedThread[] {
-    const candidates = candidatesFor(paths);
-    if (comments !== this.comments || candidates !== this.candidates) {
+  place(comments: readonly CommentRecord[], order: readonly string[], bodies: (path: string) => string | undefined, links: CommentLinks): PlacedThread[] {
+    if (comments !== this.comments || links.answers !== this.answers) {
       this.comments = comments;
-      this.candidates = candidates;
+      this.answers = links.answers;
       this.threads.clear();
       this.placed.clear();
       for (const thread of commentThreads(comments)) {
         if (!shown(thread)) continue;
-        const record = resolveLinkTarget(linkPath(thread.root.document), thread.root.path, candidates);
-        if (record === null) continue;
+        const record = links.record(thread.root.path, fieldLinkOccurrence(thread.root.document));
+        if (!record) continue;
         let threads = this.threads.get(record);
         if (!threads) { threads = []; this.threads.set(record, threads); }
         threads.push(thread);
@@ -73,8 +71,8 @@ export class ThreadPlacement {
   }
 }
 
-export function placeThreads(comments: readonly CommentRecord[], order: readonly string[], bodies: (path: string) => string | undefined, recordPaths: readonly string[] | ReadonlySet<string>): PlacedThread[] {
-  return new ThreadPlacement().place(comments, order, bodies, recordPaths);
+export function placeThreads(comments: readonly CommentRecord[], order: readonly string[], bodies: (path: string) => string | undefined, links: CommentLinks): PlacedThread[] {
+  return new ThreadPlacement().place(comments, order, bodies, links);
 }
 
 /** The editor's anchors for a record: its open, placed threads. */

@@ -74,8 +74,10 @@
 - Writer loads the collection file index in pages of 500 until the runtime
   marks the inventory complete. Older runtimes can return a full final page
   without a cursor. Writer retains those files and logs a possible truncation.
-- **Images** are collection files, referenced relative to the record
-  (`![Caption](figures/plot.png){#fig-plot}`) or by wikilink (`![[plot.png]]`).
+- **Images** are collection files, referenced from the record's folder
+  (`![Caption](figures/plot.png){#fig-plot}`), from the collection root with a
+  leading `/`, or by wikilink (`![[plot.png]]`). Writer stores a new figure in a
+  `figures` folder beside the record it goes into and links it from there.
 
 Writer opens real Connect collections in production. Its manifest declares the
 following collection access, including permission to delete a document after
@@ -155,8 +157,8 @@ canvas preview  ◀──── artifact ────────  raw-block iso
   collection saves.
 - **Collection discovery** runs independently of the main record: writing
   waits only for manuscript bindings and its session. Index, library, annotation
-  identities and comments have separate loading/error states. Index arrival
-  retries embeds. Compiler/font and CSL loading overlap discovery. Self-contained
+  identities and comments have separate loading/error states. Embedded chapters
+  open once the collection answers where their links lead, without the index. Compiler/font and CSL loading overlap discovery. Self-contained
   manuscripts with bundled layouts/styles preview after library discovery, without
   the full index. Embeds, images and custom styles/layouts still wait for the complete
   index; dependency checks remain provisional until discovery settles. Annotation
@@ -164,7 +166,7 @@ canvas preview  ◀──── artifact ────────  raw-block iso
   real annotation failures are non-blocking problems/warnings, not preview/export
   gates. Missing-dependency diagnostics remain gated by their discovery domain.
 - **Collection ownership** lives in `backend/native.ts` over the SDK connection handed to Writer. `CollectionSchema` uses exact native contract bindings; `CollectionStore` retains compact domain metadata. `NativeWriterBackend` reads a complete record/file snapshot and public contract projections, fences identities/revisions, and invalidates metadata on collection watch changes. Saving a note or a manuscript leaves discovery in place (the manuscript list alone is reloaded). Such a save during a load does not restart it; the load checks it against the identities it read. A load the collection changed under starts again once changes pause, for as long as changes keep arriving. `backend/bodies.ts` owns lazy selected-source/scoped-comment hydration. A source's annotations need one read each for their bodies (`readMany`), since their fields came with the annotation projection; every source's together are read as pages of records with bodies, restarted once when a continuation ends early and then finished with single reads. Bodies are kept by record ID and revision across metadata reloads, so a reload that follows a change to some other record reads no annotation again. Comments are read the same way: their fields came with the comment projection, so a scope's comments need one body read each, and a comment is read again only when its revision changes. The Sources panel reads a library's annotations together when it shows (up to `READ_ALL_HIGHLIGHTS_TO`; beyond that, only the open manuscript's sources ahead of time, and the rest for a search). Both demos use the same native backend over the SDK testing kit.
-- **Path resolution** uses shared immutable collection-generation indexes: exact paths, then relative paths, then a unique case-insensitive basename. Comment membership is cached by comments/index identity; only changed manuscript bodies are re-anchored. Metadata resolves manuscript targets against the complete collection index; only relevant comment bodies/replies and source annotations are fetched. Scope expands as nested chapters open. Native CEL link queries remain deferred because their basename resolution differs from Writer's unique-basename rule.
+- **Link resolution** belongs to the collection. Writer asks Connect where each link leads (`client.resolveLinks`, spec 08) and never resolves one itself: a wikilink with `./` or `../` is read from the record's folder, any other wikilink with a `/` from the collection root, and a name finds a record by file name (its own folder's first, then the shallowest, then code-point order); a Markdown destination is read from the record's folder, or from the root with a leading `/`. A link that leaves the collection names nothing. Answers depend only on the folder a link is written in, so `workspace/links.ts` asks once per folder, keeps the answers until the collection changes, then asks again about every link it knows. The compile worker is synchronous: an assembly that meets a link without an answer posts `unanswered`, and the workspace answers with a `links` message before typesetting. Two answers are Writer's own, both about files and both matching mdbase Editor: a wikilink naming a file by a name unique in the collection (`![[plot.png]]`), and an image destination that earlier Writer versions wrote from the root without the leading `/`; the latter shows a warning whose quick fix adds the `/`. Annotation sources and comment targets are answered the same way in `backend/native.ts` before they group annotations or scope comments. Only Quarto settings files (`csl`, `bibliography`, `template`), which are not mdbase links, are still found by Writer: by collection path, from the manuscript's folder, or by a unique file name. Comment membership is cached by comments/answers identity; only changed manuscript bodies are re-anchored. Only relevant comment bodies/replies and source annotations are fetched. Scope expands as nested chapters open.
 - **Home** lists manuscript metadata before reading bodies. Visible manuscripts
   get bounded background counts. The backend's lazy collection-scoped cache shares
   discovery and body reads across Home/workspace/navigation/focus, evicts failures

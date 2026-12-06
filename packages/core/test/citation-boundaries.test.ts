@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import { Citeproc, ManuscriptAssembler, parseCiteItem, type CslItem } from "../src/index.js";
 import { loadStyles, locales } from "./helpers.js";
+import { collectionLinks } from "../src/testing.js";
 
 const styles = loadStyles();
 const issued = { "date-parts": [[2020]] };
@@ -46,7 +47,7 @@ it("reports a broken Unicode citekey without adding it to the bibliography", () 
   const main = "book.md";
   const records = new Map([[main, { path: main, frontmatter: { csl: "apa" }, body: "Read [@無名] and [@未登録]." }]]);
   const result = new ManuscriptAssembler().assemble({
-    main, records, recordPaths: new Set(records.keys()), filePaths: new Set(), library, styles, locales,
+    main, records, links: collectionLinks(new Set(records.keys()), new Set()), filePaths: new Set(), library, styles, locales,
   });
   expect(result.diagnostics.map(d => d.copy)).toEqual([{ code: "citekey-missing", values: ["未登録"] }]);
   expect(result.sources.get("/book.typ")).toContain('#missing("未登録");');

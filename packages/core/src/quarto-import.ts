@@ -13,7 +13,7 @@ import { exportMarkdownParser } from "./export-markdown.js";
 import { BUNDLED_LAYOUTS } from "./bundled-layouts.js";
 import { formatLayoutName } from "./layouts.js";
 import { mergeOptions } from "./meta.js";
-import { dirname, joinPath, resolveLinkTarget, splitFrontmatter } from "./records.js";
+import { dirname, joinPath, splitFrontmatter } from "./records.js";
 
 export interface QuartoImportInput {
   /** Every file in the project, by project path (a single top-level folder is removed). */
@@ -132,13 +132,16 @@ export function importQuartoProject(input: QuartoImportInput): QuartoImport {
     records[index] = { path: target, body: convertBody(body, p, [...stack, p]) };
     return target;
   };
-  /** A link to `target` written in the record at `from`. */
+  /**
+   * A link from the record at `from` to the one at `target`: its name when both
+   * share a folder (a name finds its own folder's record first), otherwise its
+   * collection path, which a wikilink with a `/` names from the collection root.
+   */
   const linkTo = (target: string, from: string) => {
-    const relative = relativePath(dirname(from), target).replace(/\.md$/i, "");
-    return resolveLinkTarget(relative, from, candidates) === target ? relative : target.replace(/\.md$/i, "");
+    const path = target.replace(/\.md$/i, "");
+    return dirname(target) === dirname(from) ? path.slice(path.lastIndexOf("/") + 1) : path;
   };
   const convertBody = (body: string, from: string, stack: readonly string[]): string => {
-    const self = recordPath.get(from) ?? joinPath(input.folder, from);
     const edits: { from: number; to: number; text: string }[] = [];
     const tree = exportMarkdownParser.parse(body);
     // Includes alone on their line, outside code.
@@ -151,7 +154,7 @@ export function importQuartoProject(input: QuartoImportInput): QuartoImport {
       if (m?.[2]) {
         const included = m[2].startsWith("/") ? m[2].slice(1) : joinPath(dirname(from), m[2]);
         const record = convert(included, stack);
-        if (record) edits.push({ from: offset, to: offset + line.length, text: `![[${linkTo(record, self)}]]` });
+        if (record) edits.push({ from: offset, to: offset + line.length, text: `![[${linkTo(record, recordPath.get(from) ?? from)}]]` });
         else problems.push(problem(`${from}: {{< include ${m[2]} >}} names no file in the project; it was left as it is.`, { code: "import-include-missing", values: [from, m[2]] }));
       }
       offset += line.length + 1;
@@ -162,7 +165,7 @@ export function importQuartoProject(input: QuartoImportInput): QuartoImport {
         const m = /^\[([^\]]*)\]\(([^)\s#]+\.(?:qmd|md))(#[^)\s]*)?\)$/.exec(source);
         const target = m?.[2] && !/^[a-z]+:/i.test(m[2]) ? joinPath(dirname(from), m[2]) : undefined;
         const record = target !== undefined ? convert(target, stack) : undefined;
-        if (m && record) edits.push({ from: node.from, to: node.to, text: `[[${linkTo(record, self)}${m[3] ?? ""}|${m[1]}]]` });
+        if (m && record) edits.push({ from: node.from, to: node.to, text: `[[${linkTo(record, recordPath.get(from) ?? from)}${m[3] ?? ""}|${m[1]}]]` });
         return;
       }
       for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
@@ -279,14 +282,6 @@ function markAppendix(records: ImportedRecord[], path: string) {
   const body = record.body.replace(/^(#[ \t]+.*?)(?:[ \t]*\{([^}]*)\})?[ \t]*$/m, (_, heading: string, attrs?: string) =>
     attrs?.split(/\s+/).includes(".appendix") ? `${heading} {${attrs}}` : `${heading} {${[attrs?.trim(), ".appendix"].filter(Boolean).join(" ")}}`);
   records[i] = { ...record, body };
-}
-
-function relativePath(fromDir: string, to: string): string {
-  const a = fromDir ? fromDir.split("/") : [];
-  const b = to.split("/");
-  let i = 0;
-  while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
-  return [...a.slice(i).map(() => ".."), ...b.slice(i)].join("/");
 }
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);

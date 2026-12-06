@@ -10,6 +10,7 @@ import { fail, ok, type CollectionIndex, type ManuscriptListOptions, type Manusc
 import { DraftStore } from "../workspace/drafts.js";
 import { Home } from "./Home.js";
 import { recentManuscripts, recordOpened, setWordGoal, wordGoal } from "./recent.js";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 beforeAll(() => {
   globalThis.matchMedia ??= () => ({ matches: true, media: "", onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true });
@@ -58,6 +59,7 @@ function backend(index: CollectionIndex, manuscripts: Result<ManuscriptSummary[]
     kind: "connect", collectionName: "Writing", draftNamespace: "home-test",
     records: { read: async () => { throw new Error("unused"); }, open: async () => {throw new Error("This Home fixture cannot open record leases.");}},
     listManuscripts: async () => manuscripts, library: async () => ok([]), index: async () => ok(index),
+    resolveLinks: async (from, occurrences) => ok(occurrences.map((occurrence) => collectionLinks(index.recordPaths, index.filePaths).get(from)?.get(occurrence) ?? null)),
     createManuscript: unsupported, deleteDocument: unsupported, adoptManuscript: unsupported, createRecord: unsupported,
     annotationPaths: unsupported, annotationsForSource: unsupported, readFile: unsupported,
     comments: unsupported, createComment: unsupported, changeComment: unsupported,

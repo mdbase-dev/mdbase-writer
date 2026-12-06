@@ -1,8 +1,8 @@
 // Collection semantics, independent of queries, watches and record sessions.
 import type { JsonObject } from "@mdbase-dev/sdk";
 import { annotationLocator, annotationSourceLink } from "@mdbase-writer/core/annotations";
-import { commentFromRecord, linkPath, personKey, type CommentRecord } from "@mdbase-dev/ui/comments";
-import { PathIndex, pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
+import { commentFromRecord, personKey, type CommentRecord } from "@mdbase-dev/ui/comments";
+import { fieldLinkOccurrence, type LinkTarget } from "@mdbase-writer/core/links";
 import { fail, libraryEntry, ok, type CollectionDelta, type CollectionIndex, type LibraryEntry, type ManuscriptSummary, type UnavailableType } from "./types.js";
 
 /**
@@ -81,8 +81,13 @@ export interface CommentMetadata {
   readonly projected: JsonObject;
 }
 export interface StoreDelta extends CollectionDelta {
-  /** Null means source membership changed: previously ambiguous links may now resolve. */
+  /** The sources whose annotations changed; null when any may have. */
   readonly annotationSources?: readonly string[] | null;
+}
+/** A link written in a field of a record, as the collection is asked about it. */
+export interface FieldLink {
+  readonly path: string;
+  readonly occurrence: string;
 }
 interface Classified {
   note: boolean;
@@ -176,9 +181,9 @@ export class CollectionStore {
   private indexValue: CollectionIndex | undefined;
   private libraryValue: LibraryEntry[] | undefined;
   private manuscriptValue: ManuscriptSummary[] | undefined;
-  private sourceIndexValue: PathIndex | undefined;
-  private recordIndexValue: PathIndex | undefined;
   private annotationGroups: Map<string, Map<string, AnnotationMetadata>> | undefined;
+  /** Where the links in annotations' and comments' fields lead, as the collection answered. */
+  private readonly fieldLinks = new Map<string, Map<string, LinkTarget | null>>();
   constructor(public schema: CollectionSchema) {}
 
   get index(): CollectionIndex {
@@ -193,8 +198,36 @@ export class CollectionStore {
   }
   get library(): LibraryEntry[] { return this.libraryValue ??= [...this.sources.values()].sort((a, b) => a.path.localeCompare(b.path)); }
   get manuscripts(): ManuscriptSummary[] { return this.manuscriptValue ??= [...this.papers.values()].sort((a, b) => a.title.localeCompare(b.title) || a.path.localeCompare(b.path)); }
-  get sourceIndex(): PathIndex { return this.sourceIndexValue ??= new PathIndex(this.sources.keys()); }
-  get recordIndex(): PathIndex { return this.recordIndexValue ??= pathIndex(this.index.recordPaths); }
+
+  /** The record a field link leads to, once the collection has answered (see {@link answerFieldLinks}). */
+  private linkedRecord(path: string, occurrence: string): string | null {
+    const target = this.fieldLinks.get(path)?.get(occurrence);
+    return target?.kind === "record" ? target.path : null;
+  }
+  /** The annotations' source links the collection has not answered yet. */
+  get unansweredSourceLinks(): FieldLink[] {
+    return [...this.annotations.values()].filter((a) => a.source && !this.fieldLinks.get(a.path)?.has(a.source)).map((a) => ({ path: a.path, occurrence: a.source }));
+  }
+  /** The comments' document and reply links the collection has not answered yet. */
+  get unansweredCommentLinks(): FieldLink[] {
+    const links: FieldLink[] = [];
+    for (const [path, { comment }] of this.comments) {
+      for (const link of [comment.document, comment.inReplyTo]) {
+        const occurrence = link && fieldLinkOccurrence(link);
+        if (occurrence && !this.fieldLinks.get(path)?.has(occurrence)) links.push({ path, occurrence });
+      }
+    }
+    return links;
+  }
+  /** Records the collection's answers for field links. */
+  answerFieldLinks(answers: readonly (readonly [FieldLink, LinkTarget | null])[]): void {
+    for (const [{ path, occurrence }, target] of answers) {
+      let links = this.fieldLinks.get(path);
+      if (!links) this.fieldLinks.set(path, links = new Map());
+      links.set(occurrence, target);
+    }
+    if (answers.length) this.annotationGroups = undefined;
+  }
 
   private classify(row: CollectionRow, previous: Classified | undefined): Classified {
     // A record of an unusable Writer type is not someone's free writing.
@@ -285,7 +318,7 @@ export class CollectionStore {
         if (groups) {
           for (const [a, remove] of [[old?.annotation, true], [next?.annotation, false]] as const) {
             if (!a) continue;
-            const target = resolveLinkTarget(a.source, path, this.sourceIndex);
+            const target = this.linkedRecord(path, a.source);
             if (!target) continue;
             affected.add(target);
             if (remove) groups.get(target)?.delete(path);
@@ -305,10 +338,11 @@ export class CollectionStore {
       if (next?.comment) this.comments.set(path, next.comment); else if (old?.comment) this.comments.delete(path);
       if (old?.person || next?.person) this.set(this.people, personKey(path), next?.person);
     }
-    if (index) { this.indexValue = undefined; this.recordIndexValue = undefined; }
+    // Added or removed records can change where any link leads: ask again.
+    if (index) { this.indexValue = undefined; this.fieldLinks.clear(); this.annotationGroups = undefined; }
     if (library) this.libraryValue = undefined;
     if (manuscripts) this.manuscriptValue = undefined;
-    if (membership) { this.sourceIndexValue = undefined; this.annotationGroups = undefined; }
+    if (membership) this.annotationGroups = undefined;
     return {
       paths: changes.map(([p]) => p), ...(index && !discovery ? { index: this.index } : {}),
       ...(library && !discovery ? { library: this.library } : {}), ...(manuscripts && !discovery ? { manuscripts: this.manuscripts } : {}),
@@ -324,7 +358,7 @@ export class CollectionStore {
     if (!this.annotationGroups) {
       this.annotationGroups = new Map();
       for (const a of this.annotations.values()) {
-        const target = resolveLinkTarget(a.source, a.path, this.sourceIndex);
+        const target = this.linkedRecord(a.path, a.source);
         if (!target) continue;
         if (!this.annotationGroups.has(target)) this.annotationGroups.set(target, new Map());
         this.annotationGroups.get(target)!.set(a.path, a);
@@ -344,12 +378,11 @@ export class CollectionStore {
   commentScope(scope?: readonly string[]): ReadonlySet<string> {
     if (!scope) return new Set(this.comments.keys());
     const selected = new Set<string>(), documents = new Set(scope), replies = new Map<string, string[]>();
-    const candidates = new PathIndex(this.comments.keys());
     for (const [path, { comment }] of this.comments) {
-      const document = resolveLinkTarget(linkPath(comment.document), path, this.recordIndex);
+      const document = this.linkedRecord(path, fieldLinkOccurrence(comment.document));
       if (document && documents.has(document)) selected.add(path);
       if (comment.inReplyTo) {
-        const root = resolveLinkTarget(linkPath(comment.inReplyTo), path, candidates);
+        const root = this.linkedRecord(path, fieldLinkOccurrence(comment.inReplyTo));
         if (root) { if (!replies.has(root)) replies.set(root, []); replies.get(root)!.push(path); }
       }
     }

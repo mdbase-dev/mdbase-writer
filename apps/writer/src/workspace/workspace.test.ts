@@ -8,6 +8,7 @@ import { searchManuscript } from "../ui/search.js";
 import { wordCount } from "../words.js";
 import { unzip } from "../export/unzip.js";
 import { createDemoApp, demoContracts, demoRecord } from "../backend/demo-fixture.js";
+import { askCollectionLinks } from "../backend/native.js";
 import { NativeWriterBackend } from "../backend/native.js";
 import { toDocx } from "../export/pandoc.js";
 import { NextWriterRecords } from "../backend/next-records.js";
@@ -17,12 +18,14 @@ import type { CommentRecord, CommentThread } from "@mdbase-dev/ui/comments";
 import { NO_PEOPLE } from "../backend/comments.js";
 import { DraftStore, type LocalDraft } from "./drafts.js";
 import { discoveredDiagnostics, ManuscriptWorkspace } from "./workspace.js";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 vi.mock("../compile/client.js", () => { class CompileClient {
   ready = Promise.resolve(0);
   send = vi.fn();
   onResult = () => () => {};
   onFailure = () => () => {};
+  onUnanswered = () => () => {};
   exportPdf = vi.fn(async () => ({ bytes: new Uint8Array([1]) }));
   terminate() {}
 } return { CompileClient, takeCompileClient: () => new CompileClient() }; });
@@ -76,6 +79,12 @@ async function fixture(reconnect?: Promise<void>) {
     manuscriptBindings: async () => ok([{ name: "custom", fields: { title: "local_title", csl: "local_style", authors: "local_authors" } }]),
     listManuscripts: async () => ok([]), createManuscript: async () => fail("unused"), deleteDocument: async () => fail("unused"), adoptManuscript: async () => fail("unused"), createRecord: async () => fail("unused"),
     index: async () => ok({ recordPaths: ["main.md", "chapters/one.md", "chapters/two.md"], filePaths: ["chapters/image.svg"], notePaths: [] }),
+    // The replica answers for records; the image lives only in this fixture's index.
+    resolveLinks: async (from, occurrences) => {
+      const answers = await askCollectionLinks(client, from, occurrences);
+      const files = collectionLinks([], ["chapters/image.svg"]).get(from)!;
+      return ok(answers.map((answer, i) => answer ?? files.get(occurrences[i]!) ?? null));
+    },
     library: async () => ok([]), annotationPaths: async () => ok([]), annotationsForSource: async () => ok([]), readBody: async (path) => ok((await client.get({path}, {include: {body: true}})).body ?? ""),
     readFile: vi.fn(async () => ok(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>'))),
     comments: async () => ok([]), people: async () => NO_PEOPLE, createComment: async () => fail("unused"), changeComment: async () => fail("unused"),
@@ -284,6 +293,21 @@ describe("workspace reliability", () => {
     await ready(workspace);
   });
 
+  it("says its chapters are pending until the collection answers where the embeds lead", async () => {
+    const { backend, open } = await fixture();
+    const resolve = backend.resolveLinks.bind(backend);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    backend.resolveLinks = async (from, occurrences) => { await held; return resolve(from, occurrences); };
+    const workspace = open();
+    await ready(workspace);
+    expect(workspace.chaptersPending()).toBe(true);
+    expect(workspace.chapterPaths()).toEqual([null]);
+    release();
+    await vi.waitFor(() => expect(workspace.chaptersPending()).toBe(false));
+    expect(workspace.chapterPaths()).toEqual(["chapters/one.md"]);
+  });
+
   it("uses a ready watch index without waiting for the obsolete initial request", async () => {
     const { backend, replica, client, open } = await fixture();
     const initial = await backend.index();
@@ -438,12 +462,15 @@ describe("workspace reliability", () => {
     const previous = workspace.getSnapshot();
     listener({ paths: [added.path], library: [known, added], index: { recordPaths: [...previous.recordPaths, added.path], filePaths: previous.filePaths, notePaths: [] } });
     expect(send).toHaveBeenCalledWith({ type: "library-delta", upsert: [added.item], remove: [] });
-    expect(send).toHaveBeenCalledWith({ type: "collection-delta", recordUpsert: [added.path], recordRemove: [], fileUpsert: [], fileRemove: [] });
+    // Record paths no longer reach the worker: the collection answers again about links instead.
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "collection-delta" }));
     expect(send.mock.calls.some(([m]) => ["library", "collection", "quotations"].includes(m.type))).toBe(false);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "links", reset: true })));
     send.mockClear();
     listener({ paths: [added.path], library: [known], index: { recordPaths: previous.recordPaths, filePaths: previous.filePaths, notePaths: [] } });
     expect(send).toHaveBeenCalledWith({ type: "library-delta", upsert: [], remove: ["added"] });
-    expect(send).toHaveBeenCalledWith({ type: "collection-delta", recordUpsert: [], recordRemove: [added.path], fileUpsert: [], fileRemove: [] });
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "collection-delta" }));
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "links", reset: true })));
   });
 
   it("keeps ready discovery visible across save echoes, atomically replaces it, and reports real refresh failures", async () => {
@@ -526,7 +553,7 @@ describe("workspace reliability", () => {
     await expect(workspace.exportBundle()).rejects.toThrow("Sources denied");
   });
 
-  it("opens mapped text and recovers drafts before slow metadata, then retries embeds", async () => {
+  it("opens mapped text, its chapters and drafts before slow metadata", async () => {
     const { backend, open } = await fixture();
     const index = backend.index;
     let finishIndex!: () => void;
@@ -538,7 +565,8 @@ describe("workspace reliability", () => {
     expect(workspace.getSnapshot().records.get("main.md")?.snapshot.frontmatter["title"]).toBe("Mapped title");
     expect(workspace.getSnapshot().indexLoad.phase).toBe("loading");
     expect(workspace.getSnapshot().libraryLoad.phase).toBe("loading");
-    expect(workspace.getSnapshot().records.has("chapters/one.md")).toBe(false);
+    // The collection answers where embeds lead without Writer's index.
+    await vi.waitFor(() => expect(workspace.getSnapshot().records.has("chapters/two.md")).toBe(true));
     expect(workspace.dependencyDiagnostics()).toEqual([]);
     expect(workspace["compile"].send).toHaveBeenCalledWith({ type: "prepare", baseUrl: "/" });
     await vi.waitFor(() => expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "prepare-citations" })));
@@ -562,13 +590,13 @@ describe("workspace reliability", () => {
     const workspace = open(); await ready(workspace);
     await vi.waitFor(() => expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "init" })));
     expect(workspace.getSnapshot().indexLoad.phase).toBe("loading");
-    expect(workspace["compile"].send).toHaveBeenCalledWith({ type: "collection", recordPaths: [], filePaths: [] });
+    expect(workspace["compile"].send).toHaveBeenCalledWith({ type: "collection", filePaths: [] });
     let exported = false;
     const job = workspace.exportBundle().then(() => { exported = true; });
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(exported).toBe(false);
     finishIndex(); await job;
-    expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "collection-delta", recordUpsert: ["main.md", "chapters/one.md", "chapters/two.md"] }));
+    expect(workspace["compile"].send).toHaveBeenCalledWith(expect.objectContaining({ type: "collection-delta", fileUpsert: ["chapters/image.svg"] }));
   });
 
   it.each([
@@ -960,8 +988,10 @@ describe("workspace reliability", () => {
       const changed = vi.fn();
       const unsubscribe = backend.onExternalChange(changed);
       try {
-        expect(await workspace.addFigure({ name: "new.png", bytes: new Uint8Array([4, 5, 6]) })).toEqual(ok("figures/new.png"));
+        expect(await workspace.addFigure({ name: "new.png", bytes: new Uint8Array([4, 5, 6]) }, "main.md")).toEqual(ok({ path: "figures/new.png", link: "figures/new.png" }));
         await vi.waitFor(() => expect(changed).toHaveBeenCalledWith(["figures/new.png"]));
+        // A figure for a record in a folder is stored beside it and linked from that folder.
+        expect(await workspace.addFigure({ name: "Deep Sea.png", bytes: new Uint8Array([7]) }, "chapters/one.md")).toEqual(ok({ path: "chapters/figures/deep-sea.png", link: "figures/deep-sea.png" }));
       } finally {
         unsubscribe();
         resume();

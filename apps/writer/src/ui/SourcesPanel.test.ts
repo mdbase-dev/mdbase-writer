@@ -12,7 +12,7 @@ describe("Reader annotations", () => {
       { source: "[[sources/agamben|Potentialities]]", locator: { label: "p. 182" } },
       "> To be potential means: to be one's own lack.\n\nThe key definition.\n",
     );
-    expect(a).toEqual({ path: "annotations/a.md", source: "sources/agamben.md", quote: "To be potential means: to be one's own lack.", note: "The key definition.", locator: "p. 182" });
+    expect(a).toEqual({ path: "annotations/a.md", source: "[[sources/agamben]]", quote: "To be potential means: to be one's own lack.", note: "The key definition.", locator: "p. 182" });
     expect(sourceAnnotation("x.md", {}, "> q")).toBeNull();
   });
 
