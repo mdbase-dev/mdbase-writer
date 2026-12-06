@@ -957,6 +957,10 @@ msgid "Export Word (DOCX)"
 msgstr "Word (DOCX) exportieren"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Export Word using article styles; this layout applies only to PDF"
+msgstr "Word mit Artikel-Formatvorlagen exportieren; dieses Layout gilt nur für PDF"
+
+#: src/ui/WorkspaceView.tsx
 msgid "Export Word using article styles; your custom Typst layout applies only to PDF"
 msgstr "Word mit Artikel-Formatvorlagen exportieren; Ihr benutzerdefiniertes Typst-Layout gilt nur für PDF"
 
@@ -2697,6 +2701,10 @@ msgstr "Dieses Layout gilt nur für PDF. Word verwendet die Formatvorlagen für 
 #: src/ui/Settings.tsx
 msgid "This layout is meant for {0} citations."
 msgstr "Dieses Layout ist für Zitate im Stil {0} gedacht."
+
+#: src/ui/WorkspaceView.tsx
+msgid "This layout is PDF-only. Word uses article styles and different pagination. First use downloads about 16 MB."
+msgstr "Dieses Layout gilt nur für PDF. Word verwendet die Formatvorlagen für Artikel und einen anderen Seitenumbruch. Bei der ersten Verwendung werden etwa 16 MB heruntergeladen."
 
 #: src/backend/index-problem.ts
 msgid "This library is too large to index at once. Try opening a smaller collection."

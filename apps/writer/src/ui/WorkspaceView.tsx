@@ -58,6 +58,7 @@ import {
 import { readerSourceHref } from "../apps.js";
 import { UserFacingError } from "../async.js";
 import { zip } from "../export/zip.js";
+import { wordStyles, type WordStyles } from "../export/word-styles.js";
 import { CompareDialog, type Comparison } from "./CompareDialog.js";
 import { DeleteDocumentDialog } from "./DeleteDocumentDialog.js";
 import { ExportReview, type PendingExport } from "./ExportReview.js";
@@ -1258,7 +1259,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             busy={exporting || Boolean(pendingExport)}
             format={exportFormat}
             can={canExport}
-            customTemplate={snap.result?.meta.customTemplate ?? false}
+            wordStyles={snap.result ? wordStyles(snap.result.meta) : "own"}
             onExport={runExport}
           />
           <MoreMenu
@@ -1735,9 +1736,10 @@ function InsertMenu({ open, setOpen, commands, disabled }: { open: boolean; setO
 }
 
 /** Export as a split button: the main part makes the format used last; the chevron offers them all. */
-function ExportMenu(props: { open: boolean; setOpen(open: boolean): void; busy: boolean; format: ExportFormat; can: Record<ExportFormat, boolean>; customTemplate: boolean; onExport(format: ExportFormat): void }) {
+/** Exported for tests. */
+export function ExportMenu(props: { open: boolean; setOpen(open: boolean): void; busy: boolean; format: ExportFormat; can: Record<ExportFormat, boolean>; wordStyles: WordStyles; onExport(format: ExportFormat): void }) {
   useLingui();
-  const { open, setOpen, busy, format, can, customTemplate, onExport } = props;
+  const { open, setOpen, busy, format, can, wordStyles: styles, onExport } = props;
   const trigger = useRef<HTMLButtonElement>(null);
   const group = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -1767,7 +1769,7 @@ function ExportMenu(props: { open: boolean; setOpen(open: boolean): void; busy: 
           aria-disabled={busy || undefined}
           onClick={() => { if (!busy) onExport(format); }}
           aria-label={translate`Export ${EXPORT_NAME[format]}`}
-          title={can[format] ? format === "docx" && customTemplate ? translate`Export Word using article styles; your custom Typst layout applies only to PDF` : translate`Export ${EXPORT_NAME[format]}` : translate`Opening the manuscript…`}
+          title={!can[format] ? translate`Opening the manuscript…` : format === "docx" && styles === "custom" ? translate`Export Word using article styles; your custom Typst layout applies only to PDF` : format === "docx" && styles === "article" ? translate`Export Word using article styles; this layout applies only to PDF` : translate`Export ${EXPORT_NAME[format]}`}
         >
           <DownloadIcon />
           <span className="button-label"><Trans>Export {EXPORT_NAME[format]}</Trans></span>
@@ -1792,7 +1794,7 @@ function ExportMenu(props: { open: boolean; setOpen(open: boolean): void; busy: 
         }}>
         {() => <>
           {item("pdf", "PDF", translate`Typeset from your latest text, with chapters and images checked before download`)}
-          {item("docx", translate`Word (DOCX)`, customTemplate ? translate`Your custom Typst layout is PDF-only. Word uses article styles and different pagination. First use downloads about 16 MB.` : translate`Uses the layout’s Word styles, but pagination can differ from PDF. First use downloads about 16 MB.`)}
+          {item("docx", translate`Word (DOCX)`, styles === "custom" ? translate`Your custom Typst layout is PDF-only. Word uses article styles and different pagination. First use downloads about 16 MB.` : styles === "article" ? translate`This layout is PDF-only. Word uses article styles and different pagination. First use downloads about 16 MB.` : translate`Uses the layout’s Word styles, but pagination can differ from PDF. First use downloads about 16 MB.`)}
           {item("bundle", translate`Quarto project (zip)`, translate`The manuscript as Quarto files with its layout, sources, style and images: quarto render builds this document, or other formats`)}
         </>}
       </Popover>
