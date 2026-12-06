@@ -1057,6 +1057,12 @@ export class ManuscriptWorkspace {
     return this.lastChapters;
   }
 
+  /** Whether the collection has yet to say where some of the manuscript's embeds lead (they are then asked about). */
+  chaptersPending(): boolean {
+    const body = this.current.records.get(this.main)?.snapshot.body ?? "";
+    return chapterEmbeds(body).reduce((pending, { target }) => this.embedTarget(this.main, target) === undefined || pending, false);
+  }
+
   /** Moves the manuscript's chapter embed at index `from` to index `to`. */
   moveChapter(from: number, to: number): void {
     const body = this.current.records.get(this.main)?.snapshot.body;

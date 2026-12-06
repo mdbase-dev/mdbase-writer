@@ -8,3 +8,4 @@
 ## Fixed
 
 - An image path that earlier Writer versions wrote from the collection root still shows, with a warning and a quick fix that adds the leading `/` other apps need.
+- The worked example's figure path starts with `/`, so it names the collection's `figures` folder from any manuscript folder.

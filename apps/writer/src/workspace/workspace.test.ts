@@ -293,6 +293,21 @@ describe("workspace reliability", () => {
     await ready(workspace);
   });
 
+  it("says its chapters are pending until the collection answers where the embeds lead", async () => {
+    const { backend, open } = await fixture();
+    const resolve = backend.resolveLinks.bind(backend);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    backend.resolveLinks = async (from, occurrences) => { await held; return resolve(from, occurrences); };
+    const workspace = open();
+    await ready(workspace);
+    expect(workspace.chaptersPending()).toBe(true);
+    expect(workspace.chapterPaths()).toEqual([null]);
+    release();
+    await vi.waitFor(() => expect(workspace.chaptersPending()).toBe(false));
+    expect(workspace.chapterPaths()).toEqual(["chapters/one.md"]);
+  });
+
   it("uses a ready watch index without waiting for the obsolete initial request", async () => {
     const { backend, replica, client, open } = await fixture();
     const initial = await backend.index();

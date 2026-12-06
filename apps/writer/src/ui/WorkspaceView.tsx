@@ -137,6 +137,8 @@ function saveExportFormat(format: ExportFormat): void {
 const NO_DIAGNOSTICS: readonly WriterDiagnostic[] = [];
 /** How long typing pauses before problems on the line being typed are shown. */
 const SETTLE_MS = 1500;
+/** How long the first open waits for the other chapters before showing the editor without them. */
+const FIRST_OPEN_HOLD_MS = 1500;
 const NO_POSITIONS: readonly BlockPosition[] = [];
 const NO_MARKS: readonly SourceMark[] = [];
 const INSERTION_SPECS: readonly Omit<InsertCommand, "run">[] = [
@@ -268,10 +270,6 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const [searchRequest, setSearchRequest] = useState<SearchRequest | null>(null);
   const cursorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const grid = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => { if (grid.current) grid.current.dataset["ready"] = "true"; }); });
-    return () => cancelAnimationFrame(frame);
-  }, []);
   const motionLayout = useRef({ view: layout.view, sidebar: layout.sidebar, active });
   const sidebarAnimation = useRef<Animation | null>(null);
   useLayoutEffect(() => () => sidebarAnimation.current?.cancel(), []);
@@ -348,7 +346,32 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const order = workspace.readingOrder();
   const citationNavRef = useRef({ order, snap, cursor, active });
   useLayoutEffect(() => { citationNavRef.current = { order, snap, cursor, active }; }, [order, snap, cursor, active]);
-  const activeView = selection.opening ? undefined : snap.records.get(active);
+  // The first chapter shows complete: chosen once the collection says which
+  // records the chapters are (never the manuscript's own text first), with its
+  // word count and references to other chapters already known. A collection
+  // slower than FIRST_OPEN_HOLD_MS gets the editor anyway; once shown, it stays.
+  const [holdExpired, setHoldExpired] = useState(false);
+  const [shownFirst, setShownFirst] = useState(false);
+  useEffect(() => {
+    setHoldExpired(false);
+    setShownFirst(false);
+    const timer = setTimeout(() => setHoldExpired(true), FIRST_OPEN_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [workspace]);
+  // Counts and lookups over every record's text trail typing slightly (deferred).
+  const records = useDeferredValue(snap.records);
+  const choosingChapter = !openedChapter.current && snap.indexLoad.phase !== "failed" && workspace.chaptersPending();
+  // The count reads the deferred records: wait for those.
+  const readingChapters = order.some(path => !records.has(path) && !snap.recordProblems.has(path));
+  const holding = !shownFirst && !holdExpired && (choosingChapter || readingChapters);
+  const activeView = selection.opening || holding ? undefined : snap.records.get(active);
+  useLayoutEffect(() => { if (!shownFirst && activeView && !selection.opening) setShownFirst(true); }, [shownFirst, activeView, selection.opening]);
+  // Controls animate only once the first chapter has painted without them.
+  useLayoutEffect(() => {
+    if (!shownFirst && !holdExpired) return;
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => { if (grid.current) grid.current.dataset["ready"] = "true"; }); });
+    return () => cancelAnimationFrame(frame);
+  }, [shownFirst, holdExpired]);
   const editorReadOnly = !activeView || activeView.snapshot.state === "deleted" || snap.recoveredDrafts.has(active);
   // Leaving a workspace drops its pending navigation, including the first
   // chapter it was opening, so the next mount must be free to open it again.
@@ -381,6 +404,9 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   }, [workspace]);
   useLayoutEffect(() => {
     if (snap.phase !== "ready" || snap.indexLoad.phase === "loading" || openedChapter.current) return;
+    // Which records the chapters are is the collection's answer: wait for it
+    // (a collection that cannot answer leaves the index failed, and the manuscript opens).
+    if (snap.indexLoad.phase === "ready" && workspace.chaptersPending()) return;
     openedChapter.current = true;
     if (workspace.hasUnsavedChanges()) return;
     const chapters = workspace.chapterPaths();
@@ -393,7 +419,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     // Say "Opening…" rather than paint the manuscript's own text first.
     if (!workspace.isEditing(initialChapter)) setSelection({ path: initialChapter, opening: true });
     setActive(initialChapter);
-  }, [workspace, snap.phase, snap.indexLoad.phase, setActive]);
+  }, [workspace, snap.phase, snap.indexLoad.phase, snap.links, setActive]);
   useLayoutEffect(() => {
     if (narrow && pane === "write") editor.current?.focus();
   }, [pane, narrow]);
@@ -425,8 +451,6 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   }, [diagnostics]);
 
 
-  // Counts and lookups over every record's text trail typing slightly (deferred).
-  const records = useDeferredValue(snap.records);
   const incomplete = Boolean(workspace.firstUnavailableChapter()) || order.some(path => !records.has(path));
   const [statsCache] = useState(() => new ManuscriptStats());
   const stats = useMemo(() => statsCache.derive(order, records, snap.library), [statsCache, records, snap.library, order]);
