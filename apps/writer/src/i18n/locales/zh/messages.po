@@ -1163,6 +1163,10 @@ msgstr "找不到图片“{value}”。请将其添加到集合，或更正其�
 msgid "Image could not be loaded: {problem}"
 msgstr "无法加载图片：{problem}"
 
+#: src/i18n/diagnostics.ts
+msgid "Image paths are read from the document’s folder, so other apps will not find “{value}”. Write “{other}” to name it from the collection root."
+msgstr "图片路径从文档所在的文件夹读取，因此其他应用找不到“{value}”。请写成“{other}”，从集合根目录指定它。"
+
 #: src/ui/WorkspaceView.tsx
 msgid "image picture photo upload"
 msgstr "图像 图片 照片 上传"
@@ -2412,12 +2416,12 @@ msgstr "Springer Nature 文章"
 msgid "Start writing. Type / to insert or @ to cite."
 msgstr "开始写作。输入 / 插入内容，或输入 @ 引用文献。"
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. The figure could not be inserted in {active}."
 msgstr "已保存 {0}。无法将图片插入 {active}。"
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "已保存 {0}。请撰写说明文字。"

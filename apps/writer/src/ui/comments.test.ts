@@ -2,8 +2,20 @@ import { commentFromRecord, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { describe, expect, it } from "vitest";
 
 import { peopleFromDirectory, toLocal } from "../backend/comments.js";
-import { PathIndex } from "@mdbase-writer/core/records";
-import { anchorsFor, placeThreads, ThreadPlacement } from "./comments.js";
+import { collectionLinks } from "@mdbase-writer/core/testing";
+import { anchorsFor, placeThreads, ThreadPlacement, type CommentLinks } from "./comments.js";
+
+/** Comment links over fixed record paths, answered as the collection would. */
+function linksOver(paths: readonly string[]): CommentLinks {
+  const answers = collectionLinks(paths);
+  return {
+    answers,
+    record: (from, occurrence) => {
+      const target = answers.get(from)?.get(occurrence);
+      return target === undefined ? undefined : target?.kind === "record" ? target.path : null;
+    },
+  };
+}
 
 const body = "# Method\n\nThe evidence suggests strongly that it works.\n";
 const comment = (path: string, fields: Record<string, unknown>) =>
@@ -19,7 +31,7 @@ describe("placing threads", () => {
   const resolved = comment("comments/g.md", { status: "resolved", target: { quote: { exact: "it works" } } });
   const all = [detached, onPassage, whole, elsewhere, withdrawn, suggestion, resolved];
   const recordPaths = ["manuscripts/paper.md", "chapters/method.md", "notes/other.md"];
-  const placed = placeThreads(all, ["manuscripts/paper.md", "chapters/method.md"], (p) => (p === "chapters/method.md" ? body : ""), recordPaths);
+  const placed = placeThreads(all, ["manuscripts/paper.md", "chapters/method.md"], (p) => (p === "chapters/method.md" ? body : ""), linksOver(recordPaths));
 
   it("keeps the manuscript's threads in reading order, detached last", () => {
     expect(placed.map((p) => p.thread.root.path)).toEqual(["comments/b.md", "comments/a.md", "comments/f.md", "comments/g.md", "comments/c.md"]);
@@ -36,7 +48,7 @@ describe("placing threads", () => {
 
   it("reuses placement on save-state changes and re-anchors only changed manuscript bodies", () => {
     const comments = [onPassage, comment("comments/main.md", { document: "[[manuscripts/paper]]", target: { quote: { exact: "main" } } }), elsewhere];
-    const index = new PathIndex(recordPaths);
+    const index = linksOver(recordPaths);
     const cache = new ThreadPlacement();
     const order = ["manuscripts/paper.md", "chapters/method.md"];
     const bodies = new Map([[order[0]!, "main"], [order[1]!, body]]);
@@ -49,10 +61,12 @@ describe("placing threads", () => {
     expect(after[1]).not.toBe(before[1]);
     expect(after[1]?.at).toMatchObject({ from: body.indexOf("suggests strongly") + 11 });
     expect(cache.place(comments, [order[0]!], read, index)).toEqual([before[0]]);
-    // A new generation introduces basename ambiguity; membership is resolved again.
+    // New answers are followed: a bare name now leads to a record outside the manuscript.
     const bare = [{ ...onPassage, document: "[[method]]" }];
     expect(cache.place(bare, order, read, index)).toHaveLength(1);
-    expect(cache.place(bare, order, read, new PathIndex([...recordPaths, "other/method.md"]))).toEqual([]);
+    expect(cache.place(bare, order, read, linksOver(["manuscripts/paper.md", "method.md", "chapters/method.md"]))).toEqual([]);
+    // Until the collection answers, a thread is not placed.
+    expect(cache.place(bare, order, read, { answers: {}, record: () => undefined })).toEqual([]);
   });
 });
 

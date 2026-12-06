@@ -20,6 +20,7 @@ import { LAYOUT_FONTS } from "../src/layouts.js";
 import { MAIN, ManuscriptAssembler } from "../src/index.js";
 import { fixturesDir, loadFixture, loadLibrary, loadStyles, locales } from "./helpers.js";
 import { appDir, fontsDir, writeTypstWorld } from "./typst-world.js";
+import { collectionLinks } from "../src/testing.js";
 
 const TYPST = process.env["TYPST"] ?? "typst";
 const available = (() => {
@@ -42,7 +43,7 @@ export function renderSample(layout: string, out: string, format: "pdf" | "png" 
   const assembly = new ManuscriptAssembler().assemble({
     main: "paper.md",
     records,
-    recordPaths: new Set(records.keys()),
+    links: collectionLinks(new Set(records.keys()), files),
     filePaths: files,
     library: loadLibrary(),
     styles: loadStyles(),

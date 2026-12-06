@@ -1163,6 +1163,10 @@ msgstr "이미지 “{value}”을(를) 찾을 수 없습니다. 컬렉션에 �
 msgid "Image could not be loaded: {problem}"
 msgstr "이미지를 불러오지 못했습니다: {problem}"
 
+#: src/i18n/diagnostics.ts
+msgid "Image paths are read from the document’s folder, so other apps will not find “{value}”. Write “{other}” to name it from the collection root."
+msgstr "이미지 경로는 문서의 폴더를 기준으로 읽히므로 다른 앱에서는 “{value}”을(를) 찾지 못합니다. 컬렉션 루트에서 지정하려면 “{other}”(으)로 쓰세요."
+
 #: src/ui/WorkspaceView.tsx
 msgid "image picture photo upload"
 msgstr "이미지 사진 업로드"
@@ -2412,12 +2416,12 @@ msgstr "Springer Nature 논문"
 msgid "Start writing. Type / to insert or @ to cite."
 msgstr "글을 작성하세요. /로 삽입하거나 @로 인용할 수 있습니다."
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. The figure could not be inserted in {active}."
 msgstr "{0} 파일을 저장했습니다. {active}에 그림을 삽입할 수 없습니다."
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "{0}을(를) 저장했습니다. 캡션을 작성하세요."

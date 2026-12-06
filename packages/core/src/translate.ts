@@ -54,6 +54,8 @@ export interface ImageRef {
 
 export interface IncludeRef {
   readonly target: string;
+  /** Written as a wikilink embed (`![[target]]`); otherwise a Quarto `{{< include >}}`, read like a Markdown destination. */
+  readonly wikilink: boolean;
   readonly from: number;
   readonly to: number;
 }
@@ -731,7 +733,7 @@ class BodyTranslator {
       const target = (code.args[0] ?? "").replace(/\.qmd$/i, "");
       this.out.anchor(this.src(node.from));
       const index = this.shared.includes.length;
-      this.shared.includes.push({ target, from: this.src(node.from), to: this.src(node.to) });
+      this.shared.includes.push({ target, wikilink: false, from: this.src(node.from), to: this.src(node.to) });
       this.out.write(`\n${placeholder("include", index)}\n`);
       return true;
     }
@@ -756,7 +758,7 @@ class BodyTranslator {
       return;
     }
     const index = this.shared.includes.length;
-    this.shared.includes.push({ target, from: this.src(node.from), to: this.src(node.to) });
+    this.shared.includes.push({ target, wikilink: true, from: this.src(node.from), to: this.src(node.to) });
     out.write(`\n${PLACEHOLDER.include[0]}${index}${PLACEHOLDER.include[1]}\n`);
   }
 
@@ -930,7 +932,7 @@ class BodyTranslator {
         return;
       case "Image": {
         const url = node.getChild("URL");
-        out.write(`#box(${this.image(url ? this.slice(url.from, url.to) : "", false, node.from, node.to)});`);
+        out.write(`#box(${this.image(url ? this.slice(url.from, url.to).replace(/^<|>$/g, "") : "", false, node.from, node.to)});`);
         return;
       }
       case "Wikilink": {

@@ -1,5 +1,5 @@
 // Messages between the app and the compile worker.
-import type { DiagnosticCopy, CslItem, ManuscriptMeta, MetaField, WriterRecord } from "@mdbase-writer/core";
+import type { DiagnosticCopy, CslItem, LinkTarget, ManuscriptMeta, MetaField, WriterRecord } from "@mdbase-writer/core";
 
 export interface WriterDiagnostic {
   readonly record: string;
@@ -15,7 +15,14 @@ export interface WriterDiagnostic {
   readonly metadata?: "index" | "library" | "annotations";
   /** Set when a citation names a citekey or label that does not exist, for suggesting others. */
   readonly unknown?: { readonly kind: "citekey" | "label"; readonly key: string };
+  /** A fix that rewrites a link inside the problem's range: `text` becomes `replacement`. */
+  readonly rewrite?: { readonly text: string; readonly replacement: string };
 }
+
+/** Links by the record they are written in, as the collection is asked about them. */
+export type LinksByRecord = readonly (readonly [from: string, occurrences: readonly string[]])[];
+/** The collection's answers: where a link written in a record leads (null: nowhere). */
+export type LinkAnswerEntries = readonly (readonly [from: string, occurrence: string, target: LinkTarget | null])[];
 
 export interface BlockPosition {
   readonly record: string;
@@ -46,8 +53,10 @@ export type ToWorker =
   | { readonly type: "init"; readonly library: readonly CslItem[]; readonly baseUrl: string }
   | { readonly type: "library"; readonly library: readonly CslItem[] }
   | { readonly type: "library-delta"; readonly upsert: readonly CslItem[]; readonly remove: readonly string[] }
-  | { readonly type: "collection"; readonly recordPaths: readonly string[]; readonly filePaths: readonly string[] }
-  | { readonly type: "collection-delta"; readonly recordUpsert: readonly string[]; readonly recordRemove: readonly string[]; readonly fileUpsert: readonly string[]; readonly fileRemove: readonly string[] }
+  | { readonly type: "collection"; readonly filePaths: readonly string[] }
+  | { readonly type: "collection-delta"; readonly fileUpsert: readonly string[]; readonly fileRemove: readonly string[] }
+  /** Where links lead, as the collection answered; `reset` replaces every earlier answer. */
+  | { readonly type: "links"; readonly entries: LinkAnswerEntries; readonly reset?: boolean }
   | { readonly type: "quotations-delta"; readonly annotationUpsert: readonly string[]; readonly annotationRemove: readonly string[]; readonly sourceUpsert: readonly [string, string][]; readonly sourceRemove: readonly string[] }
   /** For quoting embedded annotations: the records that are annotations, and each source record's citekey. */
   | { readonly type: "quotations"; readonly annotationPaths: readonly string[]; readonly sourceKeys: readonly [string, string][] }
@@ -79,5 +88,7 @@ export interface CompileResult {
 export type FromWorker =
   | { readonly type: "ready"; readonly initMs: number }
   | CompileResult
+  /** Typesetting waits for the collection to answer where these links lead. */
+  | { readonly type: "unanswered"; readonly links: LinksByRecord }
   | { readonly type: "pdf"; readonly id: number; readonly bytes?: Uint8Array; readonly error?: string; readonly reason?: "document-errors" }
   | { readonly type: "failure"; readonly message: string };

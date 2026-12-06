@@ -35,6 +35,11 @@ export function missingImageMessage(target: string): string {
   return `Image “${target}” is missing. Add it to the collection or correct its path.`;
 }
 
+/** An image link earlier Writer versions wrote from the collection root, without the leading `/`. */
+export function rootedImageMessage(target: string, rooted: string): string {
+  return `Image paths are read from the document’s folder, so other apps will not find “${target}”. Write “${rooted}” to name it from the collection root.`;
+}
+
 export function dirname(path: string): string {
   const i = path.lastIndexOf("/");
   return i < 0 ? "" : path.slice(0, i);
@@ -89,31 +94,4 @@ export function pathIndex(paths: readonly string[]): PathIndex {
   let index = pathIndexes.get(paths);
   if (!index) { index = new PathIndex(paths); pathIndexes.set(paths, index); }
   return index;
-}
-
-/**
- * Resolves an embed or link target the way Obsidian-style collections expect:
- * exact collection path, then relative to the linking record, then a unique
- * file name anywhere. Returns the collection path or null.
- */
-export function resolveLinkTarget(
-  target: string,
-  fromPath: string,
-  candidates: ReadonlySet<string>,
-  extension = ".md",
-): string | null {
-  const clean = decodeURI(target.trim()).replace(/^\.\//, "");
-  const withExt = (p: string) => (extension && !p.toLowerCase().endsWith(extension) && !IMAGE_EXTENSION.test(p) ? p + extension : p);
-  const exact = withExt(joinPath("", clean));
-  if (candidates.has(exact)) return exact;
-  const relative = withExt(joinPath(dirname(fromPath), clean));
-  if (candidates.has(relative)) return relative;
-  if (!clean.includes("/")) {
-    const name = withExt(clean).toLowerCase();
-    if (candidates instanceof PathIndex && !name.includes("/")) return candidates.uniqueBasename(name);
-    // Compatibility for callers with mutable Sets; indexed callers never scan here.
-    const matches = [...candidates].filter((c) => c.toLowerCase() === name || c.toLowerCase().endsWith(`/${name}`));
-    if (matches.length === 1) return matches[0] ?? null;
-  }
-  return null;
 }

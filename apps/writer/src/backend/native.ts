@@ -6,7 +6,8 @@ import { changeFields, commentFromRecord, commentPath, newCommentFields, type Co
 import { CollectionCache } from "./cache.js";
 import { CollectionBodies, type ReadBodies } from "./bodies.js";
 import { IndexDiagnostic, indexProblem, problemDetails, recordProblem, SnapshotChanged, staleContinuation } from "./index-problem.js";
-import { CollectionStore, commentContract, manuscriptContracts, type Binding, type CollectionRow, type CollectionSchema, type Domain } from "./collection.js";
+import { CollectionStore, commentContract, manuscriptContracts, type Binding, type CollectionRow, type CollectionSchema, type Domain, type FieldLink } from "./collection.js";
+import type { LinkTarget } from "@mdbase-writer/core/links";
 import { NO_PEOPLE, peopleFromDirectory, type NewComment, type People } from "./comments.js";
 import { manifestContractDigest, nativeObject, sameDigest, nativeWriteFields, nativeWriterSchema } from "./native-schema.js";
 import { NextWriterRecords } from "./next-records.js";
@@ -87,6 +88,28 @@ interface ContractPageProgress {
   readonly onReset?: () => void;
   readonly onPage: (rows: readonly CollectionRow[], hasMore: boolean) => void;
 }
+/**
+ * Where links written in the record at `from` lead, as the collection resolves
+ * them (spec 08): a record, a file, or null for one that is ambiguous, invalid or
+ * leads nowhere. The collection answers at most 512 links of at most 4096 bytes
+ * at a time; a longer one names nothing.
+ */
+export async function askCollectionLinks(client: Pick<MdbaseClient, "resolveLinks">, from: string, occurrences: readonly string[], signal?: AbortSignal): Promise<(LinkTarget | null)[]> {
+  const targets: (LinkTarget | null)[] = new Array<LinkTarget | null>(occurrences.length).fill(null);
+  const encoder = new TextEncoder();
+  const asked = occurrences.flatMap((occurrence, index) => encoder.encode(occurrence).length <= 4096 ? [{occurrence, index}] : []);
+  for (let start = 0; start < asked.length; start += 512) {
+    const batch = asked.slice(start, start + 512);
+    const result = await client.resolveLinks(from, batch.map(link => link.occurrence), signal ? {signal} : {});
+    signal?.throwIfAborted();
+    batch.forEach(({index}, position) => {
+      const resolution = result.resolutions[position];
+      if ((resolution?.kind === "record" || resolution?.kind === "file") && resolution.path) targets[index] = {kind: resolution.kind, path: resolution.path};
+    });
+  }
+  return targets;
+}
+
 function unprotected(record: RecordView): boolean {
   return record.state.state === "confirmed" && readable(record);
 }
@@ -556,13 +579,44 @@ export class NativeWriterBackend implements WriterBackend {
    * and every annotation must match its original identity and revision. */
   private annotationSourceLoader(catalog: DescribeResult, schema: CollectionSchema, store: CollectionStore, selected: Map<string, CollectionRow>, identities: ReadonlyMap<string, RecordIdentity>, generation: number) {
     const cache = new CollectionCache<void>();
-    return () => cache.load(() => this.safely(async () => {
+    const project = () => cache.load(() => this.safely(async () => {
       if (!selected.size) return;
       const projected = await this.loadContractDomain("annotation", catalog, schema, generation, {selected, identities});
       this.check(generation);
       store.upsert([...projected.values()], true);
       selected.clear();
     }, "index"));
+    return async (): Promise<Result<void>> => {
+      const projected = await project();
+      return projected.ok ? this.safely(() => this.answerFieldLinks(store, store.unansweredSourceLinks, generation), "index") : projected;
+    };
+  }
+  /**
+   * Asks the collection where links written in records' fields lead, and
+   * keeps the answers in the store. Where a link leads depends only on the
+   * folder it is written in (spec 08), so each folder's links are asked once.
+   */
+  private async answerFieldLinks(store: CollectionStore, links: readonly FieldLink[], generation: number): Promise<void> {
+    const byFolder = new Map<string, FieldLink[]>();
+    for (const link of links) {
+      const folder = link.path.includes("/") ? link.path.slice(0, link.path.lastIndexOf("/")) : "";
+      byFolder.set(folder, [...byFolder.get(folder) ?? [], link]);
+    }
+    for (const folderLinks of byFolder.values()) {
+      const occurrences = [...new Set(folderLinks.map(link => link.occurrence))];
+      const targets = await this.askLinks(folderLinks[0]!.path, occurrences); this.check(generation);
+      const answers = new Map(occurrences.map((occurrence, index) => [occurrence, targets[index] ?? null]));
+      store.answerFieldLinks(folderLinks.map(link => [link, answers.get(link.occurrence) ?? null] as const));
+    }
+  }
+  /** Where the links written in the record at `from` lead, as the collection resolves them; null for nowhere. */
+  private async askLinks(from: string, occurrences: readonly string[]): Promise<(LinkTarget | null)[]> {
+    const targets = await askCollectionLinks(this.client, from, occurrences, this.signal); this.check();
+    return targets;
+  }
+  /** Where links written in the record at `from` lead, as the collection resolves them (spec 08). */
+  resolveLinks(from: string, occurrences: readonly string[]): Promise<Result<(LinkTarget | null)[]>> {
+    return this.safely(() => this.askLinks(from, occurrences), "index");
   }
   private async projectMetadata(catalog: DescribeResult, schema: CollectionSchema, rows: Map<string, CollectionRow>, identities: ReadonlyMap<string, {id: string; revision: string}>, asOf: number, generation: number): Promise<Map<string, CollectionRow>> {
     const byDomain = {source: new Set<string>(), comment: new Set<string>(), person: new Set<string>()};
@@ -781,6 +835,7 @@ export class NativeWriterBackend implements WriterBackend {
     return this.safelyReadResult(async () => {
       const metadata = await this.metadata();
       this.available(metadata.schema, "comment");
+      await this.answerFieldLinks(metadata.store, metadata.store.unansweredCommentLinks, metadata.generation);
       const result = await metadata.bodies.commentsForScope(scope); this.check(metadata.generation);
       return result;
     });

@@ -82,7 +82,7 @@ it("typesets a bibliography file's entries once the file is loaded", async () =>
     const send = (data: ToWorker) => worker.onmessage!({ data });
     const results = () => worker.postMessage.mock.calls.map(([message]) => message as { type: string; neededAssets?: string[]; references?: { key: string }[] }).filter(message => message.type === "result");
     send({ type: "init", baseUrl: "/", library: [] });
-    send({ type: "collection", recordPaths: ["chapters/manuscript.md"], filePaths: ["quarto-test.bib"] });
+    send({ type: "collection", filePaths: ["quarto-test.bib"] });
     send({ type: "main", path: "chapters/manuscript.md" });
     send({ type: "records", upsert: [{ path: "chapters/manuscript.md", body: "As shown [@quartoexternal].\n", frontmatter: { csl: "apa", bibliography: "../quarto-test.bib", nocite: "@quartonocite" } }] });
     await vi.waitFor(() => expect(results().at(-1)?.neededAssets).toContain("quarto-test.bib"));

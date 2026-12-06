@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ManuscriptAssembler, manuscriptMeta, materialize, splitFrontmatter } from "../src/index.js";
 import { loadStyles, locales } from "./helpers.js";
+import { collectionLinks } from "../src/testing.js";
 
 const styles = loadStyles();
 
@@ -43,7 +44,7 @@ it("keeps empty chapters in reading order and diagnoses duplicate and missing ta
     "empty.md": "\uFEFF---\r\ntitle: Empty chapter\r\n---\r\n",
     "chapter.md": "###### Deep {#sec-same}\n\nRead @sec-same and @sec-absent.[^n]\n\n[^n]: See @sec-same.",
   }).map(([path, text]) => [path, { path, ...splitFrontmatter(text) }]));
-  const input = { main, records, recordPaths: new Set(records.keys()), filePaths: new Set<string>(), library: new Map(), styles, locales };
+  const input = { main, records, links: collectionLinks(new Set(records.keys()), new Set<string>()), filePaths: new Set<string>(), library: new Map(), styles, locales };
   const assembled = new ManuscriptAssembler().assemble(input);
   expect(assembled.order).toEqual([main, "empty.md", "chapter.md"]);
   expect(assembled.diagnostics.map(d => [d.record, d.copy?.code])).toEqual(expect.arrayContaining([

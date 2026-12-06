@@ -3,7 +3,7 @@
 export interface DiagnosticCopy {
   readonly code:
     | "embed-type-unavailable" | "embed-missing" | "embed-cycle" | "label-duplicate" | "label-missing"
-    | "citekey-missing" | "citation-mixed" | "image-remote" | "image-missing"
+    | "citekey-missing" | "citation-mixed" | "image-remote" | "image-missing" | "image-root-relative"
     | "footnote-unused" | "footnote-missing" | "footnote-duplicate"
     | "html-unsupported" | "block-unsupported" | "math-unclosed"
     | "math-end-unmatched" | "math-env-mismatch" | "math-brace-unmatched"

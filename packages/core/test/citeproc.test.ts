@@ -3,6 +3,7 @@ import CSL from "citeproc";
 
 import { ManuscriptAssembler, PathIndex, Citeproc, parseCiteItem, type CitationRequest, type CiteItem } from "../src/index.js";
 import { loadLibrary, loadStyles, locales } from "./helpers.js";
+import { collectionLinks } from "../src/testing.js";
 
 const styles = loadStyles();
 const library = loadLibrary();
@@ -58,7 +59,7 @@ describe("citeproc library updates", () => {
   it("keeps assembler engines for unrelated library content and refreshes cited content", () => {
     const assembler = new ManuscriptAssembler();
     const main = "main.md";
-    const input = { main, records: new Map([[main, { path: main, frontmatter: { csl: "apa" }, body: `A claim [@${KEYS[0]}].` }]]), recordPaths: new PathIndex([main]), filePaths: new Set<string>(), library, styles, locales };
+    const input = { main, records: new Map([[main, { path: main, frontmatter: { csl: "apa" }, body: `A claim [@${KEYS[0]}].` }]]), links: collectionLinks(new PathIndex([main]), new Set<string>()), filePaths: new Set<string>(), library, styles, locales };
     const first = assembler.assemble(input);
     expect(first.citations.mode).toBe("rebuild");
     const unrelated = new Map(library);

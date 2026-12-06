@@ -9,8 +9,7 @@ import { CommentComposer, CommentsPanel, openCommentCount, type CommentDrafts, t
 // An open manuscript: the top bar's title, status and actions; a sidebar with
 // the outline and sources; the editor and the typeset preview side by side
 // (either can be hidden, and the split between them dragged).
-import { annotationSourcePath, blockQuotation, sourceAnnotation } from "@mdbase-writer/core/annotations";
-import { resolveLinkTarget } from "@mdbase-writer/core/records";
+import { blockQuotation, sourceAnnotation } from "@mdbase-writer/core/annotations";
 import { themePreferences, type ThemePreference } from "@mdbase-dev/ui/theme";
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -450,8 +449,8 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   // Threads on the manuscript's records, placed in their (slightly deferred) text.
   const [threadPlacement] = useState(() => new ThreadPlacement());
   const placed = useMemo(
-    () => threadPlacement.place(snap.comments, order, (path) => records.get(path)?.snapshot.body, snap.recordIndex),
-    [threadPlacement, snap.comments, records, snap.recordIndex, order],
+    () => threadPlacement.place(snap.comments, order, (path) => records.get(path)?.snapshot.body, { answers: snap.links, record: (from, occurrence) => workspace.linkedRecord(from, occurrence) }),
+    [threadPlacement, snap.comments, records, snap.links, order],
   );
   // Threads are placed again after every edit, but the editor's anchors follow
   // edits themselves: it is only given new ones when they change.
@@ -687,7 +686,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     for (const record of order) {
       const body = snap.records.get(record)?.snapshot.body ?? "";
       for (const embed of body.matchAll(/!\[\[([^\]|#\n]+)/g)) {
-        const path = resolveLinkTarget(embed[1] ?? "", record, snap.recordIndex);
+        const path = workspace.embeddedRecord(record, (embed[1] ?? "").trim());
         if (path && snap.annotationPaths.has(path) && !embeds.has(path)) embeds.set(path, { record, offset: embed.index });
       }
     }
@@ -714,7 +713,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       known.set(annotation.path, site);
       return site;
     };
-  }, [order, snap.records, snap.recordIndex, snap.annotationPaths]);
+  }, [order, snap.records, snap.links, snap.annotationPaths]);
 
   // The next or previous citation of a source, in reading order from the cursor.
   const stepCitation = useCallback((key: string, direction: 1 | -1) => {
@@ -741,18 +740,18 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const mainBody = snap.records.get(workspace.main)?.snapshot.body;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed when the manuscript's body, the index or the annotations change
   const chapters = useMemo(() => workspace.chapterPaths(), [workspace, mainBody, snap.recordPaths, snap.annotationPaths, records]);
-  const recordSet = snap.recordIndex;
+  const linkAnswers = snap.links;
   const cards = useMemo<ChapterCards>(() => {
     const keys = sourceKeys(snap.library);
     return {
       card(target) {
-        const path = resolveLinkTarget(target, active, recordSet);
+        const path = workspace.embeddedRecord(active, target);
         if (!path) return { path: null, title: target };
         const view = records.get(path);
         // An embedded annotation shows the quotation it renders (once loaded, and if it has one).
         const annotation = view && workspace.isQuotation(path) ? sourceAnnotation(path, view.snapshot.frontmatter, view.snapshot.body) : null;
         if (annotation?.quote) {
-          const sourcePath = annotationSourcePath(annotation, keys);
+          const sourcePath = workspace.linkedRecord(annotation.path, annotation.source) ?? null;
           const key = sourcePath ? (keys.get(sourcePath) ?? null) : null;
           const entry = key ? libraryByKey.get(key) : undefined;
           const cite = entry ? [authorYear(entry) || entry.key, annotation.locator].filter(Boolean).join(", ") : "";
@@ -767,7 +766,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isQuotation reads the annotations the snapshot holds
-  }, [active, recordSet, records, byRecord, snap.library, libraryByKey, snap.annotationPaths, setActive]);
+  }, [active, linkAnswers, records, byRecord, snap.library, libraryByKey, snap.annotationPaths, setActive]);
   const insertSource = useCallback((text: string) => {
     setPane("write");
     const at = editor.current?.selection();
@@ -795,18 +794,18 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       const skipped: string[] = [];
       for (const file of files) {
         setNotice({ tone: "busy", text: translate`Storing ${file.name}…` });
-        const stored = signalFailure(await workspace.addFigure({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), type: file.type }));
+        const stored = signalFailure(await workspace.addFigure({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), type: file.type }, active));
         if (!stored.ok) {
           setNotice({ tone: "problem", text: [...skipped, translate`${file.name} could not be stored: ${stored.message}`].join(" ") });
           return;
         }
-        if (!insertion?.insert(figureSnippet(stored.value, labels.current))) {
-          skipped.push(translate`Stored ${stored.value}. The figure could not be inserted in ${active}.`);
+        if (!insertion?.insert(figureSnippet(stored.value.link, labels.current))) {
+          skipped.push(translate`Stored ${stored.value.path}. The figure could not be inserted in ${active}.`);
           setNotice({ tone: "problem", text: skipped.join(" ") });
           continue;
         }
         setPane("write");
-        setNotice({ tone: "ok", text: translate`Stored ${stored.value}. Write the caption.` });
+        setNotice({ tone: "ok", text: translate`Stored ${stored.value.path}. Write the caption.` });
       }
     } finally {
       insertion?.release();

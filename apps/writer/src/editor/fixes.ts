@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
 // Quick fixes for a citation that names a citekey or label that does not
 // exist: the keys it was most likely meant to be, and (for a citekey) finding
-// the source in the Sources panel.
+// the source in the Sources panel. Also a link written again, as a problem
+// about the link suggests.
 import type { Action } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 
@@ -90,8 +91,21 @@ function replaceKey(view: EditorView, from: number, to: number, key: string, rep
   view.focus();
 }
 
-/** Lint actions for a problem with an unknown citekey or label. */
+/** Rewrites a link destination inside a problem's range: `text` becomes `replacement`. */
+function rewriteLink(view: EditorView, from: number, to: number, text: string, replacement: string) {
+  const range = view.state.sliceDoc(from, to);
+  // The destination follows `](` (or `](<`); the same text may also be the caption.
+  const at = [`](<${text}`, `](${text}`].map((prefix) => ({ prefix, index: range.indexOf(prefix) })).find(({ index }) => index >= 0);
+  if (!at) return;
+  const start = from + at.index + at.prefix.length - text.length;
+  view.dispatch({ changes: { from: start, to: start + text.length, insert: replacement }, userEvent: "input" });
+  view.focus();
+}
+
+/** Lint actions for a problem: the keys an unknown citekey or label was meant to be, or a link written again. */
 export function fixesFor(d: WriterDiagnostic, insight: EditorInsight, findSource?: (query: string) => void): Action[] {
+  const rewrite = d.rewrite;
+  if (rewrite) return [{ name: rewrite.replacement, apply: (view, from, to) => rewriteLink(view, from, to, rewrite.text, rewrite.replacement) }];
   const unknown = d.unknown;
   if (!unknown) return [];
   const actions: Action[] = suggestionsFor(unknown, insight).map((key) => ({

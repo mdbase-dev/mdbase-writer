@@ -6,7 +6,7 @@ import { useLingui } from "@lingui/react";
 // The collection's manuscripts, and creating a new one.
 import { DEFAULT_STYLE, type TemplateName } from "@mdbase-writer/core/meta";
 import { layoutStyle } from "@mdbase-writer/core/layouts";
-import { pathIndex, resolveLinkTarget } from "@mdbase-writer/core/records";
+import { linkOccurrence } from "@mdbase-writer/core/links";
 import { STYLES, type StyleId } from "@mdbase-writer/core/styles";
 import { signalMdbaseMark } from "@mdbase-dev/ui/mark-activity";
 import { Select } from "@mdbase-dev/ui/select";
@@ -191,7 +191,11 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
     return () => { stop(); clearTimeout(timer); window.removeEventListener("focus", focus); };
   }, [backend]);
 
-  const recordIndex = useMemo(() => pathIndex(recordPaths ?? []), [recordPaths]);
+  // The records embeds lead to, as the collection answers (per folder: answers depend only on it).
+  const chapterRecords = useMemo(() => {
+    void recordPaths; // A new index starts a new generation of answers.
+    return chapterResolver(backend);
+  }, [backend, recordPaths]);
   const byPath = useMemo(() => new Map((manuscripts ?? []).map((m) => [m.path, m])), [manuscripts]);
   const continuing = useMemo(() => recent.map((r) => byPath.get(r.path)).find((m): m is ManuscriptSummary => Boolean(m)), [recent, byPath]);
   const countPaths = useMemo(() => continuing ? new Set([...visiblePaths, continuing.path]) : visiblePaths, [visiblePaths, continuing]);
@@ -206,17 +210,30 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
       if (!cached) { cached = limitReads(() => backend.readBody(path)); bodyCache.current.set(path, cached); }
       return cached;
     };
-    const candidates = recordIndex;
     void mapConcurrent(manuscripts.filter((m) => countPaths.has(m.path)), 4, async (m) => {
       if (!live) return;
       const body = await read(m.path);
       if (!body.ok || !live) return;
       const summary = bodySummary(body.value);
-      const words = (summary.words ?? 0) + await chapterWords(read, m.path, summary.chapters ?? [], candidates, new Set([m.path]));
+      const words = (summary.words ?? 0) + await chapterWords(read, chapterRecords, m.path, summary.chapters ?? [], new Set([m.path]));
       if (live) setSummaries((known) => new Map(known).set(m.path, { ...summary, words }));
     }).catch(() => { /* Counts are optional; failed body reads never hide a title. */ });
     return () => { live = false; };
-  }, [backend, opening, manuscripts, recordPaths, recordIndex, countPaths, limitReads, remembered.revision]);
+  }, [backend, opening, manuscripts, recordPaths, chapterRecords, countPaths, limitReads, remembered.revision]);
+
+  // A chapter's draft belongs to the manuscript that embeds it: which records each manuscript embeds.
+  const [embedded, setEmbedded] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  useEffect(() => {
+    if (!drafts.length || !manuscripts || !recordPaths) return;
+    let live = true;
+    void mapConcurrent(manuscripts, 4, async (m) => {
+      const targets = summaries.get(m.path)?.chapters ?? m.chapters ?? [];
+      const paths = await chapterRecords(m.path, targets);
+      return [m.path, new Set(paths.filter((path): path is string => Boolean(path)))] as const;
+    }).then((pairs) => { if (live) setEmbedded(new Map(pairs)); })
+      .catch(() => { /* A draft whose manuscript is unknown is still listed. */ });
+    return () => { live = false; };
+  }, [drafts.length, manuscripts, recordPaths, summaries, chapterRecords]);
 
   const candidates = useMemo(() => {
     const manuscriptPaths = new Set(manuscripts?.map((m) => m.path));
@@ -274,9 +291,9 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
   }, [shown, limit]);
   // A chapter's draft belongs to the manuscript that embeds it; a stray one is still listed.
   const draftRows = useMemo(() => drafts.map((d) => {
-    const manuscript = byPath.get(d.path) ?? (manuscripts ?? []).find((m) => (summaries.get(m.path)?.chapters ?? m.chapters ?? []).some((c) => c === d.path || `${c}.md` === d.path || d.path.endsWith(`/${c}.md`)));
+    const manuscript = byPath.get(d.path) ?? (manuscripts ?? []).find((m) => embedded.get(m.path)?.has(d.path));
     return { ...d, manuscript, title: byPath.get(d.path)?.title ?? noteName(d.path) };
-  }), [drafts, byPath, manuscripts, summaries]);
+  }), [drafts, byPath, manuscripts, embedded]);
   const newButton = (
     <button type="button" className="mdbase-button is-primary" onClick={() => setDialog(true)}><Trans>
       <PlusIcon />
@@ -697,18 +714,39 @@ const wordsLabel = (words: number | undefined) => words === undefined ? null : c
  * Words in the records a body embeds on lines of their own, and in the
  * records those embed; `seen` keeps a record that embeds itself from counting twice.
  */
-async function chapterWords(read: (path: string) => Promise<Result<string>>, from: string, targets: readonly string[], candidates: ReadonlySet<string>, seen: Set<string>): Promise<number> {
+async function chapterWords(read: (path: string) => Promise<Result<string>>, records: ChapterRecords, from: string, targets: readonly string[], seen: Set<string>): Promise<number> {
   let total = 0;
-  for (const target of targets) {
-    const path = resolveLinkTarget(target, from, candidates);
+  const paths = await records(from, targets);
+  for (const path of paths) {
     if (!path || seen.has(path)) continue;
     seen.add(path);
     const body = await read(path);
     if (!body.ok) continue;
     const nested = chapterEmbeds(body.value).map((embed) => embed.target);
-    total += wordCount(body.value) + await chapterWords(read, path, nested, candidates, seen);
+    total += wordCount(body.value) + await chapterWords(read, records, path, nested, seen);
   }
   return total;
+}
+
+/** The records embeds written in `from` lead to, in order: null for one that leads nowhere (or could not be asked). */
+type ChapterRecords = (from: string, targets: readonly string[]) => Promise<(string | null)[]>;
+
+/** Asks the collection where embeds lead, remembering each answer for the folder it was asked from. */
+function chapterResolver(backend: WriterBackend): ChapterRecords {
+  const known = new Map<string, Promise<string | null>>();
+  return async (from, targets) => {
+    const folder = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
+    const key = (target: string) => `${folder}\n${target}`;
+    const asked = [...new Set(targets.filter((target) => !known.has(key(target))))];
+    if (asked.length) {
+      const answers = backend.resolveLinks(from, asked.map((target) => linkOccurrence(target, true)));
+      asked.forEach((target, i) => known.set(key(target), answers.then((r) => {
+        const answer = r.ok ? r.value[i] : null;
+        return answer?.kind === "record" ? answer.path : null;
+      })));
+    }
+    return Promise.all(targets.map((target) => known.get(key(target))!));
+  };
 }
 
 /** Finds a note by its name or folder; the notes listed are the closest matches. */

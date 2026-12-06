@@ -20,6 +20,7 @@ import {
 
 import { LAYOUT_PACKAGES } from "@mdbase-writer/core/bundled-layouts";
 import { BUNDLED_PACKAGES, loadBundledPackages } from "@mdbase-writer/core/bundled-packages";
+import type { LinkTarget } from "@mdbase-writer/core/links";
 import { PathIndex, TEXT_FILE_EXTENSION } from "@mdbase-writer/core/records";
 import fontInfo from "./font-info.json";
 import { downloadSync, importedPackages, WriterPackageRegistry } from "./packages.js";
@@ -72,8 +73,9 @@ let locales = new Map<string, string>();
 /** Collection text files the settings name (a .csl style, a .typ template), decoded. */
 const texts = new Map<string, string>();
 const records = new Map<string, WriterRecord>();
-let recordPaths = new PathIndex([]);
 let filePaths = new PathIndex([]);
+/** Where links lead, as the collection answered, by the record they are written in. */
+let links = new Map<string, Map<string, LinkTarget | null>>();
 let annotationPaths = new Set<string>();
 let sourceKeys = new Map<string, string>();
 let main = "";
@@ -201,7 +203,7 @@ async function drain() {
       if (dirty && main && records.has(main)) {
         dirty = false;
         const result = await compile(compiler);
-        post(result, result.artifact ? [result.artifact.buffer] : []);
+        if (result) post(result, result.artifact ? [result.artifact.buffer] : []);
       } else dirty = false;
       while (pdfRequests.length) {
         const request = pdfRequests.shift()!;
@@ -233,11 +235,17 @@ async function loadPackages(ids: readonly string[]): Promise<void> {
   for (const [id, files] of Object.entries(await loadBundledPackages(missing))) packages.addBundled(id, files);
 }
 
-async function compile(c: TypstCompiler): Promise<CompileResult> {
+async function compile(c: TypstCompiler): Promise<CompileResult | undefined> {
   // `c` changes when the compiler is rebuilt (see rebuildCompiler).
   const started = performance.now();
-  const assembly = assembler.assemble({ main, records, recordPaths, filePaths, library, styles, locales, texts, annotationPaths, sourceKeys });
+  const assembly = assembler.assemble({ main, records, links, filePaths, library, styles, locales, texts, annotationPaths, sourceKeys });
   const assembled = performance.now();
+  // Typeset once the collection has said where every link leads, so embeds
+  // and images do not flash as missing. The answers start the next compile.
+  if (assembly.unanswered.size) {
+    post({ type: "unanswered", links: [...assembly.unanswered].map(([from, asked]) => [from, [...asked]] as const) });
+    return undefined;
+  }
 
   const neededAssets = assembly.assets.filter((a) => !loadedAssets.has(a));
   for (const asset of neededAssets) {
@@ -427,14 +435,20 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       for (const item of message.upsert) library.set(item.id, item);
       break;
     case "collection-delta": {
-      const records = new Set(recordPaths), files = new Set(filePaths);
-      for (const path of message.recordRemove) records.delete(path);
-      for (const path of message.recordUpsert) records.add(path);
+      const files = new Set(filePaths);
       for (const path of message.fileRemove) files.delete(path);
       for (const path of message.fileUpsert) files.add(path);
-      recordPaths = new PathIndex(records); filePaths = new PathIndex(files);
+      filePaths = new PathIndex(files);
       break;
     }
+    case "links":
+      if (message.reset) links = new Map();
+      for (const [from, occurrence, target] of message.entries) {
+        let answers = links.get(from);
+        if (!answers) links.set(from, answers = new Map());
+        answers.set(occurrence, target);
+      }
+      break;
     case "quotations-delta":
       for (const path of message.annotationRemove) annotationPaths.delete(path);
       for (const path of message.annotationUpsert) annotationPaths.add(path);
@@ -443,7 +457,6 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       for (const [path, key] of message.sourceUpsert) sourceKeys.set(path, key);
       break;
     case "collection":
-      recordPaths = new PathIndex(message.recordPaths);
       filePaths = new PathIndex(message.filePaths);
       break;
     case "quotations":

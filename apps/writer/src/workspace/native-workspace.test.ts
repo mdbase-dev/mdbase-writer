@@ -9,7 +9,7 @@ import { ManuscriptWorkspace } from "./workspace.js";
 // are stand-ins. The workspace/domain boundary and native SDK records are real.
 vi.mock("../compile/client.js", () => { class CompileClient {
   ready = Promise.resolve(0); send = vi.fn();
-  onResult = () => () => {}; onFailure = () => () => {};
+  onResult = () => () => {}; onFailure = () => () => {}; onUnanswered = () => () => {};
   terminate() {}
 } return { CompileClient, takeCompileClient: () => new CompileClient() }; });
 vi.mock("../async.js", async importOriginal => {

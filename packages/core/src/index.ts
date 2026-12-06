@@ -20,3 +20,4 @@ export * from "./dates.js";
 export * from "./pandoc-template.js";
 export * from "./main-source.js";
 export * from "./quarto-import.js";
+export * from "./links.js";

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { LibraryEntry } from "../backend/types.js";
 import { editDistance, suggestionsFor } from "./fixes.js";
 import { labelTargets, type LabelTarget } from "./insight.js";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 const entry = (key: string, family: string, title: string, year: number): LibraryEntry => ({
   key,
@@ -86,7 +87,7 @@ describe("suggestionsFor", () => {
     const labels = new Map(labelTargets(main, parsed.body));
     const { diagnostics } = new ManuscriptAssembler().inspect({
       main, records: new Map([[main, { path: main, ...parsed }]]),
-      recordPaths: new Set([main]), filePaths: new Set(), styles: new Map(), locales: new Map(), library: new Map(),
+      links: collectionLinks([main]), filePaths: new Set(), styles: new Map(), locales: new Map(), library: new Map(),
     });
     const unknown = diagnostics.flatMap(d => d.unknown ? [d.unknown] : []);
     expect(unknown).toEqual([{ kind: "label", key: "sec-結菓" }]);

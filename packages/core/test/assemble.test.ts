@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Citeproc, ManuscriptAssembler, MAIN, mapToRecord, splitFrontmatter, typstPathFor, type AssemblyInput, type WriterRecord } from "../src/index.js";
 import { loadFixture, loadLibrary, loadStyles, locales } from "./helpers.js";
+import { collectionLinks } from "../src/testing.js";
+import { answersFrom } from "../src/links.js";
 
 const styles = loadStyles();
 const library = loadLibrary();
 
 function input(records: Map<string, WriterRecord>, main: string, files = new Set<string>()): AssemblyInput {
-  return { main, records, recordPaths: new Set(records.keys()), filePaths: files, library, styles, locales };
+  return { main, records, links: collectionLinks(new Set(records.keys()), files), filePaths: files, library, styles, locales };
 }
 
 function record(path: string, text: string): WriterRecord {
@@ -119,7 +121,7 @@ describe("ManuscriptAssembler", () => {
       ["a.md", record("a.md", "![[b]]\n\n![[nowhere]]\n\n![[a]]\n")],
     ]);
     const paths = new Set(["a.md", "b.md"]);
-    const a = new ManuscriptAssembler().assemble({ ...input(records, "a.md"), recordPaths: paths });
+    const a = new ManuscriptAssembler().assemble({ ...input(records, "a.md"), links: collectionLinks(paths) });
     expect(a.unloaded).toEqual(["b.md"]);
     expect(a.diagnostics.map((d) => d.message)).toEqual([
       "No record matches the embed ![[nowhere]].",
@@ -127,15 +129,45 @@ describe("ManuscriptAssembler", () => {
     ]);
   });
 
+  it("embeds what the collection says each link leads to (spec 08)", () => {
+    const paths = ["book/main.md", "book/a.md", "a.md", "book/sub/b.md", "sub/b.md", "c.md"];
+    const records = new Map(paths.map((path) => [path, record(path, `Text of ${path}.\n`)]));
+    records.set("book/main.md", record("book/main.md", "![[a]]\n\n![[sub/b]]\n\n![[./sub/b]]\n\n![[../c]]\n\n![[../../d]]\n"));
+    const a = new ManuscriptAssembler().assemble({ ...input(records, "book/main.md"), links: collectionLinks(paths) });
+    // A name finds its own folder's record first; a path with a slash is read from the root; ./ and ../ from the folder.
+    expect(a.order).toEqual(["book/main.md", "book/a.md", "sub/b.md", "book/sub/b.md", "c.md"]);
+    // A link that leaves the collection names nothing.
+    expect(a.diagnostics.map((d) => d.message)).toEqual(["No record matches the embed ![[../../d]]."]);
+  });
+
+  it("waits for the collection's answer before embedding, and says nothing meanwhile", () => {
+    const records = new Map([["a.md", record("a.md", "![[b]]\n\n![](plot.png)\n")], ["b.md", record("b.md", "B.\n")]]);
+    const a = new ManuscriptAssembler().assemble({ ...input(records, "a.md"), links: answersFrom([]) });
+    expect(a.order).toEqual(["a.md"]);
+    expect(a.diagnostics).toEqual([]);
+    expect(a.unanswered).toEqual(new Map([["a.md", new Set(["[[b]]", "[](plot.png)"])]]));
+  });
+
+  it("warns about an image path written from the collection root, and still shows it", () => {
+    const records = new Map([["book/main.md", record("book/main.md", "![Plot](figures/plot.png)\n\n![Here](here.png)\n")]]);
+    const files = new Set(["figures/plot.png", "book/here.png"]);
+    const a = new ManuscriptAssembler().assemble(input(records, "book/main.md", files));
+    expect(a.assets).toEqual(["figures/plot.png", "book/here.png"]);
+    expect(a.diagnostics).toEqual([expect.objectContaining({
+      record: "book/main.md", severity: "warning", copy: { code: "image-root-relative", values: ["figures/plot.png", "/figures/plot.png"] },
+      rewrite: { text: "figures/plot.png", replacement: "/figures/plot.png" },
+    })]);
+  });
+
   it("inspects export dependencies and warnings without rendering Typst", () => {
     const records = new Map([
       ["book.md", record("book.md", "# Book {#sec-book}\n\n![[chapter]]\n\n![[unloaded]]\n\nSee [@sec-book; @badiouBeing07] and [@unknown].\n")],
       ["chapter.md", record("chapter.md", "![Available](a.png)\n\nFootnote.[^note]\n\n[^note]: ![Missing](b.png)\n")],
     ]);
-    const project = { ...input(records, "book.md", new Set(["a.png"])), recordPaths: new Set([...records.keys(), "unloaded.md"]) };
+    const project = { ...input(records, "book.md", new Set(["a.png"])), links: collectionLinks(new Set([...records.keys(), "unloaded.md"]), new Set(["a.png"])) };
     const assembler = new ManuscriptAssembler();
-    const { meta, order, unloaded, assets, diagnostics } = assembler.assemble(project);
-    expect(assembler.inspect(project)).toEqual({ meta, order, unloaded, assets, diagnostics });
+    const { meta, order, unloaded, unanswered, assets, diagnostics } = assembler.assemble(project);
+    expect(assembler.inspect(project)).toEqual({ meta, order, unloaded, unanswered, assets, diagnostics });
     expect(unloaded).toEqual(["unloaded.md"]);
     expect(assets).toEqual(["a.png"]);
     expect(diagnostics.map(d => d.copy?.code)).toEqual(["citation-mixed", "citekey-missing", "image-missing"]);

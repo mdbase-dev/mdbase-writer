@@ -7,5 +7,5 @@ export async function createLargeDemoBackend(chapters = 0, longChapter = false) 
   generateCollection((path, type, fields, body) => records.push(demoRecord(path, { type, ...fields }, body)), 300, true, chapters, longChapter);
   const image = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
   const assets = new Map(Array.from({ length: counts.files }, (_, i) => [`files/image-${i}.png`, image]));
-  return new DemoWriterBackend(await createDemoApp({ name: "Large demo", records }), assets, "large-demo");
+  return new DemoWriterBackend(await createDemoApp({ name: "Large demo", records }), "large-demo").addFiles(assets);
 }

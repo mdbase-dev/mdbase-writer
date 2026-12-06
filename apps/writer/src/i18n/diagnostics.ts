@@ -16,6 +16,7 @@ export function diagnosticMessage(message: string, copy?: DiagnosticCopy): strin
     case "citation-mixed": return t`A citation cannot mix cross-references and citekeys.`;
     case "image-remote": return t`Images must be files in the collection (${value}).`;
     case "image-missing": return t`Image “${value}” is missing. Add it to the collection or correct its path.`;
+    case "image-root-relative": return t`Image paths are read from the document’s folder, so other apps will not find “${value}”. Write “${other}” to name it from the collection root.`;
     case "footnote-unused": return t`Footnote [^${value}] is never referenced.`;
     case "footnote-missing": return t`Footnote [^${value}] has no definition.`;
     case "footnote-duplicate": return t`Footnote [^${value}] is referenced more than once.`;

@@ -1163,6 +1163,10 @@ msgstr "Das Bild „{value}“ fehlt. Fügen Sie es der Sammlung hinzu oder korr
 msgid "Image could not be loaded: {problem}"
 msgstr "Bild konnte nicht geladen werden: {problem}"
 
+#: src/i18n/diagnostics.ts
+msgid "Image paths are read from the document’s folder, so other apps will not find “{value}”. Write “{other}” to name it from the collection root."
+msgstr "Bildpfade werden vom Ordner des Dokuments aus gelesen, daher finden andere Apps „{value}“ nicht. Schreiben Sie „{other}“, um es vom Stamm der Sammlung aus anzugeben."
+
 #: src/ui/WorkspaceView.tsx
 msgid "image picture photo upload"
 msgstr "Bild, Foto, hochladen"
@@ -2412,12 +2416,12 @@ msgstr "Springer-Nature-Artikel"
 msgid "Start writing. Type / to insert or @ to cite."
 msgstr "Beginnen Sie zu schreiben. Tippen Sie / zum Einfügen oder @ zum Zitieren."
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. The figure could not be inserted in {active}."
 msgstr "{0} wurde gespeichert. Die Abbildung konnte nicht in {active} eingefügt werden."
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "Gespeichert: {0}. Schreiben Sie die Bildunterschrift."

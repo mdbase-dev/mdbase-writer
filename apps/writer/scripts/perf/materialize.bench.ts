@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { expect, it } from "vitest";
 import { materialize, type CslItem, type WriterRecord } from "@mdbase-writer/core";
+import { collectionLinks } from "@mdbase-writer/core/testing";
 
 it("profiles Word Markdown assembly for 120 chapters and 5,000 sources", () => {
   const records = new Map<string, WriterRecord>();
@@ -30,7 +31,7 @@ it("profiles Word Markdown assembly for 120 chapters and 5,000 sources", () => {
     return path;
   });
   records.set(main, { path: main, frontmatter: { title: "Large manuscript" }, body: "# Introduction\n\n" + chapters.map(path => `![[${path}]]`).join("\n\n") });
-  const input = { main, records, filePaths, recordPaths: new Set(records.keys()), library, styles: new Map<string, string>(), crossReferences: "resolved" as const };
+  const input = { main, records, filePaths, links: collectionLinks(records.keys(), filePaths), library, styles: new Map<string, string>(), crossReferences: "resolved" as const };
   const samples: number[] = [];
   for (let run = 0; run < 24; run++) {
     const start = performance.now();

@@ -16,6 +16,7 @@ vi.mock("../compile/client.js", () => ({
     send: vi.fn(),
     onResult: () => () => {},
     onFailure: () => () => {},
+    onUnanswered: () => () => {},
     terminate() {},
   }),
 }));
@@ -104,7 +105,7 @@ async function openWriter(extraChapter = false) {
     demoRecord(chapter, {}, originalChapter),
     demoRecord("source.md", { type: "reader-source", csl: { id: "reference", type: "book", title: "Reference book" } }, ""),
   ] });
-  const collection = new DemoWriterBackend(app, new Map(), "workspace-transitions");
+  const collection = new DemoWriterBackend(app, "workspace-transitions");
   backend = collection;
   history.replaceState(null, "", "/?manuscript=first.md");
   render(<TestWriter collection={collection} />);
@@ -430,7 +431,7 @@ it.each(["figure first", "export first"])("keeps both progress notices and cance
   expect(screen.queryByRole("button", { name: "Cancel export" })).toBeNull();
   expect(screen.getByText("Storing reef.png…")).toBeTruthy();
   await act(async () => finish());
-  expect(await screen.findByText("Stored figures/reef.png. Write the caption.")).toBeTruthy();
+  expect(await screen.findByText("Stored chapters/figures/reef.png. Write the caption.")).toBeTruthy();
 });
 
 it.each(["stay", "switch"] as const)("keeps a delayed figure upload with its originating chapter (%s)", async navigation => {

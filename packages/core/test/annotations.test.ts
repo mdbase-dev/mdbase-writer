@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { annotationFromBody, blockQuotation, embeddedQuotation, ManuscriptAssembler, mapToRecord, materialize, splitFrontmatter, typstPathFor, type WriterRecord } from "../src/index.js";
+import { annotationFromBody, blockQuotation, embeddedQuotation, LinkLookup, ManuscriptAssembler, mapToRecord, materialize, splitFrontmatter, typstPathFor, type WriterRecord } from "../src/index.js";
 import { loadLibrary, loadStyles, locales } from "./helpers.js";
+import { collectionLinks } from "../src/testing.js";
 
 const record = (path: string, text: string): WriterRecord => ({ path, ...splitFrontmatter(text) });
 
@@ -10,6 +11,7 @@ const annotation = record(
   "---\ntype: reader-annotation\nsource: \"[[sources/badiou-being|Being and Event]]\"\nlocator:\n  label: p. 178\n---\n\n> The event is *supernumerary*.\n>\n> It belongs to the situation.\n\nMy private note about this.\n",
 );
 const sourceKeys = new Map([["sources/badiou-being.md", "badiouBeing07"]]);
+const links = new LinkLookup(collectionLinks(["sources/badiou-being.md", "annotations/being-1.md"]));
 
 // Reader's annotationBodyText cases. Keep both sides of the split in sync.
 it.each([
@@ -25,7 +27,7 @@ it.each([
 
 describe("embeddedQuotation", () => {
   it("quotes an annotation as a block quote, cited from its source and locator, without its note", () => {
-    expect(embeddedQuotation(annotation, sourceKeys)).toEqual({
+    expect(embeddedQuotation(annotation, sourceKeys, links)).toEqual({
       markdown: "> The event is *supernumerary*.\n>\n> It belongs to the situation. [@badiouBeing07, p. 178]",
       key: "badiouBeing07",
     });
@@ -33,19 +35,25 @@ describe("embeddedQuotation", () => {
 
   it("finds the source by its file name, as a wikilink would", () => {
     const short = record("a.md", "---\nsource: \"[[badiou-being]]\"\n---\n\n> Quoted.\n");
-    expect(embeddedQuotation(short, sourceKeys).key).toBe("badiouBeing07");
+    expect(embeddedQuotation(short, sourceKeys, links).key).toBe("badiouBeing07");
   });
 
   it("warns when the source is not in the library, and quotes it uncited", () => {
-    expect(embeddedQuotation(annotation, new Map())).toEqual({
+    expect(embeddedQuotation(annotation, new Map(), links)).toEqual({
       markdown: blockQuotation(null, { quote: "The event is *supernumerary*.\n\nIt belongs to the situation." }),
-      problem: { severity: "warning", metadata: "library", message: "No source in the library matches sources/badiou-being.md, so the quotation from annotations/being-1.md is not cited.", copy: { code: "annotation-uncited", values: ["sources/badiou-being.md", "annotations/being-1.md"] } },
+      problem: { severity: "warning", metadata: "library", message: "No source in the library matches [[sources/badiou-being]], so the quotation from annotations/being-1.md is not cited.", copy: { code: "annotation-uncited", values: ["[[sources/badiou-being]]", "annotations/being-1.md"] } },
     });
+  });
+
+  it("waits for the collection to answer where the source link leads", () => {
+    const unanswered = new LinkLookup(new Map());
+    expect(embeddedQuotation(annotation, sourceKeys, unanswered)).toEqual({ markdown: blockQuotation(null, { quote: "The event is *supernumerary*.\n\nIt belongs to the situation.", locator: "p. 178" }) });
+    expect(unanswered.pending).toEqual(new Map([["annotations/being-1.md", new Set(["[[sources/badiou-being]]"])]]));
   });
 
   it("has nothing to embed from a note without a quotation", () => {
     const note = record("n.md", "---\nsource: \"[[sources/badiou-being]]\"\n---\n\nJust a note.\n");
-    expect(embeddedQuotation(note, sourceKeys)).toMatchObject({ markdown: "", problem: { severity: "error" } });
+    expect(embeddedQuotation(note, sourceKeys, links)).toMatchObject({ markdown: "", problem: { severity: "error" } });
   });
 });
 
@@ -54,7 +62,7 @@ describe("embedding an annotation", () => {
     ["doc.md", record("doc.md", "Before.\n\n![[annotations/being-1]]\n\nAfter [@badiouBeing07, 180].\n")],
     ["annotations/being-1.md", annotation],
   ]);
-  const base = { main: "doc.md", records, recordPaths: new Set([...records.keys(), "sources/badiou-being.md"]), filePaths: new Set<string>(), library: loadLibrary(), styles: loadStyles(), sourceKeys };
+  const base = { main: "doc.md", records, links: collectionLinks(new Set([...records.keys(), "sources/badiou-being.md"]), new Set<string>()), filePaths: new Set<string>(), library: loadLibrary(), styles: loadStyles(), sourceKeys };
 
   it("includes the quotation, cited in document order, mapped to the embed", () => {
     const a = new ManuscriptAssembler().assemble({ ...base, locales });

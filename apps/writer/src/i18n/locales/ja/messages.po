@@ -1163,6 +1163,10 @@ msgstr "画像「{value}」がありません。コレクションに追加す�
 msgid "Image could not be loaded: {problem}"
 msgstr "画像を読み込めませんでした：{problem}"
 
+#: src/i18n/diagnostics.ts
+msgid "Image paths are read from the document’s folder, so other apps will not find “{value}”. Write “{other}” to name it from the collection root."
+msgstr "画像のパスは文書のフォルダーから読まれるため、他のアプリでは「{value}」が見つかりません。コレクションのルートから指定するには「{other}」と書いてください。"
+
 #: src/ui/WorkspaceView.tsx
 msgid "image picture photo upload"
 msgstr "画像、写真をアップロード"
@@ -2412,12 +2416,12 @@ msgstr "Springer Nature 論文"
 msgid "Start writing. Type / to insert or @ to cite."
 msgstr "書き始めましょう。/ で挿入、@ で引用できます。"
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. The figure could not be inserted in {active}."
 msgstr "{0} を保存しました。{active} に図を挿入できませんでした。"
 
-#. placeholder {0}: stored.value
+#. placeholder {0}: stored.value.path
 #: src/ui/WorkspaceView.tsx
 msgid "Stored {0}. Write the caption."
 msgstr "{0}を保存しました。キャプションを入力してください。"
