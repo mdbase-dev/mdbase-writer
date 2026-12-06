@@ -28,6 +28,7 @@ import { CompileClient, takeCompileClient } from "../compile/client.js";
 import type { CompileResult, WriterDiagnostic } from "../compile/protocol.js";
 import { loadStyles } from "../compile/styles.js";
 import { preparePandoc, toDocx } from "../export/pandoc.js";
+import { wordStyles } from "../export/word-styles.js";
 import { zip } from "../export/zip.js";
 import { appendEmbed, chapterEmbeds, moveEmbed } from "./chapters.js";
 
@@ -1418,11 +1419,10 @@ export class ManuscriptWorkspace {
   async exportDocx(signal?: AbortSignal): Promise<{ bytes?: Uint8Array; error?: string; problems: readonly string[] }> {
     if (this.current.phase === "ready" && !signal?.aborted) preparePandoc();
     const { out, media, problems, meta } = await this.materialize(signal);
-    if (meta.customTemplate) problems.push(t`Your custom Typst layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
-    // Article and thesis have Word styles of their own; other bundled layouts are PDF formats.
-    const ownWordStyles = !meta.customTemplate && (meta.template === "article" || meta.template === "thesis");
-    if (!meta.customTemplate && !ownWordStyles) problems.push(t`This layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
-    const template = ownWordStyles ? meta.template : "article";
+    const styles = wordStyles(meta);
+    if (styles === "custom") problems.push(t`Your custom Typst layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
+    if (styles === "article") problems.push(t`This layout applies to PDF only. Word uses the article styles; pagination and layout will differ.`);
+    const template = styles === "own" ? meta.template : "article";
     // The layout's Word styles (public/docx, from scripts/reference-docx.mjs).
     const referenceResponse = await fetchChecked(`${import.meta.env.BASE_URL}docx/${template}.docx`, signal);
     const reference = new Uint8Array(await referenceResponse.arrayBuffer());

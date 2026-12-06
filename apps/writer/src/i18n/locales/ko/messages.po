@@ -957,6 +957,10 @@ msgid "Export Word (DOCX)"
 msgstr "Word(DOCX) 내보내기"
 
 #: src/ui/WorkspaceView.tsx
+msgid "Export Word using article styles; this layout applies only to PDF"
+msgstr "논문 스타일로 Word 내보내기. 이 레이아웃은 PDF에만 적용됩니다."
+
+#: src/ui/WorkspaceView.tsx
 msgid "Export Word using article styles; your custom Typst layout applies only to PDF"
 msgstr "논문 스타일로 Word 내보내기. 사용자 지정 Typst 레이아웃은 PDF에만 적용됩니다."
 
@@ -2697,6 +2701,10 @@ msgstr "이 레이아웃은 PDF에만 적용됩니다. Word는 논문 스타일�
 #: src/ui/Settings.tsx
 msgid "This layout is meant for {0} citations."
 msgstr "이 레이아웃은 {0} 인용 스타일용입니다."
+
+#: src/ui/WorkspaceView.tsx
+msgid "This layout is PDF-only. Word uses article styles and different pagination. First use downloads about 16 MB."
+msgstr "이 레이아웃은 PDF 전용입니다. Word는 논문 스타일을 사용하며 페이지 배치가 다릅니다. 처음 사용할 때 약 16MB를 다운로드합니다."
 
 #: src/backend/index-problem.ts
 msgid "This library is too large to index at once. Try opening a smaller collection."
