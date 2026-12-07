@@ -5,13 +5,22 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { productionPin } from '../scripts/publisher/originals.mjs';
+import { productionPin, sdkIntake } from '../scripts/publisher/originals.mjs';
 
 const root=resolve('.');
 const read=path=>readFile(resolve(root,path));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const metadata=bytes=>JSON.parse(/^const metadata = (\{.*\});$/m.exec(bytes.toString())[1]);
 const member=(archive,path)=>execFileSync('tar',['-xOf',resolve(root,'vendor',archive),`package/dist/${path}`],{maxBuffer:8_000_000});
+
+test('the installed SDK has the receipt\'s name, environment, trust and locked integrity, and every unified member its version',async()=>{
+ // Either signer, chosen by the committed receipt; a unified release also pins
+ // its protocol, UI and i18n at the SDK version in the manifest and lock.
+ const {pin,signer,members}=await sdkIntake(root);
+ assert.ok(['publish-sdk-npm.yml','publish-npm.yml'].includes(signer));
+ assert.deepEqual(Object.keys(members),signer==='publish-npm.yml'?['@mdbase-dev/connect-protocol','@mdbase-dev/ui','@mdbase-dev/i18n']:[]);
+ assert.equal(JSON.parse(await read('apps/writer/node_modules/@mdbase-dev/sdk/package.json')).version,pin.version);
+});
 
 test('production npm archive and installed SDK match the authenticated release',async()=>{
  const {pin}=await productionPin(root);
