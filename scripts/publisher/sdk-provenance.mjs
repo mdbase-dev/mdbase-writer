@@ -1,6 +1,8 @@
 // Same npm/Sigstore verification as Connect's continuous SDK publisher.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { repository, signerRefs } from './sdk-signer.mjs';
@@ -43,8 +45,13 @@ export async function verifyProvenanceBundle(bundle, source, verifier) {
   // Publish jobs install no workspace dependencies, so use the sigstore npm signs with.
   const npm = join(execFileSync("npm", ["root", "--global"], { encoding: "utf8" }).trim(), "npm/package.json");
   const verify = verifier ?? createRequire(npm)("sigstore").verify;
+  // sigstore's shared TUF cache is created with an unguarded exists-then-mkdir,
+  // so two processes verifying on a cold cache (parallel `node --test` files on a
+  // fresh runner) race to EEXIST. Each process keeps its own cache.
+  const tufCachePath = join(tmpdir(), "writer-sigstore-tuf", String(process.pid));
+  mkdirSync(join(tufCachePath, "targets"), { recursive: true });
   // DSSE bundles use verify(bundle, options), not the detached-content overload.
   await verify(bundle, { certificateIssuer: "https://token.actions.githubusercontent.com",
     certificateIdentityURI: source.identity, tlogThreshold: 1, ctLogThreshold: 1, timeout: 15_000,
-    retry: { retries: 0 } });
+    retry: { retries: 0 }, tufCachePath });
 }

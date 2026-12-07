@@ -221,9 +221,12 @@ describe('unified originals', () => {
       await writeFile(lockPath, lock);
       await assert.rejects(loadOriginals({ ...f.options, fetchImpl: async () => new Response('other protocol') }), /protocol registry archive integrity mismatch/);
       // A unified receipt over a legacy-shaped archive (bundled protocol, no release record) is refused.
-      const legacy = await productionPin(repoRoot);
-      const archiveManifest = JSON.parse(execFileSync('tar', ['-xOzf', '-', 'package/package.json'], { input: legacy.bytes }));
-      assert.throws(() => assertUnifiedSdk(archiveManifest, { ...f.pin, bundledDependencies: legacy.pin.bundledDependencies }), /protocol at its own version|bundle nothing/);
+      // Legacy-shaped, independent of whichever original Writer has committed.
+      const protocol = '@mdbase-dev/connect-protocol';
+      const legacyManifest = { dependencies: { [protocol]: 'file:vendor/mdbase-dev-connect-protocol-0.1.0-beta.152-9b36f55c7774.tgz' }, bundleDependencies: [protocol] };
+      assert.throws(() => assertUnifiedSdk(legacyManifest, f.pin), /protocol at its own version/);
+      assert.throws(() => assertUnifiedSdk({ dependencies: { [protocol]: f.v }, bundleDependencies: [protocol] }, f.pin), /bundle nothing/);
+      assert.throws(() => assertUnifiedSdk({ dependencies: { [protocol]: f.v } }, { ...f.pin, bundledDependencies: [protocol] }), /bundle nothing/);
       assert.throws(() => assertUnifiedSdk({ dependencies: { '@mdbase-dev/connect-protocol': f.v } }, f.pin), /release record/);
       assert.throws(() => lockedNpm(lock, '@mdbase-dev/i18n', '0.9.9'), /frozen npm importer\/integrity mismatch/);
     } finally { await rm(f.root, { recursive: true, force: true }); }
@@ -261,8 +264,9 @@ describe('unified originals', () => {
   });
 });
 
-it('the committed legacy production pin still passes the offline intake', async () => {
+it('the committed production pin passes the offline intake with the members its signer requires', async () => {
+  const { pin } = await productionPin(repoRoot);
   const intake = await sdkIntake(repoRoot);
-  assert.equal(intake.signer, legacySigner);
-  assert.deepEqual(intake.members, {});
+  assert.equal(intake.signer, pinSigner(pin));
+  assert.deepEqual(Object.keys(intake.members), intake.signer === unifiedSigner ? unifiedMembers : []);
 });
