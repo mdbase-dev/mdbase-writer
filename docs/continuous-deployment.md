@@ -29,11 +29,28 @@ The protected uploader never installs or executes application dependencies.
   archive resolution, packaged trust module, native/SQLite bytes, bundled
   dependencies and runtime provenance.
 - Verify the exact npm version's archive integrity **and** Sigstore provenance,
-  including `mdbase-dev/mdbase-connect`, `publish-sdk-npm.yml`, committed source
-  ref and producer commit. No unsigned or prior-off-CI exception exists.
+  including `mdbase-dev/mdbase-connect`, the receipt's signer workflow, committed
+  source ref and producer commit. No unsigned or prior-off-CI exception exists.
+  The receipt selects the signer (`scripts/publisher/sdk-signer.mjs`):
+  - legacy originals: `publish-sdk-npm.yml` from `refs/heads/main` or
+    `refs/tags/vVERSION`. The workflow is deleted on Connect main but stays the
+    valid signer of the originals it produced;
+  - the unified publisher: `publish-npm.yml` from exactly `refs/tags/vVERSION`,
+    only for a stable whose `mdbaseRelease` names its `VERSION-rc.N`
+    candidate, with the provenance commit equal to `mdbaseRelease.commit`.
+    Any other workflow or ref (`main`, `-rc` tags, `sdk-v` tags) is refused.
+- A unified SDK bundles no protocol. It depends on `@mdbase-dev/connect-protocol`
+  at its own version from npm, and Writer pins the protocol, `@mdbase-dev/ui`
+  and `@mdbase-dev/i18n` at that same version. Each must match the frozen lock
+  and be signed by the same `publish-npm.yml` tag run and source commit, with
+  the same release record. The protocol's registry bytes are then compared
+  member by member with the installed package, like the SDK and UI.
 - For staging, download that **same version's** `sdk-vVERSION/sdk-staging.tgz`
   and `.sigstore.json`, verify both release asset digests and `gh attestation
-  verify` with exact repository, signer workflow, source ref and producer digest.
+  verify` with exact repository, signer workflow, source ref and producer digest
+  (the production receipt's, so a unified staging original must come from the
+  same `publish-npm.yml` tag run). Legacy staging originals are private; every
+  unified environment is a public npm package.
   Mechanically derive the frozen install by changing only the SDK archive,
   integrity, actual `@mdbase-dev/sdk-staging` file-alias and peer identity.
   Application imports stay `@mdbase-dev/sdk`; no archive is repacked or retargeted.
@@ -42,8 +59,8 @@ The protected uploader never installs or executes application dependencies.
   `config/sdk-publication.json`, the **raw signed** `config/next-trust/TARGET.json`
   and protected `WRITER_TRUST_ASSET_SHA256` to agree. No trust key is generated,
   replaced or authenticated by a mere self-consistent pin edit.
-- The direct protocol must be byte-identical to the one bundled in the
-  authenticated SDK, in both environments. The direct beta.145 archive in this
+- For a legacy SDK, the direct protocol must be byte-identical to the one
+  bundled in the authenticated SDK, in both environments. The direct beta.145 archive in this
   change is copied from Writer's existing beta.156 SDK. The ops repinner now
   advances SDK/protocol pins together, like Editor.
 - UI is an exact npm version with frozen SHA512. Its existing reviewed

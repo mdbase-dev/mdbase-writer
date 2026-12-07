@@ -21,6 +21,10 @@ import { assertArtifactMetadata, assertArtifactRun, assertArtifactDirectory } fr
 
 import { CAPTURE_DELAYS, captureDeployment, createReceipt } from './publisher.mjs';
 const repoRoot=fileURLToPath(new URL('../../',import.meta.url));
+// These fixtures copy the committed legacy original and its vendored protocol.
+// Once a unified release is committed, unified-intake.test.mjs covers the same gates.
+const committedSigner=(await productionPin(repoRoot)).signer;
+const legacyFixture={skip:committedSigner==='publish-sdk-npm.yml'?false:'committed SDK is unified; see unified-intake.test.mjs'};
 const hashes={WRITER_TRUST_ASSET_SHA256:'7912e40838213e60b65848350d319a48019021317b112e3326429b250f0133d7'};
 const source='a'.repeat(40),tree='b'.repeat(40),origin='https://staging.mdbase-writer.pages.dev';
 const uuid='12345678-1234-4234-8234-123456789abc';
@@ -75,7 +79,7 @@ async function originalsFixture() {
   authenticate:async()=>({kind:'test-double'})};
  return {root,app,options};
 }
-it('binds current repin metadata, frozen SDK/UI/protocol pins and every installed original member',async()=>{
+it('binds current repin metadata, frozen SDK/UI/protocol pins and every installed original member',legacyFixture,async()=>{
  const f=await originalsFixture();
  try {
   const plan=await loadOriginals({...f.options,installed:true});
@@ -96,28 +100,28 @@ it('binds current repin metadata, frozen SDK/UI/protocol pins and every installe
  }finally{await rm(f.root,{recursive:true,force:true});}
 });
 it('checks exact npm integrity and authenticated publisher source before accepting the production archive',async()=>{
- const {pin,bytes}=await productionPin(repoRoot);
- const options={fetchImpl:async()=>Response.json({name:'@mdbase-dev/sdk',version:pin.version,dist:{integrity:pin.sri}}),
-  prove:async(name,baseline)=>{assert.equal(name,'@mdbase-dev/sdk');assert.equal(baseline.workflow,'publish-sdk-npm.yml');return {commit:pin.sourceCommit,identity:`https://github.com/mdbase-dev/mdbase-connect/.github/workflows/publish-sdk-npm.yml@${pin.publication.ref}`};}};
+ const {pin,bytes,signer}=await productionPin(repoRoot);
+ const options={fetchImpl:async()=>Response.json({name:'@mdbase-dev/sdk',version:pin.version,dist:{integrity:pin.sri},mdbaseRelease:{commit:pin.sourceCommit,candidate:pin.version+'-rc.1'}}),
+  prove:async(name,baseline)=>{assert.equal(name,'@mdbase-dev/sdk');assert.equal(baseline.workflow,signer);return {commit:pin.sourceCommit,identity:`https://github.com/mdbase-dev/mdbase-connect/.github/workflows/${signer}@${pin.publication.ref}`};}};
  await authenticateProduction(pin,bytes,options);
  await assert.rejects(authenticateProduction(pin,Buffer.from('wrong'),options),/integrity/);
  await assert.rejects(authenticateProduction(pin,bytes,{...options,prove:async()=>({commit:source})}),/source mismatch/);
  await assert.rejects(authenticateProduction(pin,bytes,{...options,prove:async()=>{throw Error('bad certificate');}}),/certificate/);
 });
 it('pins staging to the production version and verifies both release digests and the repository/workflow/source attestation',async()=>{
- const {pin}=await productionPin(repoRoot),bytes=Buffer.from('staging'),proof=Buffer.from('{}');
+ const {pin,signer}=await productionPin(repoRoot),bytes=Buffer.from('staging'),proof=Buffer.from('{}');
  const prefix=`https://github.com/mdbase-dev/mdbase-connect/releases/download/sdk-v${pin.version}/`;
  const release={tag_name:'sdk-v'+pin.version,prerelease:sdkReleaseIsPrerelease(pin.version),draft:false,assets:[
   {name:'sdk-staging.tgz',digest:'sha256:'+sha(bytes),browser_download_url:prefix+'sdk-staging.tgz'},
   {name:'sdk-staging.tgz.sigstore.json',digest:'sha256:'+sha(proof),browser_download_url:prefix+'sdk-staging.tgz.sigstore.json'}]};
  let called=false;
  const options={token:'',fetchImpl:async url=>url.includes('api.github.com')?Response.json(release):new Response(url.endsWith('.json')?proof:bytes),
-  run:(command,args)=>{called=true;assert.equal(command,'gh');assert.ok(args.includes('--bundle'));assert.ok(args.includes(pin.sourceCommit));assert.ok(args.includes('mdbase-dev/mdbase-connect/.github/workflows/publish-sdk-npm.yml'));}};
+  run:(command,args)=>{called=true;assert.equal(command,'gh');assert.ok(args.includes('--bundle'));assert.ok(args.includes(pin.sourceCommit));assert.ok(args.includes('mdbase-dev/mdbase-connect/.github/workflows/'+signer));}};
  assert.equal((await stagingArchive(pin,options)).authentication.sha256,sha(bytes));assert.equal(called,true);
  await assert.rejects(stagingArchive(pin,{...options,fetchImpl:async url=>url.includes('api.github.com')?Response.json(release):new Response('wrong')}),/digest mismatch/);
  await assert.rejects(stagingArchive(pin,{...options,run:()=>{throw Error('invalid signature');}}),/attestation verification failed/);
 });
-it('derives the staging frozen install without changing any other dependency',async()=>{
+it('derives the staging frozen install without changing any other dependency',legacyFixture,async()=>{
  const f=await originalsFixture();
  try {
   const plan={target:'staging',sdkTrust:await loadOriginals(f.options)};

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { it } from 'node:test';
 import { archiveBytes, publicBytes, stagingArchive } from './authentication.mjs';
 const repository='mdbase-dev/mdbase-connect';
-const pin={version:'0.1.0-beta.1',sourceCommit:'a'.repeat(40),publication:{ref:'refs/heads/main'}};
+const pin={version:'0.1.0-beta.1',sourceCommit:'a'.repeat(40),publication:{repository,workflow:'.github/workflows/publish-sdk-npm.yml',ref:'refs/heads/main'}};
 const fixture=()=>{
  const bytes=Buffer.from('staging'),proof=Buffer.from('{}'),tag='sdk-v'+pin.version;
  const assets=[['sdk-staging.tgz',bytes],['sdk-staging.tgz.sigstore.json',proof]].map(([name,content],index)=>({

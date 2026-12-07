@@ -28,17 +28,19 @@ it('passes identity policy in the DSSE second argument and refuses a wrong certi
  assert.match(auth,/prove=provenSource/,'Writer must use the same corrected live SDK verifier');
 });
 it('cryptographically refuses a real public npm bundle when its certificate identity differs from policy',{timeout:120000},async()=>{
- const {pin}=await productionPin(root);
+ const {pin,signer}=await productionPin(root);
  const response=await fetch(pin.publication.attestations,{signal:AbortSignal.timeout(30000),redirect:'error'});
  assert.equal(response.ok,true);
  const proofs=(await response.json()).attestations.filter(a=>a.predicateType==='https://slsa.dev/provenance/v1');
  assert.equal(proofs.length,1);
- const identity=`https://github.com/mdbase-dev/mdbase-connect/.github/workflows/publish-sdk-npm.yml@${pin.publication.ref}`;
+ const identity=`https://github.com/mdbase-dev/mdbase-connect/.github/workflows/${signer}@${pin.publication.ref}`;
  await verifyProvenanceBundle(proofs[0].bundle,{identity});
  await assert.rejects(verifyProvenanceBundle(proofs[0].bundle,{identity:'https://github.com/other/repo/.github/workflows/publish.yml@refs/heads/main'}),
   error=>error.code==='UNTRUSTED_SIGNER_ERROR');
 });
-it('refuses any direct protocol bytes that differ from the SDK authenticated bundled archive',async()=>{
+// A unified SDK bundles no protocol; unified-intake.test.mjs covers its npm protocol.
+const legacyCommitted=(await productionPin(root)).signer==='publish-sdk-npm.yml';
+it('refuses any direct protocol bytes that differ from the SDK authenticated bundled archive',{skip:!legacyCommitted && 'committed SDK is unified'},async()=>{
  const {pin,bytes}=await productionPin(root);
  const pkg=JSON.parse(await readFile(root+'apps/writer/package.json','utf8'));
  const protocol=await readFile(root+'apps/writer/'+pkg.dependencies['@mdbase-dev/connect-protocol'].slice(5));
