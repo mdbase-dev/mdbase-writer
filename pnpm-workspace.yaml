@@ -3,11 +3,11 @@ packages:
   - packages/*
 
 minimumReleaseAgeExclude:
-  - '@mdbase-dev/ui@0.9.39'
-  - '@mdbase-dev/i18n@0.9.39'
-  - '@mdbase-dev/sdk@0.9.39'
+  - '@mdbase-dev/ui@0.9.42'
+  - '@mdbase-dev/i18n@0.9.42'
+  - '@mdbase-dev/sdk@0.9.42'
   - '@mdbase-dev/mdbase@0.5.0'
-  - '@mdbase-dev/connect-protocol@0.9.39'
+  - '@mdbase-dev/connect-protocol@0.9.42'
 
 onlyBuiltDependencies:
   - esbuild
