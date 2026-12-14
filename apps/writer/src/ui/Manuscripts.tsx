@@ -15,8 +15,9 @@ import { localNamespace, recentManuscripts, recordOpened } from "./recent.js";
 const noSubscription = () => () => {};
 const noSnapshot = () => null;
 
-function useManuscriptParam(mayLeave: () => Promise<boolean>): [string | null, (path: string | null, force?: boolean) => void] {
-  const [value, setValue] = useState(() => new URL(location.href).searchParams.get("manuscript"));
+type ManuscriptRoute = {path: string | null; id?: string};
+function useManuscriptParam(linked: ManuscriptRoute | undefined, mayLeave: () => Promise<boolean>): [ManuscriptRoute, (path: string | null, force?: boolean) => void] {
+  const [value, setValue] = useState<ManuscriptRoute>(() => linked ?? {path: new URL(location.href).searchParams.get("manuscript")});
   const guard = useRef(mayLeave);
   useLayoutEffect(() => {guard.current = mayLeave;}, [mayLeave]);
   const index = useRef(Number(history.state?.writerIndex ?? 0));
@@ -31,7 +32,7 @@ function useManuscriptParam(mayLeave: () => Promise<boolean>): [string | null, (
       const nextPath = new URL(location.href).searchParams.get("manuscript");
       void guard.current().then(allowed => {
         if (scope.signal.aborted) return;
-        if (allowed) {index.current = nextIndex; setValue(nextPath);}
+        if (allowed) {index.current = nextIndex; setValue({path: nextPath});}
         else {const delta = index.current - nextIndex; if (delta) {restoring.current = true; history.go(delta);}}
       });
     };
@@ -46,16 +47,22 @@ function useManuscriptParam(mayLeave: () => Promise<boolean>): [string | null, (
       if (!allowed || scope.signal.aborted) return;
       const url = new URL(location.href);
       if (path) url.searchParams.set("manuscript", path); else url.searchParams.delete("manuscript");
-      history.pushState({...history.state, writerIndex: ++index.current}, "", url); setValue(path);
+      // Closing a linked manuscript consumes the fragment. Never put the
+      // resolved path in a query string or reopen it in another collection.
+      if (value.id) {
+        url.hash = "";
+        history.replaceState(history.state, "", url);
+      } else history.pushState({...history.state, writerIndex: ++index.current}, "", url);
+      setValue({path});
     }).finally(() => {navigating.current = false;});
   };
   return [value, set];
 }
-export function Manuscripts({backend, collectionPicker, accessActions}: {backend: WriterBackend; collectionPicker?: ReactNode; accessActions?: ReactNode}) {
+export function Manuscripts({backend, collectionPicker, accessActions, linked}: {backend: WriterBackend; linked?: {id: string; path: string}; collectionPicker?: ReactNode; accessActions?: ReactNode}) {
   useLingui();
   const currentWorkspace = useRef<ManuscriptWorkspace | null>(null);
   const [navigation, setNavigation] = useState<{message: string; finish(allowed: boolean): void} | null>(null);
-  const [path, setPath] = useManuscriptParam(async () => {
+  const [{path, id}, setPath] = useManuscriptParam(linked, async () => {
     const workspace = currentWorkspace.current;
     if (!workspace || !workspace.hasUnsavedChanges()) return true;
     const saved = await workspace.retrySave(); if (saved.ok) return true;
@@ -66,11 +73,11 @@ export function Manuscripts({backend, collectionPicker, accessActions}: {backend
   const [createOnHome, setCreateOnHome] = useState(false);
   useEffect(() => { if (path) lastPath.current = path; }, [path]);
   useEffect(() => {
-    const owned = path ? new ManuscriptWorkspace(backend, path) : null;
+    const owned = path ? new ManuscriptWorkspace(backend, path, id) : null;
     let active = true;
     queueMicrotask(() => {if (active) setView({backend, workspace: owned});});
     return () => {active = false; if (owned) void owned.dispose();};
-  }, [backend, path]);
+  }, [backend, path, id]);
   const current = view?.backend === backend && view.workspace?.main === path ? view.workspace : null;
   const [presented, setPresented] = useState<ManuscriptWorkspace | null>(null);
   // Home only needs snapshots while it hands this manuscript to the editor.

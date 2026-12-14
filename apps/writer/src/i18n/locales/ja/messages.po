@@ -498,6 +498,10 @@ msgstr "レコードのフィールドを確認してください。"
 msgid "Check the value of “{field}”."
 msgstr "「{field}」の値を確認してください。"
 
+#: src/ui/NativeWriterView.tsx
+msgid "Check your connection and access. The record may have been deleted or may no longer be a manuscript."
+msgstr "接続とアクセス権を確認してください。レコードは削除されたか、原稿ではなくなった可能性があります。"
+
 #: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "インターネット接続を確認してから、もう一度お試しください。"
@@ -730,6 +734,11 @@ msgstr "プロジェクトを読み込めませんでした。もう一度お試
 #: src/ui/Home.tsx
 msgid "Could not use the note as a manuscript. Please try again."
 msgstr "ノートを原稿として使用できませんでした。もう一度お試しください。"
+
+#: src/ui/NativeWriterView.tsx
+#: src/workspace/workspace.ts
+msgid "Couldn’t open this manuscript"
+msgstr "原稿を開けませんでした"
 
 #: src/ui/Home.tsx
 msgid "Create manuscript"
@@ -2744,6 +2753,10 @@ msgstr "タイトル、著者、要旨、引用スタイル、レイアウト、
 #: src/ui/WorkspaceView.tsx
 msgid "track changes"
 msgstr "変更履歴"
+
+#: src/ui/NativeWriterView.tsx
+msgid "Try again"
+msgstr "再試行"
 
 #: src/ui/names.ts
 msgid "Two columns, for IEEE conferences"

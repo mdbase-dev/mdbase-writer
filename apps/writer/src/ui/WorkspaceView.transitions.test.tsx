@@ -2,7 +2,9 @@
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { WriterShell } from "../App.js";
+import { createTestApp } from "@mdbase-dev/sdk/testing";
+import manifest from "../generated/mdbase-app.json";
+import { App, WriterShell } from "../App.js";
 import { createDemoApp, demoRecord, DemoWriterBackend } from "../backend/demo-fixture.js";
 import { fail, ok } from "../backend/types.js";
 import { render } from "../test/render.js";
@@ -516,4 +518,36 @@ it("opens Manuscript settings from a field validation error and keeps the draft"
   press(within(alert).getByRole("button", { name: "Manuscript settings" }));
   expect(await screen.findByRole("dialog", { name: "Manuscript settings" })).toBeTruthy();
   expect(workspace.getSnapshot().records.get(main)?.snapshot.body).toBe("Draft with invalid frontmatter.");
+});
+
+it("opens a linked manuscript by ID without publishing its path in the URL", async () => {
+  const contracts = manifest.requirements.contracts.map((contract, index) => ({id: contract.id, version: contract.version, contractDigest: contract.digest, type: ["essay", "source", "comment"][index] ?? "unknown", fields: {title: "title"}}));
+  const h = await createTestApp({collections: [{name: "Writing", contracts,
+    records: [{path: "writing/main.md", types: ["essay"], frontmatter: {title: "Linked manuscript"}, body: "Original text"}]}]});
+  const record = await h.client().get({path: "writing/main.md"});
+  history.replaceState(null, "", `/?collection=${h.client().collection}#record=${h.client().collection}/${record.id}`);
+  try {
+    render(<App sdk={h.mdbase} />);
+    await screen.findByRole("heading", {name: "Linked manuscript"});
+    await waitFor(() => {
+      const workspace = (window as unknown as {writer?: {workspace?: ManuscriptWorkspace}}).writer?.workspace;
+      expect(workspace?.getSnapshot().records.get(record.path)?.snapshot.record.id).toBe(record.id);
+    }, {timeout: 5000});
+    expect(location.search).toBe(`?collection=${h.client().collection}`);
+    expect(h.controls.observedActions().some(call => call.action === "approve")).toBe(false);
+  } finally { cleanup(); await h.close(); }
+});
+
+it("refuses a replacement manuscript at the resolved path before attaching the editor", async () => {
+  const app = await createDemoApp({ name: "Writing", records: [
+    demoRecord(main, { type: "writer-manuscript", title: "Replacement" }, "Wrong body"),
+  ] });
+  backend = new DemoWriterBackend(app, "workspace-transitions");
+  render(<WriterShell><Manuscripts backend={backend} linked={{path: main, id: crypto.randomUUID()}} /></WriterShell>);
+  await waitFor(() => {
+    const snapshot = (window as unknown as {writer?: {workspace?: ManuscriptWorkspace}}).writer?.workspace?.getSnapshot();
+    expect(snapshot?.phase).toBe("failed");
+    expect(snapshot?.problem).toBe("Couldn’t open this manuscript");
+    expect(snapshot?.records.has(main)).toBe(false);
+  });
 });

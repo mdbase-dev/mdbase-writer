@@ -498,6 +498,10 @@ msgstr "Prüfen Sie die Felder des Datensatzes."
 msgid "Check the value of “{field}”."
 msgstr "Prüfen Sie den Wert von „{field}“."
 
+#: src/ui/NativeWriterView.tsx
+msgid "Check your connection and access. The record may have been deleted or may no longer be a manuscript."
+msgstr "Prüfe deine Verbindung und deine Zugriffsrechte. Der Datensatz wurde möglicherweise gelöscht oder ist kein Manuskript mehr."
+
 #: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "Überprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut."
@@ -730,6 +734,11 @@ msgstr "Das Projekt konnte nicht importiert werden. Bitte versuchen Sie es erneu
 #: src/ui/Home.tsx
 msgid "Could not use the note as a manuscript. Please try again."
 msgstr "Die Notiz konnte nicht als Manuskript verwendet werden. Bitte erneut versuchen."
+
+#: src/ui/NativeWriterView.tsx
+#: src/workspace/workspace.ts
+msgid "Couldn’t open this manuscript"
+msgstr "Manuskript konnte nicht geöffnet werden"
 
 #: src/ui/Home.tsx
 msgid "Create manuscript"
@@ -2744,6 +2753,10 @@ msgstr "Titel, Autorinnen und Autoren, Zusammenfassung, Zitierstil, Layout und S
 #: src/ui/WorkspaceView.tsx
 msgid "track changes"
 msgstr "Änderungen nachverfolgen"
+
+#: src/ui/NativeWriterView.tsx
+msgid "Try again"
+msgstr "Erneut versuchen"
 
 #: src/ui/names.ts
 msgid "Two columns, for IEEE conferences"

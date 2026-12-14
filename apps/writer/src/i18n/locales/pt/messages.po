@@ -498,6 +498,10 @@ msgstr "Verifique os campos do registro."
 msgid "Check the value of “{field}”."
 msgstr "Verifique o valor de “{field}”."
 
+#: src/ui/NativeWriterView.tsx
+msgid "Check your connection and access. The record may have been deleted or may no longer be a manuscript."
+msgstr "Verifique sua conexão e seu acesso. O registro pode ter sido excluído ou não ser mais um manuscrito."
+
 #: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "Verifique sua conexão com a internet e tente novamente."
@@ -730,6 +734,11 @@ msgstr "Não foi possível importar o projeto. Tente novamente."
 #: src/ui/Home.tsx
 msgid "Could not use the note as a manuscript. Please try again."
 msgstr "Não foi possível usar a nota como manuscrito. Tente novamente."
+
+#: src/ui/NativeWriterView.tsx
+#: src/workspace/workspace.ts
+msgid "Couldn’t open this manuscript"
+msgstr "Não foi possível abrir este manuscrito"
 
 #: src/ui/Home.tsx
 msgid "Create manuscript"
@@ -2744,6 +2753,10 @@ msgstr "Título, autores, resumo, estilo de citação, layout e idioma ({0})"
 #: src/ui/WorkspaceView.tsx
 msgid "track changes"
 msgstr "controlar alterações"
+
+#: src/ui/NativeWriterView.tsx
+msgid "Try again"
+msgstr "Tentar novamente"
 
 #: src/ui/names.ts
 msgid "Two columns, for IEEE conferences"

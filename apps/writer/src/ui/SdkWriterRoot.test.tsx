@@ -121,3 +121,16 @@ it("signs out with signOut and never closes the shared entry", async () => {
   expect(h.count("close")).toBe(0);
   expect(screen.queryByText("Never ready")).toBeNull();
 });
+
+it.each(["wrong collection", "not a manuscript", "missing"])("refuses a record link with %s", async reason => {
+  const h = await readyFixture();
+  const record = h.replica().seed({path: "private.md", body: "Private"});
+  const lookup = vi.spyOn(h.client(), "find");
+  history.replaceState(null, "", `/#record=${reason === "wrong collection" ? crypto.randomUUID() : h.client().collection}/${reason === "missing" ? crypto.randomUUID() : record.id}`);
+  try {
+    render(<App sdk={h.mdbase} />);
+    await screen.findByRole("heading", {name: "Couldn’t open this manuscript"}, {timeout: 5000});
+    if (reason === "wrong collection") expect(lookup).not.toHaveBeenCalled();
+    expect(screen.queryByText("Original manuscript")).toBeNull();
+  } finally { history.replaceState(null, "", "/"); }
+});
