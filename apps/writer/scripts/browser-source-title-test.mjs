@@ -22,13 +22,17 @@ try {
     ["Their Habits", "darwinFormation81"], // last line of the preceding entry
   ]) {
     const text = sheet.getByText(title, { exact: true }).and(sheet.locator(".typst-content-text"));
-    await text.scrollIntoViewIfNeeded();
-    const point = await text.evaluate(el => {
-      const rect = el.getBoundingClientRect();
-      const x = Math.floor(rect.x + rect.width / 2), y = Math.floor(rect.y + rect.height / 2);
-      return { x, y, onTitle: document.elementFromPoint(x, y) === el };
-    });
-    assert.ok(point.onTitle, title);
+    // The preview can typeset again here and replace the element mid-scroll, so find it again and retry.
+    let point;
+    await expect(async () => {
+      await text.scrollIntoViewIfNeeded({ timeout: 2_000 });
+      point = await text.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const x = Math.floor(rect.x + rect.width / 2), y = Math.floor(rect.y + rect.height / 2);
+        return { x, y, onTitle: document.elementFromPoint(x, y) === el };
+      }, undefined, { timeout: 2_000 });
+      assert.ok(point.onTitle, title);
+    }).toPass({ timeout: 15_000 });
     await page.mouse.move(point.x, point.y);
     const tooltip = await text.evaluate(el => el.closest("[title]")?.title);
     await page.mouse.click(point.x, point.y);
