@@ -134,3 +134,33 @@ it.each(["wrong collection", "not a manuscript", "missing"])("refuses a record l
     expect(screen.queryByText("Original manuscript")).toBeNull();
   } finally { history.replaceState(null, "", "/"); }
 });
+
+it("drops a record link when the user switches to another collection", async () => {
+  const h = await readyFixture();
+  const first = h.client().collection;
+  const other = h.mdbase.getSnapshot().collections.find(entry => entry.collectionId !== first)!.collectionId;
+  history.replaceState(null, "", `/?keep=1#record=${first}/${crypto.randomUUID()}&view=2`);
+  try {
+    render(<App sdk={h.mdbase} />);
+    await screen.findByRole("heading", {name: "Couldn’t open this manuscript"}, {timeout: 4000});
+    await act(async () => { await h.mdbase.select(other); });
+    await screen.findByRole("button", {name: /Archived manuscript/});
+    expect(location.hash).toBe("#view=2");
+    expect(new URL(location.href).searchParams.get("keep")).toBe("1");
+  } finally { history.replaceState(null, "", "/"); }
+});
+
+it("keeps a record link when the user switches to the collection it names", async () => {
+  const h = await readyFixture();
+  const first = h.client().collection;
+  const other = h.mdbase.getSnapshot().collections.find(entry => entry.collectionId !== first)!.collectionId;
+  const link = `#record=${other}/${crypto.randomUUID()}`;
+  history.replaceState(null, "", `/${link}`);
+  try {
+    render(<SdkWriterRoot sdk={h.mdbase} renderNative={scope => <p>{`Open ${scope.connection.id}`}</p>} />);
+    await screen.findByText(`Open ${first}`);
+    await act(async () => { await h.mdbase.select(other); });
+    await screen.findByText(`Open ${other}`);
+    expect(location.hash).toBe(link);
+  } finally { history.replaceState(null, "", "/"); }
+});
