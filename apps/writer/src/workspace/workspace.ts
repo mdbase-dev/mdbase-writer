@@ -172,6 +172,7 @@ export class ManuscriptWorkspace {
   constructor(
     private readonly backend: WriterBackend,
     readonly main: string,
+    private readonly linkedId?: string,
   ) {
     this.drafts = new DraftStore(backend.draftNamespace ?? `${backend.kind}:${backend.collectionName}`);
     this.current = { main, phase: "loading", indexLoad: LOADING, libraryLoad: LOADING, annotationsLoad: LOADING, commentsLoad: LOADING, records: new Map(), library: [], recordPaths: [], filePaths: [], recordIndex: new PathIndex([]), fileIndex: new PathIndex([]), links: new Map(), annotationPaths: new Set(), annotationVersion: 0, assetVersion: 0, compiling: true, pendingSettings: false, comments: [], people: NO_PEOPLE, recoveredDrafts: new Map(), assetProblems: new Map(), recordProblems: new Map() };
@@ -632,6 +633,13 @@ export class ManuscriptWorkspace {
       if (!opened.ok) throw new UserFacingError(recordProblem(opened.problem));
       if (this.disposed) { opened.value.release(); return false; }
       const { session } = opened.value;
+      if (this.linkedId && path === this.main) {
+        const {record} = session.getSnapshot();
+        if (record.id !== this.linkedId || !this.bindings.some(binding => record.types.includes(binding.name))) {
+          opened.value.release();
+          throw new UserFacingError(t`Couldn’t open this manuscript`);
+        }
+      }
       if (recovered) {
         const saved = session.getSnapshot();
         if (saved.body === recovered.body && JSON.stringify(saved.frontmatter) === JSON.stringify(recovered.frontmatter)) {

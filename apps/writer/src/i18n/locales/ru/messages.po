@@ -498,6 +498,10 @@ msgstr "Проверьте поля записи."
 msgid "Check the value of “{field}”."
 msgstr "Проверьте значение поля «{field}»."
 
+#: src/ui/NativeWriterView.tsx
+msgid "Check your connection and access. The record may have been deleted or may no longer be a manuscript."
+msgstr "Проверьте подключение и доступ. Возможно, запись удалена или больше не является рукописью."
+
 #: src/backend/index-problem.ts
 msgid "Check your internet connection, then try again."
 msgstr "Проверьте подключение к интернету и попробуйте снова."
@@ -730,6 +734,11 @@ msgstr "Не удалось импортировать проект. Повто�
 #: src/ui/Home.tsx
 msgid "Could not use the note as a manuscript. Please try again."
 msgstr "Не удалось использовать заметку как рукопись. Повторите попытку."
+
+#: src/ui/NativeWriterView.tsx
+#: src/workspace/workspace.ts
+msgid "Couldn’t open this manuscript"
+msgstr "Не удалось открыть рукопись"
 
 #: src/ui/Home.tsx
 msgid "Create manuscript"
@@ -2744,6 +2753,10 @@ msgstr "Название, авторы, аннотация, стиль цити�
 #: src/ui/WorkspaceView.tsx
 msgid "track changes"
 msgstr "отслеживание изменений исправления правки"
+
+#: src/ui/NativeWriterView.tsx
+msgid "Try again"
+msgstr "Повторить попытку"
 
 #: src/ui/names.ts
 msgid "Two columns, for IEEE conferences"
