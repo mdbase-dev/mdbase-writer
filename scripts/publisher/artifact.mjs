@@ -92,7 +92,20 @@ export async function assertArtifactDirectory(root, expected) {
   requireValue(all.length === inventory.length + 6 && all.every(a => ['envelope.json','inventory.json','plan.json','runtime.json','runtime-originals/typst.tgz','runtime-originals/pandoc.tgz'].includes(a.path) || a.path.startsWith('publish/')), 'unexpected artifact paths');
   return {plan,inventory,envelope};
 }
-export async function download(expected, root, transport = fetch) {
+// A read that gets NO answer (connection refused, reset or timed out) is asked
+// again after 2s and 5s. Any HTTP answer, whatever its status, is final.
+export async function answeredRead(transport, url, options, timeout, pause) {
+  for (const delay of [2000, 5000, null]) {
+    try {
+      return await transport(url, { ...options, signal: AbortSignal.timeout(timeout) });
+    } catch (error) {
+      if (delay === null) throw error;
+      await pause(delay);
+    }
+  }
+}
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export async function download(expected, root, transport = fetch, pause = wait) {
   const token = process.env.GITHUB_TOKEN;
   const base = `https://api.github.com/repos/${expected.repository}`;
   const captureResponse=async(response,slot,kind)=>{
@@ -100,7 +113,7 @@ export async function download(expected, root, transport = fetch) {
     const body=await publicResponse(response,kind);await remember(slot,body.safe);return body;
   };
   const get = async (path,slot,kind) => {
-    const response = await transport(base+path, {headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(30000)});
+    const response = await answeredRead(transport,base+path,{headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},redirect:'error'},30000,pause);
     const body=await captureResponse(response,slot,kind);
     // Persist bounded public body AND numeric status BEFORE either refusal.
     requireValue(response.ok, 'GitHub metadata unavailable');
@@ -122,7 +135,7 @@ export async function download(expected, root, transport = fetch) {
     await remember('run',publicMetadata(run,'run'));
     stage='initial-run-validation';assertArtifactRun(run,expected);
     stage='zip-redirect-fetch';
-    const response = await transport(`${base}/actions/artifacts/${expected.id}/zip`, {headers:{Authorization:`Bearer ${token}`},redirect:'manual',signal:AbortSignal.timeout(30000)});
+    const response = await answeredRead(transport,`${base}/actions/artifacts/${expected.id}/zip`,{headers:{Authorization:`Bearer ${token}`},redirect:'manual'},30000,pause);
     const redirectBody=await captureResponse(response,'zipResponse','artifact');
     stage='zip-redirect-validation';requireValue(response.status === 302, 'archive redirect');
     requireValue(redirectBody.complete && !redirectBody.truncated, 'bounded archive redirect body');
@@ -130,7 +143,7 @@ export async function download(expected, root, transport = fetch) {
     requireValue(location.protocol === 'https:' && !location.username && !location.password, 'archive HTTPS');
     // Never forward GitHub credentials to the blob endpoint or retain its URL.
     stage='zip-download';
-    const blob = await transport(location,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(60000)});
+    const blob = await answeredRead(transport,location,{redirect:'error',credentials:'omit'},60000,pause);
     await remember('blobResponse',{status:blob.status});
     if(!blob.ok)await captureResponse(blob,'blobResponse','artifact');
     stage='zip-size-status';requireValue(blob.ok && Number(blob.headers.get('content-length')) <= 512*1024*1024,'archive size/status');
@@ -155,7 +168,7 @@ export async function download(expected, root, transport = fetch) {
       stage='zip-extraction';execFileSync('python3',['-B',fileURLToPath(new URL('./artifact-zip.py',import.meta.url)),zip,root],{stdio:'pipe'});
     } catch(error) {await retainFailure(error);}
     // A COMPLETE download requires BOTH independent post observations even on
-    // digest/write/extraction/AFTER refusal. Exactly one lookup each, no retry.
+    // digest/write/extraction/AFTER refusal. Exactly one ANSWERED lookup each.
     // Preserve the first failure; later failures are fixed safe classifications.
     for(const [slot,path,kind,validate,fetchStage,validationStage] of [
       ['after',`/actions/artifacts/${expected.id}`,'artifact',assertArtifactMetadata,'after-metadata-fetch','after-metadata-validation'],
