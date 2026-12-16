@@ -116,6 +116,7 @@ export class ManuscriptWorkspace {
   private compileCleanups: (() => void)[] = [];
   private bindings: readonly ManuscriptBinding[] = [];
   private readonly drafts: DraftStore;
+  private linkedDraft: LocalDraft | undefined;
   private readonly deviceDrafts = new Map<string, LocalDraft>();
   private readonly stagedSettings = new Map<string, Partial<JsonObject>>();
   private readonly assetBytes = new Map<string, Uint8Array>();
@@ -249,7 +250,7 @@ export class ManuscriptWorkspace {
 
   private async start(): Promise<void> {
     if (!this.leases.has(this.main)) {
-      const recovered = this.drafts.read(this.main);
+      const recovered = this.current.recoveredDrafts.get(this.main) ?? this.drafts.read(this.main);
       if (recovered) this.update({ recoveredDrafts: new Map(this.current.recoveredDrafts).set(this.main, recovered) });
     }
     try {
@@ -259,6 +260,7 @@ export class ManuscriptWorkspace {
       if (this.disposed) return;
       this.bindings = bindings?.ok ? bindings.value : [];
       const opened = await this.open(this.main);
+      if (this.current.phase === "failed") return;
       this.update({ phase: opened ? "ready" : "failed", compiling: opened && !this.current.previewProblem });
       if (!opened) return;
       // Fonts/styles/renderer availability must not prevent writing or saving.
@@ -626,19 +628,16 @@ export class ManuscriptWorkspace {
   }
 
   private async openRecord(path: string): Promise<boolean> {
-    const recovered = this.drafts.read(path);
+    const recovered = this.current.recoveredDrafts.get(path) ?? this.drafts.read(path);
     if (recovered) this.update({ recoveredDrafts: new Map(this.current.recoveredDrafts).set(path, recovered) });
     try {
       const opened = await this.backend.records.open(path, { autosave: { idleMs: 1_000 }, timeoutMs: 15_000 });
       if (!opened.ok) throw new UserFacingError(recordProblem(opened.problem));
       if (this.disposed) { opened.value.release(); return false; }
       const { session } = opened.value;
-      if (this.linkedId && path === this.main) {
-        const {record} = session.getSnapshot();
-        if (record.id !== this.linkedId || !this.bindings.some(binding => record.types.includes(binding.name))) {
-          opened.value.release();
-          throw new UserFacingError(t`Couldn’t open this manuscript`);
-        }
+      if (!this.matchesLink(path, session.getSnapshot())) {
+        opened.value.release();
+        throw new UserFacingError(t`Couldn’t open this manuscript`);
       }
       if (recovered) {
         const saved = session.getSnapshot();
@@ -695,8 +694,42 @@ export class ManuscriptWorkspace {
     return quotation ? { ...record, body: annotationQuoteBody(record.body), annotation: "quotation" } : record;
   }
 
+  private matchesLink(path: string, snapshot: SessionSnapshot): boolean {
+    if (!this.linkedId || path !== this.main) return true;
+    const matches = (record: NativeRecord) => record.id === this.linkedId &&
+      this.bindings.some(binding => record.types.includes(binding.name));
+    // In a conflict the base can still be a manuscript after the remote changed type.
+    return matches(snapshot.record) && (!snapshot.remote || matches(snapshot.remote));
+  }
+
   private onSession(path: string, raw: SessionSnapshot): void {
     if (this.disposed) return;
+    if (!this.matchesLink(path, raw)) {
+      // Stop before persistDraft can clear the last valid draft or the new
+      // document can reach the editor, preview or a later settings flush.
+      const held = this.leases.get(path);
+      if (!held) return;
+      this.leases.delete(path);
+      held.unsubscribe();
+      const recoveredDrafts = new Map(this.current.recoveredDrafts);
+      const draft = recoveredDrafts.get(path) ?? this.linkedDraft;
+      // The SDK retains dirty conflicts across release. Once the draft is
+      // backed up, detach it from the converted record without writing to it.
+      if (raw.state === "conflict" && raw.remote && draft && draft === this.linkedDraft && draft.body === raw.body && this.drafts.write(path, draft)) {
+        try { held.lease.session.resolve({ keep: "theirs" }); }
+        catch { /* An unsettled mutation remains owned by SDK recovery. */ }
+      }
+      held.lease.release();
+      if (draft) recoveredDrafts.set(path, draft);
+      this.stagedSettings.delete(path);
+      this.deviceDrafts.delete(path);
+      this.assemblyRecords.delete(path);
+      const records = new Map(this.current.records);
+      records.delete(path);
+      this.update({ phase: "failed", problem: t`Check your connection and access. The record may have been deleted or may no longer be a manuscript.`, compiling: false,
+        records, recoveredDrafts, pendingSettings: this.stagedSettings.size > 0 });
+      return;
+    }
     this.publishRecord(path, raw, this.persistDraft(path, raw));
     // Let an in-flight flush deliver its receipt before releasing the adapter.
     if (path !== this.main && path !== this.activeChapter && raw.state === "saved") {
@@ -852,11 +885,13 @@ export class ManuscriptWorkspace {
       if (onDevice && raw.state !== "saved") this.deviceDrafts.set(path, draft);
       return this.storeDraft(path, draft);
     }
+    if (path === this.main) this.linkedDraft = undefined;
     this.drafts.remove(path);
     return false;
   }
 
   private storeDraft(path: string, draft: LocalDraft): boolean {
+    if (this.linkedId && path === this.main) this.linkedDraft = draft;
     const stored = this.drafts.write(path, draft);
     if (!stored) this.update({ draftProblem: t`Local draft backup is unavailable (browser storage may be full or blocked). Download your draft before leaving if saving fails.` });
     return stored;
@@ -1328,6 +1363,7 @@ export class ManuscriptWorkspace {
 
   discardDraft(path: string): void {
     this.deviceDrafts.delete(path);
+    if (path === this.main) this.linkedDraft = undefined;
     this.drafts.remove(path);
     this.clearRecoveredDraft(path);
     this.releaseIdle(path);

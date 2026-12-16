@@ -499,6 +499,7 @@ msgid "Check the value of “{field}”."
 msgstr "Prüfen Sie den Wert von „{field}“."
 
 #: src/ui/NativeWriterView.tsx
+#: src/workspace/workspace.ts
 msgid "Check your connection and access. The record may have been deleted or may no longer be a manuscript."
 msgstr "Prüfe deine Verbindung und deine Zugriffsrechte. Der Datensatz wurde möglicherweise gelöscht oder ist kein Manuskript mehr."
 

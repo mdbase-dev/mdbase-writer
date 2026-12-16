@@ -499,6 +499,7 @@ msgid "Check the value of “{field}”."
 msgstr "请检查“{field}”的值。"
 
 #: src/ui/NativeWriterView.tsx
+#: src/workspace/workspace.ts
 msgid "Check your connection and access. The record may have been deleted or may no longer be a manuscript."
 msgstr "请检查网络连接和访问权限。该记录可能已被删除或不再是稿件。"
 

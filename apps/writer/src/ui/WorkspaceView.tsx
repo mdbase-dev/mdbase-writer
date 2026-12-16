@@ -1155,6 +1155,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
         {workspace.kind === "demo" && <p><Trans>Demo manuscripts reset on reload. Return to the demo manuscripts to start again.</Trans></p>}
         <FeedbackButton topic="problem" />
         {workspace.kind !== "demo" && <button className="mdbase-connect-action" type="button" onClick={() => void workspace.retryOpen()}><Trans>Retry opening</Trans></button>}
+        {snap.draftProblem && <p role="alert">{snap.draftProblem}</p>}
         {snap.recoveredDrafts.size > 0 && <><p><Trans>A local draft is still available in this browser.</Trans></p><button type="button" className="mdbase-connect-action" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button></>}
         <button className="mdbase-connect-action" type="button" onClick={() => onClose()}><Trans>
           Back to manuscripts
