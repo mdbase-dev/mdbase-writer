@@ -11,7 +11,7 @@ import { useLingui } from "@lingui/react";
 // follows Reader). A highlight already quoted in the manuscript says where.
 import { citationFor, inlineQuotation, isInlineQuote } from "@mdbase-writer/core/annotations";
 import { locatorAsWritten } from "@mdbase-writer/core/cite-items";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type { LibraryEntry, ReadProblem, Result, SourceAnnotation } from "../backend/types.js";
 import { indexProblem } from "../backend/index-problem.js";
@@ -467,7 +467,8 @@ const SourceRow = memo(function SourceRow({
 }) {
   useLingui();
   const highlightsWindow = useRowWindow();
-  useEffect(() => highlightsWindow.reset(), [annotations]);
+  // Before paint: a "Show more" pressed as the list appears must not be undone.
+  useLayoutEffect(() => highlightsWindow.reset(), [annotations]);
   const [locator, setLocator] = useState(() => locators.get(entry.key) ?? "");
   useEffect(() => { locators.set(entry.key, locator); }, [locators, entry.key, locator]);
   const [copied, setCopied] = useState(false);
