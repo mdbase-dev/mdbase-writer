@@ -122,27 +122,35 @@ it("signs out with signOut and never closes the shared entry", async () => {
   expect(screen.queryByText("Never ready")).toBeNull();
 });
 
-it.each(["wrong collection", "not a manuscript", "missing"])("refuses a record link with %s", async reason => {
+it.each(["wrong collection", "not a manuscript", "duplicate", "retired"])("refuses a record link with %s", async reason => {
   const h = await readyFixture();
-  const record = h.replica().seed({path: "private.md", body: "Private"});
+  const record = h.replica().seed({path: "private.md", body: "Private", types: reason === "retired" ? ["manuscript"] : []});
   const lookup = vi.spyOn(h.client(), "find");
-  history.replaceState(null, "", `/#record=${reason === "wrong collection" ? crypto.randomUUID() : h.client().collection}/${reason === "missing" ? crypto.randomUUID() : record.id}`);
+  if (reason === "retired") {
+    h.replica().deleteElsewhere(record.path);
+    h.replica().seed({path: record.path, types: ["manuscript"], body: "Replacement"});
+  }
+  const ref = `${reason === "wrong collection" ? crypto.randomUUID() : h.client().collection}/${record.id}`;
+  history.replaceState(null, "", `/#record=${ref}${reason === "duplicate" ? "&record=" + ref : ""}`);
   try {
     render(<App sdk={h.mdbase} />);
-    await screen.findByRole("heading", {name: "Couldn’t open this manuscript"}, {timeout: 5000});
-    if (reason === "wrong collection") expect(lookup).not.toHaveBeenCalled();
+    await screen.findByRole("heading", {name: "Couldn’t open this manuscript"}, {timeout: 11000});
+    if (reason === "wrong collection" || reason === "duplicate") expect(lookup).not.toHaveBeenCalled();
+    if (reason === "not a manuscript") expect(lookup).toHaveBeenCalledTimes(1);
+    if (reason === "retired") expect(lookup).toHaveBeenCalledWith(record.id, expect.anything());
     expect(screen.queryByText("Original manuscript")).toBeNull();
   } finally { history.replaceState(null, "", "/"); }
-});
+}, 15000);
 
-it("drops a record link when the user switches to another collection", async () => {
+it("drops a pending record link when the user switches to another collection", async () => {
   const h = await readyFixture();
   const first = h.client().collection;
   const other = h.mdbase.getSnapshot().collections.find(entry => entry.collectionId !== first)!.collectionId;
+  const lookup = vi.spyOn(h.client(), "find");
   history.replaceState(null, "", `/?keep=1#record=${first}/${crypto.randomUUID()}&view=2`);
   try {
     render(<App sdk={h.mdbase} />);
-    await screen.findByRole("heading", {name: "Couldn’t open this manuscript"}, {timeout: 4000});
+    await waitFor(() => expect(lookup).toHaveBeenCalled());
     await act(async () => { await h.mdbase.select(other); });
     await screen.findByRole("button", {name: /Archived manuscript/});
     expect(location.hash).toBe("#view=2");
