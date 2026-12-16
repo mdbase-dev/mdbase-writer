@@ -723,6 +723,21 @@ export class NativeWriterBackend implements WriterBackend {
     if (scope && seen.size !== scope.selected.size) throw mismatch("Writer's contract metadata omitted an original record.");
     return rows;
   }
+  /** A cold replica can be readable before it has received a newly linked ID.
+   * Retry only absence, on collection activity and once at the fixed deadline. */
+  async findLinkedRecord(id: string): Promise<RecordView | null> {
+    await this.readyWatch();
+    const deadline = performance.now() + 8_000;
+    for (;;) {
+      const activity = this.activity;
+      const record = await this.client.find(id, {signal: this.signal});
+      this.check();
+      const remaining = deadline - performance.now();
+      if (record || remaining <= 0) return record;
+      await this.nextChange(activity, remaining);
+      this.check();
+    }
+  }
   manuscriptBindings(): Promise<Result<readonly Binding[]>> {return this.safely(async () => this.bindingList((await this.schema()).schema, "manuscript"));}
   private bindingList(schema: CollectionSchema, domain: Domain): Binding[] {
     const found = schema.bindings(domain, true);

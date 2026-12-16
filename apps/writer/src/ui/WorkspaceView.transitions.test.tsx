@@ -520,18 +520,30 @@ it("opens Manuscript settings from a field validation error and keeps the draft"
   expect(workspace.getSnapshot().records.get(main)?.snapshot.body).toBe("Draft with invalid frontmatter.");
 });
 
-it("opens a linked manuscript by ID without publishing its path in the URL", async () => {
+it.each(["present", "arrives during sync"])("opens the exact linked manuscript without a manual retry or exposing its path (%s)", async mode => {
   const contracts = manifest.requirements.contracts.map((contract, index) => ({id: contract.id, version: contract.version, contractDigest: contract.digest, type: ["essay", "source", "comment"][index] ?? "unknown", fields: {title: "title"}}));
   const h = await createTestApp({collections: [{name: "Writing", contracts,
     records: [{path: "writing/main.md", types: ["essay"], frontmatter: {title: "Linked manuscript"}, body: "Original text"}]}]});
   const record = await h.client().get({path: "writing/main.md"});
-  history.replaceState(null, "", `/?collection=${h.client().collection}#record=${h.client().collection}/${record.id}`);
+  const id = mode === "present" ? record.id : crypto.randomUUID();
+  const lookup = vi.spyOn(h.client(), "find");
+  history.replaceState(null, "", `/?collection=${h.client().collection}#record=${h.client().collection}/${id}`);
   try {
     render(<App sdk={h.mdbase} />);
-    await screen.findByRole("heading", {name: "Linked manuscript"});
+    if (mode === "arrives during sync") {
+      await waitFor(() => expect(lookup).toHaveBeenCalledWith(id, expect.anything()));
+      expect(await lookup.mock.results[0]!.value).toBeNull();
+      expect(screen.queryByRole("heading", {name: "Couldn’t open this manuscript"})).toBeNull();
+      act(() => {
+        h.replica().deleteElsewhere(record.path);
+        h.replica().seed({id, path: record.path, types: ["essay"], frontmatter: {title: "New manuscript"}, body: "New body"});
+      });
+    }
+    await screen.findByRole("heading", {name: mode === "present" ? "Linked manuscript" : "New manuscript"});
     await waitFor(() => {
       const workspace = (window as unknown as {writer?: {workspace?: ManuscriptWorkspace}}).writer?.workspace;
-      expect(workspace?.getSnapshot().records.get(record.path)?.snapshot.record.id).toBe(record.id);
+      expect(workspace?.getSnapshot().records.get(record.path)?.snapshot.record.id).toBe(id);
+      expect(workspace?.getSnapshot().records.get(record.path)?.snapshot.body).toBe(mode === "present" ? "Original text" : "New body");
     }, {timeout: 5000});
     expect(location.search).toBe(`?collection=${h.client().collection}`);
     expect(h.controls.observedActions().some(call => call.action === "approve")).toBe(false);

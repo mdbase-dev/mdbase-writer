@@ -55,9 +55,9 @@ async function resolveManuscript(scope: WriterNativeScope, backend: NativeWriter
   if (refs.length !== 1 || parts?.length !== 2 || parts[0] !== scope.connection.id) return null;
   const id = parts[1]!;
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) return null;
-  const [record, bindings] = await Promise.all([
-    scope.connection.records.find(id, {signal: scope.signal}), backend.manuscriptBindings()
-  ]);
-  if (record?.id !== id || !bindings.ok || !bindings.value.some(binding => record.types.includes(binding.name))) return null;
+  const record = await backend.findLinkedRecord(id);
+  if (record?.id !== id) return null;
+  const bindings = await backend.manuscriptBindings();
+  if (!bindings.ok || !bindings.value.some(binding => record.types.includes(binding.name))) return null;
   return {id, path: record.path};
 }
