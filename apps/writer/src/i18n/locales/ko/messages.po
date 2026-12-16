@@ -499,6 +499,7 @@ msgid "Check the value of “{field}”."
 msgstr "“{field}” 값을 확인하세요."
 
 #: src/ui/NativeWriterView.tsx
+#: src/workspace/workspace.ts
 msgid "Check your connection and access. The record may have been deleted or may no longer be a manuscript."
 msgstr "연결과 접근 권한을 확인하세요. 레코드가 삭제되었거나 더 이상 원고가 아닐 수 있습니다."
 

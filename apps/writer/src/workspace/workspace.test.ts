@@ -90,10 +90,42 @@ async function fixture(reconnect?: Promise<void>) {
     comments: async () => ok([]), people: async () => NO_PEOPLE, createComment: async () => fail("unused"), changeComment: async () => fail("unused"),
     onExternalChange: () => () => {}, dispose() {},
   };
-  const open = () => { const workspace = new ManuscriptWorkspace(backend, "main.md"); workspaces.push(workspace); return workspace; };
+  const open = (linkedId?: string) => { const workspace = new ManuscriptWorkspace(backend, "main.md", linkedId); workspaces.push(workspace); return workspace; };
   return { backend, replica, client, open };
 }
 const ready = async (workspace: ManuscriptWorkspace) => vi.waitFor(() => expect(workspace.getSnapshot().phase).toBe("ready"));
+
+it.each(["clean", "dirty", "settings", "blocked storage"])("stops a linked session on a synced type change and retries safely (%s)", async mode => {
+  const { replica, client, open } = await fixture();
+  const { id, path } = await client.get({ path: "main.md" });
+  const workspace = open(id);
+  await ready(workspace);
+  replica.editElsewhere(path, { body: "Still a manuscript" });
+  await vi.waitFor(() => expect(workspace.getSnapshot().records.get(path)?.snapshot.body).toBe("Still a manuscript"));
+  if (mode === "blocked storage") vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("Quota exceeded"); });
+  if (mode === "dirty" || mode === "blocked storage") workspace.setBody(path, "Local words");
+  if (mode === "settings") workspace.stageFrontmatter(path, { title: "Local title" });
+
+  replica.seed({ id, path, types: ["note"], body: "Ordinary note" });
+  await vi.waitFor(() => expect(workspace.getSnapshot().phase).toBe("failed"));
+  expect(workspace.getSnapshot().problem).toContain("no longer be a manuscript");
+  expect(workspace.getSnapshot().records.has(path)).toBe(false);
+  expect(workspace.getSnapshot().recoveredDrafts.has(path)).toBe(mode !== "clean");
+  workspace.setBody(path, "Late editor callback");
+  await workspace.retrySave();
+  const note = await client.get({ path }, { include: { body: true } });
+  expect(note.body).toBe("Ordinary note");
+  expect(note.frontmatter["local_title"]).toBeUndefined();
+  if (mode !== "clean") expect(new Map(workspace.localDrafts()).get(path)).toContain(mode === "settings" ? "Local title" : "Local words");
+  await workspace.retryOpen();
+  expect(workspace.getSnapshot().phase).toBe("failed");
+  if (mode === "blocked storage") { expect(workspace.getSnapshot().draftProblem).toBeTruthy(); return; }
+  replica.seed({ id, path, types: ["custom"], body: "Restored manuscript" });
+  await workspace.retryOpen();
+  await ready(workspace);
+  expect(workspace.getSnapshot().records.get(path)?.snapshot.body).toBe("Restored manuscript");
+  expect(workspace.getSnapshot().recoveredDrafts.has(path)).toBe(mode !== "clean");
+});
 
 it("keeps both chapter versions when a remote edit arrives after offline typing", async () => {
   const events = new EventTarget();
