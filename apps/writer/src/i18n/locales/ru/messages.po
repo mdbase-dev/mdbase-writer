@@ -37,7 +37,7 @@ msgstr "· идёт поиск…"
 msgid "(passage removed)"
 msgstr "(фрагмент удалён)"
 
-#. placeholder {0}: summaries.get(m.path)?.embeds ?? m.embeds ?? 0
+#. placeholder {0}: summary.chapterCount
 #: src/ui/Home.tsx
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, one {# глава} few {# главы} many {# глав} other {# главы}}"

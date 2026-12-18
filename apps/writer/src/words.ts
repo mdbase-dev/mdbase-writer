@@ -37,8 +37,3 @@ export function recordWordCount(view: RecordView): number {
   }
   return words;
 }
-
-/** Records embedded on a line of their own (`![[chapters/one]]`). */
-export function embedCount(body: string): number {
-  return body.match(/^ {0,3}!\[\[[^\]\n]+\]\]\s*$/gm)?.length ?? 0;
-}

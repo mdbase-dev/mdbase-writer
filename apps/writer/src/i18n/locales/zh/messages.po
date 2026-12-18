@@ -37,7 +37,7 @@ msgstr "· 正在搜索…"
 msgid "(passage removed)"
 msgstr "（文本片段已删除）"
 
-#. placeholder {0}: summaries.get(m.path)?.embeds ?? m.embeds ?? 0
+#. placeholder {0}: summary.chapterCount
 #: src/ui/Home.tsx
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, other {# 章}}"

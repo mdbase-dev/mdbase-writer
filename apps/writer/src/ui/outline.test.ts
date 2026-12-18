@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { embedCount, wordCount } from "../words.js";
+import { wordCount } from "../words.js";
 import { headingAt, headings, sectionWords, withoutTitle } from "./outline.js";
 
 describe("wordCount", () => {
@@ -15,12 +15,6 @@ describe("wordCount", () => {
   });
   it("keeps contractions and hyphenated words whole", () => {
     expect(wordCount("Bartleby’s well-known formula")).toBe(3);
-  });
-});
-
-describe("embedCount", () => {
-  it("counts embeds on lines of their own", () => {
-    expect(embedCount("# Book\n\n![[chapters/one]]\n![[chapters/two]]\n\nSee ![[inline]] here.")).toBe(2);
   });
 });
 
