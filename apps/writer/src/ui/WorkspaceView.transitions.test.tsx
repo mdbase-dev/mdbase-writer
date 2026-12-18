@@ -126,6 +126,34 @@ function press(button: HTMLElement) {
   fireEvent.click(button);
 }
 
+it.each([
+  { label: "without a Reader quotation", withQuotation: false },
+  { label: "with a Reader quotation", withQuotation: true },
+])("shows seven words on Home and in the toolbar $label", async ({ withQuotation }) => {
+  vi.stubGlobal("IntersectionObserver", class extends IntersectionObserver {
+    constructor(private readonly callback: IntersectionObserverCallback) { super(callback); }
+    override observe(target: Element) {
+      if (target.matches(".manuscript-row")) this.callback([{ target, isIntersecting: true } as IntersectionObserverEntry], this);
+    }
+  });
+  const title = "Harbor manuscript";
+  const app = await createDemoApp({ name: "Writing", records: [
+    demoRecord(main, { type: "writer-manuscript", title }, "Opening words\n\n![[chapters/opening]]\n" + (withQuotation ? "\n![[annotations/tides]]\n" : "")),
+    demoRecord(chapter, {}, "Five words in this chapter.\n"),
+    demoRecord("source.md", { type: "reader-source", csl: { id: "reference", type: "book", title: "Reference book" } }, ""),
+    demoRecord("annotations/tides.md", { type: "reader-annotation", source: "[[source]]" }, "> Amber tides\n"),
+  ] });
+  const collection = new DemoWriterBackend(app, "workspace-word-count");
+  backend = collection;
+  const view = render(<TestWriter collection={collection} />);
+
+  const row = await screen.findByRole("button", { name: /^Harbor manuscript/ });
+  const homeMeta = (await within(row).findByText(/^1 chapter · \d+ words$/)).textContent;
+  press(row);
+  await waitFor(() => expect(view.container.querySelector(".bar-words")?.textContent).toBe("7 words"));
+  expect(homeMeta).toBe("1 chapter · 7 words");
+});
+
 function seededOrder<T>(seed: number, items: readonly T[]): T[] {
   const remaining = [...items];
   const order: T[] = [];

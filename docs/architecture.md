@@ -170,8 +170,9 @@ canvas preview  ◀──── artifact ────────  raw-block iso
 - **Home** lists manuscript metadata before reading bodies. Visible manuscripts
   get bounded background counts. Home counts each standalone embed in the main
   manuscript that resolves to a chapter record. The same link answers drive the
-  recursive word count, which reads each embedded record at most once per manuscript.
-  The collection index identifies quotations without extra record reads. The backend's
+  recursive word count, which reads each embedded chapter at most once per manuscript.
+  Home follows the workspace in skipping Reader quotations, using the collection
+  index to identify them before reading bodies. The backend's
   lazy collection-scoped cache shares discovery and body reads across Home/workspace/navigation/focus,
   evicts failures and invalidates changed entries. Background index/source errors do not replace
   manuscript-list errors; a separate retry reconciles background data. Watch updates
