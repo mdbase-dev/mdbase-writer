@@ -219,7 +219,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
       const summary = bodySummary(body.value);
       const paths = await chapterRecords(m.path, summary.chapters);
       const chapterCount = paths.filter((path) => path && !quotations.has(path)).length;
-      const words = summary.words + await chapterWords(read, chapterRecords, paths, new Set([m.path]));
+      const words = summary.words + await chapterWords(read, chapterRecords, paths, quotations, new Set([m.path]));
       if (live) setSummaries((known) => new Map(known).set(m.path, { ...summary, chapterCount, words }));
     }).catch(() => { /* Counts are optional; failed body reads never hide a title. */ });
     return () => { live = false; };
@@ -722,18 +722,24 @@ const draftContext = (d: { path: string; manuscript?: { path: string; title: str
 const wordsLabel = (words: number | undefined) => words === undefined ? null : countLabel(words, "word");
 
 /**
- * Words in the records a body embeds on lines of their own, and in the
- * records those embed; `seen` keeps a record that embeds itself from counting twice.
+ * Words in the manuscript's chapter records, including nested chapters.
+ * Reader quotations leave the traversal at the same boundary as in the workspace.
  */
-async function chapterWords(read: (path: string) => Promise<Result<string>>, records: ChapterRecords, paths: readonly (string | null)[], seen: Set<string>): Promise<number> {
+async function chapterWords(
+  read: (path: string) => Promise<Result<string>>,
+  records: ChapterRecords,
+  paths: readonly (string | null)[],
+  quotations: ReadonlySet<string>,
+  seen: Set<string>,
+): Promise<number> {
   let total = 0;
   for (const path of paths) {
-    if (!path || seen.has(path)) continue;
+    if (!path || seen.has(path) || quotations.has(path)) continue;
     seen.add(path);
     const body = await read(path);
     if (!body.ok) continue;
     const nested = await records(path, chapterEmbeds(body.value).map((embed) => embed.target));
-    total += wordCount(body.value) + await chapterWords(read, records, nested, seen);
+    total += wordCount(body.value) + await chapterWords(read, records, nested, quotations, seen);
   }
   return total;
 }

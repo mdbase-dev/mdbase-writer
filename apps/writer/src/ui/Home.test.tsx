@@ -73,11 +73,12 @@ it.each([
   { name: "a chapter beside an image", embeds: ["chapter", "plot.png"], chapters: 1, words: 7 },
   { name: "a chapter beside a resolved file and an invalid link", embeds: ["chapter", "figures/plot.png", "../missing"], chapters: 1, words: 7 },
   { name: "two occurrences of one chapter", embeds: ["chapter", "chapter"], chapters: 2, words: 7 },
-  { name: "a chapter beside a quotation", embeds: ["chapter", "quote"], chapters: 1, words: 9 },
+  { name: "a chapter beside a quotation", embeds: ["chapter", "quote"], chapters: 1, words: 7 },
+  { name: "a quotation inside a nested chapter", embeds: ["chapter"], nestedQuotation: true, chapters: 1, words: 7 },
   { name: "a resolved chapter with an unreadable body", embeds: ["unreadable"], chapters: 1, words: 2 },
   { name: "an unsuccessful link lookup", embeds: ["chapter"], lookupFailure: "result", chapters: 0, words: 2 },
   { name: "a rejected link lookup", embeds: ["chapter"], lookupFailure: "rejection", chapters: 0, words: 2 },
-])("counts resolved chapter occurrences on Home for $name", async ({ embeds, chapters, words, lookupFailure }) => {
+])("counts resolved chapter occurrences on Home for $name", async ({ embeds, chapters, words, lookupFailure, nestedQuotation }) => {
   vi.stubGlobal("IntersectionObserver", class extends IntersectionObserver {
     constructor(private readonly callback: IntersectionObserverCallback) { super(callback); }
     override observe(target: Element) {
@@ -88,7 +89,7 @@ it.each([
   const bodies = new Map([
     [manuscript.path, ["Opening words", ...embeds.map(target => `![[${target}]]`)].join("\n\n")],
     ["chapter.md", "Three chapter words\n\n![[nested]]"],
-    ["nested.md", "Nested words\n\n![[chapter]]"],
+    ["nested.md", "Nested words\n\n![[chapter]]" + (nestedQuotation ? "\n\n![[quote]]" : "")],
     ["quote.md", "> Quoted words"],
   ]);
   const index = {recordPaths: [...bodies.keys(), "unreadable.md"], filePaths: ["figures/plot.png"], notePaths: [], quotationPaths: ["quote.md"]};
@@ -109,12 +110,12 @@ it.each([
   );
   const expectedReads = [manuscript.path];
   if (!lookupFailure && embeds.includes("chapter")) expectedReads.push("chapter.md", "nested.md");
-  if (embeds.includes("quote")) expectedReads.push("quote.md");
   if (embeds.includes("unreadable")) expectedReads.push("unreadable.md");
   expect(readBody.mock.calls.flat()).toEqual(expectedReads);
   expect(resolveLinks.mock.calls).toEqual([
     [manuscript.path, [...new Set(embeds)].map(target => `[[${target}]]`)],
     ...(!lookupFailure && embeds.includes("chapter") ? [["chapter.md", ["[[nested]]"]]] : []),
+    ...(nestedQuotation ? [["nested.md", ["[[quote]]"]]] : []),
   ]);
 });
 
