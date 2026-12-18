@@ -7,7 +7,7 @@ import type { LinkTarget } from "@mdbase-writer/core/links";
 import type { CommentChange, CommentRecord } from "@mdbase-dev/ui/comments";
 
 import { chapterEmbeds } from "../workspace/chapters.js";
-import { embedCount, wordCount } from "../words.js";
+import { wordCount } from "../words.js";
 import type { NewComment, People } from "./comments.js";
 
 export { sourceAnnotation, type SourceAnnotation } from "@mdbase-writer/core/annotations";
@@ -32,15 +32,13 @@ export interface ManuscriptSummary {
   readonly modified?: string;
   /** Words in the manuscript record itself (embedded records are not counted). */
   readonly words?: number;
-  /** Records embedded on a line of their own (chapters). */
-  readonly embeds?: number;
-  /** Those embeds' targets as written, for counting a book's words. */
+  /** Standalone embed targets as written, before link resolution. */
   readonly chapters?: readonly string[];
 }
 
-/** What the manuscript list shows of a record's body. */
-export function bodySummary(body: string | undefined): Pick<ManuscriptSummary, "words" | "embeds" | "chapters"> {
-  return body === undefined ? {} : { words: wordCount(body), embeds: embedCount(body), chapters: chapterEmbeds(body).map((e) => e.target) };
+/** The body data needed to populate the manuscript list. */
+export function bodySummary(body: string): { words: number; chapters: string[] } {
+  return { words: wordCount(body), chapters: chapterEmbeds(body).map((e) => e.target) };
 }
 
 /** A Reader source that can be cited. */
@@ -65,6 +63,8 @@ export interface CollectionIndex {
   readonly notePaths: readonly string[];
   /** Records with no type at all: shown as notes with a calm "No type" label. */
   readonly untypedPaths?: readonly string[];
+  /** Reader annotations that stand alone as quotations when embedded. */
+  readonly quotationPaths?: readonly string[];
   /** Writer's types that can't be used because their definition has an error. */
   readonly unavailableTypes?: readonly UnavailableType[];
 }

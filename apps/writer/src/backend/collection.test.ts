@@ -20,6 +20,7 @@ function answer(store: CollectionStore) {
 const sorted = <T>(map: ReadonlyMap<string, T>) => [...map].sort(([a], [b]) => a.localeCompare(b));
 function snapshot(store: CollectionStore) {
   return { records: [...store.index.recordPaths].sort(), notes: [...store.index.notePaths].sort(), files: [...store.index.filePaths].sort(),
+    quotations: [...store.index.quotationPaths ?? []].sort(),
     library: store.library, manuscripts: store.manuscripts,
     annotations: sorted(store.annotations), comments: sorted(store.comments), people: sorted(store.people) };
 }
@@ -35,6 +36,7 @@ describe("collection semantics", () => {
       row("mixed.md", ["paper", "book"], { manuscript: { title: "Mixed" }, source: { csl: { id: "mixed" } } }),
     ]);
     expect(store.index.notePaths).toEqual(["main.md", "note.md"]);
+    expect(store.index.quotationPaths).toEqual(["annotations/a.md"]);
     expect(store.library.map((e) => e.key)).toEqual(["mixed", "a"]);
     expect(store.manuscripts.find((m) => m.path === "main.md")).toMatchObject({ title: "Mapped", template: "book", style: "apa" });
     // Until the collection answers where the source links lead, no highlight belongs to a source.

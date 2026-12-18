@@ -12,7 +12,7 @@ import { signalMdbaseMark } from "@mdbase-dev/ui/mark-activity";
 import { Select } from "@mdbase-dev/ui/select";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { bodySummary, fail, type ManuscriptSummary, type ReadProblem, type Result, type UnavailableType, type WriterBackend } from "../backend/types.js";
+import { bodySummary, fail, type CollectionIndex, type ManuscriptSummary, type ReadProblem, type Result, type UnavailableType, type WriterBackend } from "../backend/types.js";
 import { indexProblem } from "../backend/index-problem.js";
 import { TechnicalDetails } from "./TechnicalDetails.js";
 import { limitConcurrency, mapConcurrent, UserFacingError } from "../async.js";
@@ -48,6 +48,7 @@ const SKELETON_ROWS = [[46, 28], [62, 34], [38, 24], [54, 30], [42, 26], [58, 32
 const styleOptions = () => STYLES.map((s) => ({ value: s.id, label: styleName(s.id) }));
 
 interface HomeProps { backend: WriterBackend; onOpen(path: string): void; collectionPicker?: ReactNode; returnPath?: string | null; opening?: boolean; initialCreate?: boolean }
+interface HomeSummary extends ReturnType<typeof bodySummary> { chapterCount: number }
 
 export function Home({accessActions, ...props}: HomeProps & {accessActions?: ReactNode}) {
   const [refusal, setRefusal] = useState<ReadProblem | null>(null);
@@ -69,12 +70,12 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
   const [problem, setProblem] = useState<ReadProblem | null>(null);
   const [backgroundProblem, setBackgroundProblem] = useState<ReadProblem | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
-  const [recordPaths, setRecordPaths] = useState<readonly string[] | null>(null);
+  const [collectionIndex, setCollectionIndex] = useState<CollectionIndex | null>(null);
   const [collectionIsEmpty, setCollectionIsEmpty] = useState(false);
   const [untyped, setUntyped] = useState<readonly string[]>([]);
   const [unavailable, setUnavailable] = useState<readonly UnavailableType[]>([]);
   const [allUntyped, setAllUntyped] = useState(false);
-  const [summaries, setSummaries] = useState<ReadonlyMap<string, Pick<ManuscriptSummary, "words" | "embeds" | "chapters">>>(new Map());
+  const [summaries, setSummaries] = useState<ReadonlyMap<string, HomeSummary>>(new Map());
   const [visiblePaths, setVisiblePaths] = useState<ReadonlySet<string>>(new Set());
   const [reload, setReload] = useState(0);
   const bodyCache = useRef(new Map<string, Promise<Result<string>>>());
@@ -164,7 +165,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
       setNotes([...r.value.notePaths].sort());
       setUntyped([...r.value.untypedPaths ?? []].sort());
       setUnavailable(r.value.unavailableTypes ?? []);
-      setRecordPaths(r.value.recordPaths);
+      setCollectionIndex(r.value);
       setCollectionIsEmpty(r.value.recordPaths.length === 0 && r.value.filePaths.length === 0);
     }).catch((error: unknown) => { if (live) indexFailure(indexProblem(error)); });
     return () => {
@@ -193,16 +194,17 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
 
   // The records embeds lead to, as the collection answers (per folder: answers depend only on it).
   const chapterRecords = useMemo(() => {
-    void recordPaths; // A new index starts a new generation of answers.
+    void collectionIndex; // A new index starts a new generation of answers.
     return chapterResolver(backend);
-  }, [backend, recordPaths]);
+  }, [backend, collectionIndex]);
+  const quotations = useMemo(() => new Set(collectionIndex?.quotationPaths), [collectionIndex]);
   const byPath = useMemo(() => new Map((manuscripts ?? []).map((m) => [m.path, m])), [manuscripts]);
   const continuing = useMemo(() => recent.map((r) => byPath.get(r.path)).find((m): m is ManuscriptSummary => Boolean(m)), [recent, byPath]);
   const countPaths = useMemo(() => continuing ? new Set([...visiblePaths, continuing.path]) : visiblePaths, [visiblePaths, continuing]);
 
   // Bodies are only read for visible rows, at most four concurrent manuscript traversals.
   useEffect(() => {
-    if (opening || !manuscripts || !recordPaths) return;
+    if (opening || !manuscripts || !collectionIndex) return;
     let live = true;
     const read = (path: string) => {
       if (!live) return Promise.resolve(fail<string>("Counting cancelled."));
@@ -215,16 +217,18 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
       const body = await read(m.path);
       if (!body.ok || !live) return;
       const summary = bodySummary(body.value);
-      const words = (summary.words ?? 0) + await chapterWords(read, chapterRecords, m.path, summary.chapters ?? [], new Set([m.path]));
-      if (live) setSummaries((known) => new Map(known).set(m.path, { ...summary, words }));
+      const paths = await chapterRecords(m.path, summary.chapters);
+      const chapterCount = paths.filter((path) => path && !quotations.has(path)).length;
+      const words = summary.words + await chapterWords(read, chapterRecords, paths, new Set([m.path]));
+      if (live) setSummaries((known) => new Map(known).set(m.path, { ...summary, chapterCount, words }));
     }).catch(() => { /* Counts are optional; failed body reads never hide a title. */ });
     return () => { live = false; };
-  }, [backend, opening, manuscripts, recordPaths, chapterRecords, countPaths, limitReads, remembered.revision]);
+  }, [backend, opening, manuscripts, collectionIndex, chapterRecords, quotations, countPaths, limitReads, remembered.revision]);
 
   // A chapter's draft belongs to the manuscript that embeds it: which records each manuscript embeds.
   const [embedded, setEmbedded] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
   useEffect(() => {
-    if (!drafts.length || !manuscripts || !recordPaths) return;
+    if (!drafts.length || !manuscripts || !collectionIndex) return;
     let live = true;
     void mapConcurrent(manuscripts, 4, async (m) => {
       const targets = summaries.get(m.path)?.chapters ?? m.chapters ?? [];
@@ -233,7 +237,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
     }).then((pairs) => { if (live) setEmbedded(new Map(pairs)); })
       .catch(() => { /* A draft whose manuscript is unknown is still listed. */ });
     return () => { live = false; };
-  }, [drafts.length, manuscripts, recordPaths, summaries, chapterRecords]);
+  }, [drafts.length, manuscripts, collectionIndex, summaries, chapterRecords]);
 
   const candidates = useMemo(() => {
     const manuscriptPaths = new Set(manuscripts?.map((m) => m.path));
@@ -318,7 +322,7 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
           </div>
           {manuscripts && manuscripts.length > 0 && newButton}
         </header>
-        {!loadingManuscripts && manuscripts !== null && !backgroundProblem && (sources === null || recordPaths === null) && <p className="muted small" role="status"><Trans>Loading collection data…</Trans></p>}
+        {!loadingManuscripts && manuscripts !== null && !backgroundProblem && (sources === null || collectionIndex === null) && <p className="muted small" role="status"><Trans>Loading collection data…</Trans></p>}
         {backgroundProblem && <div className="muted" role="alert">{backgroundProblem.message} <button type="button" onClick={() => {
           void (backend.reconcile?.() ?? Promise.resolve()).catch(() => {}).then(() => { setBackgroundProblem(null); setReload((v) => v + 1); });
         }}><Trans>Retry background data</Trans></button>{backgroundProblem.details && <TechnicalDetails details={backgroundProblem.details} />}</div>}
@@ -406,25 +410,28 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
               onOpen={() => onOpen(continuing.path)}
               onDelete={() => setDeleteTarget({ path: continuing.path, title: continuing.title })}
             /></li>}
-            {listed.slice(0, limit).map((m) => (
-              <li key={m.path} className="manuscript-item">
-                <button type="button" className="manuscript-row" data-path={m.path} onClick={() => onOpen(m.path)} title={m.path}>
-                  <span className="manuscript-title">{m.title}</span>
-                  <span className="manuscript-meta">
-                    {[
-                      m.template ? templateName(m.template) : null,
-                      m.style ? styleName(m.style) : null,
-                      (summaries.get(m.path)?.embeds ?? m.embeds) ? icuPlural(summaries.get(m.path)?.embeds ?? m.embeds ?? 0, { one: "# chapter", other: "# chapters" }) : null,
-                      wordsLabel(summaries.get(m.path)?.words ?? m.words),
-                      m.modified ? t`edited ${relativeTime(m.modified)}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </button>
-                <DocumentRowMenu onDelete={() => setDeleteTarget({ path: m.path, title: m.title })} />
-              </li>
-            ))}
+            {listed.slice(0, limit).map((m) => {
+              const summary = summaries.get(m.path);
+              return (
+                <li key={m.path} className="manuscript-item">
+                  <button type="button" className="manuscript-row" data-path={m.path} onClick={() => onOpen(m.path)} title={m.path}>
+                    <span className="manuscript-title">{m.title}</span>
+                    <span className="manuscript-meta">
+                      {[
+                        m.template ? templateName(m.template) : null,
+                        m.style ? styleName(m.style) : null,
+                        summary?.chapterCount ? icuPlural(summary.chapterCount, { one: "# chapter", other: "# chapters" }) : null,
+                        wordsLabel(summary?.words ?? m.words),
+                        m.modified ? t`edited ${relativeTime(m.modified)}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </button>
+                  <DocumentRowMenu onDelete={() => setDeleteTarget({ path: m.path, title: m.title })} />
+                </li>
+              );
+            })}
           </ul>
         )}
         {listed.length > limit && <button type="button" className="sidebar-more" onClick={() => setLimit((n) => n + 50)}><Trans>Show 50 more manuscripts · {shown.length}</Trans></button>}
@@ -466,7 +473,11 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
           setManuscripts((prev) => prev ? prev.filter((m) => m.path !== path) : prev);
           setNotes((prev) => prev.filter((p) => p !== path));
           setUntyped((prev) => prev.filter((p) => p !== path));
-          setRecordPaths((prev) => prev ? prev.filter((p) => p !== path) : prev);
+          setCollectionIndex((prev) => prev && {
+            ...prev,
+            recordPaths: prev.recordPaths.filter((p) => p !== path),
+            quotationPaths: (prev.quotationPaths ?? []).filter((p) => p !== path),
+          });
           setSummaries((prev) => {
             if (!prev.has(path)) return prev;
             const next = new Map(prev);
@@ -714,16 +725,15 @@ const wordsLabel = (words: number | undefined) => words === undefined ? null : c
  * Words in the records a body embeds on lines of their own, and in the
  * records those embed; `seen` keeps a record that embeds itself from counting twice.
  */
-async function chapterWords(read: (path: string) => Promise<Result<string>>, records: ChapterRecords, from: string, targets: readonly string[], seen: Set<string>): Promise<number> {
+async function chapterWords(read: (path: string) => Promise<Result<string>>, records: ChapterRecords, paths: readonly (string | null)[], seen: Set<string>): Promise<number> {
   let total = 0;
-  const paths = await records(from, targets);
   for (const path of paths) {
     if (!path || seen.has(path)) continue;
     seen.add(path);
     const body = await read(path);
     if (!body.ok) continue;
-    const nested = chapterEmbeds(body.value).map((embed) => embed.target);
-    total += wordCount(body.value) + await chapterWords(read, records, path, nested, seen);
+    const nested = await records(path, chapterEmbeds(body.value).map((embed) => embed.target));
+    total += wordCount(body.value) + await chapterWords(read, records, nested, seen);
   }
   return total;
 }
@@ -743,7 +753,7 @@ function chapterResolver(backend: WriterBackend): ChapterRecords {
       asked.forEach((target, i) => known.set(key(target), answers.then((r) => {
         const answer = r.ok ? r.value[i] : null;
         return answer?.kind === "record" ? answer.path : null;
-      })));
+      }, () => null)));
     }
     return Promise.all(targets.map((target) => known.get(key(target))!));
   };

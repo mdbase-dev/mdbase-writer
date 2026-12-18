@@ -22,7 +22,7 @@ beforeAll(() => {
   }
   globalThis.IntersectionObserver ??= Observer;
 });
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
 it("offers Continue only for a manuscript in real open history, not missing modification times", async () => {
   const manuscripts = [{ path: "a.md", title: "Never opened" }, { path: "z.md", title: "Actually opened" }];
@@ -67,6 +67,56 @@ function backend(index: CollectionIndex, manuscripts: Result<ManuscriptSummary[]
     readBody: async () => ok(""), onExternalChange: () => () => {}, dispose: () => {},
   };
 }
+
+it.each([
+  { name: "a chapter alone", embeds: ["chapter"], chapters: 1, words: 7 },
+  { name: "a chapter beside an image", embeds: ["chapter", "plot.png"], chapters: 1, words: 7 },
+  { name: "a chapter beside a resolved file and an invalid link", embeds: ["chapter", "figures/plot.png", "../missing"], chapters: 1, words: 7 },
+  { name: "two occurrences of one chapter", embeds: ["chapter", "chapter"], chapters: 2, words: 7 },
+  { name: "a chapter beside a quotation", embeds: ["chapter", "quote"], chapters: 1, words: 9 },
+  { name: "a resolved chapter with an unreadable body", embeds: ["unreadable"], chapters: 1, words: 2 },
+  { name: "an unsuccessful link lookup", embeds: ["chapter"], lookupFailure: "result", chapters: 0, words: 2 },
+  { name: "a rejected link lookup", embeds: ["chapter"], lookupFailure: "rejection", chapters: 0, words: 2 },
+])("counts resolved chapter occurrences on Home for $name", async ({ embeds, chapters, words, lookupFailure }) => {
+  vi.stubGlobal("IntersectionObserver", class extends IntersectionObserver {
+    constructor(private readonly callback: IntersectionObserverCallback) { super(callback); }
+    override observe(target: Element) {
+      this.callback([{target, isIntersecting: true} as IntersectionObserverEntry], this);
+    }
+  });
+  const manuscript = {path: "book.md", title: "Collected essays"};
+  const bodies = new Map([
+    [manuscript.path, ["Opening words", ...embeds.map(target => `![[${target}]]`)].join("\n\n")],
+    ["chapter.md", "Three chapter words\n\n![[nested]]"],
+    ["nested.md", "Nested words\n\n![[chapter]]"],
+    ["quote.md", "> Quoted words"],
+  ]);
+  const index = {recordPaths: [...bodies.keys(), "unreadable.md"], filePaths: ["figures/plot.png"], notePaths: [], quotationPaths: ["quote.md"]};
+  const fixture = backend(index, ok([manuscript]));
+  const resolveLinks = vi.spyOn(fixture, "resolveLinks");
+  if (lookupFailure === "result") resolveLinks.mockResolvedValue(fail("Link lookup failed."));
+  if (lookupFailure === "rejection") resolveLinks.mockRejectedValue(new Error("Link lookup failed."));
+  const readBody = vi.spyOn(fixture, "readBody").mockImplementation(async (path) => {
+    const body = bodies.get(path);
+    return body === undefined ? fail("Body unavailable.") : ok(body);
+  });
+  render(<Home backend={fixture} onOpen={vi.fn()} />);
+
+  const row = await screen.findByRole("button", {name: /Collected essays/});
+  await waitFor(() => expect(row.textContent).toContain(`${words} words`));
+  expect(row.querySelector(".manuscript-meta")?.textContent).toBe(
+    chapters ? `${chapters} ${chapters === 1 ? "chapter" : "chapters"} · ${words} words` : `${words} words`,
+  );
+  const expectedReads = [manuscript.path];
+  if (!lookupFailure && embeds.includes("chapter")) expectedReads.push("chapter.md", "nested.md");
+  if (embeds.includes("quote")) expectedReads.push("quote.md");
+  if (embeds.includes("unreadable")) expectedReads.push("unreadable.md");
+  expect(readBody.mock.calls.flat()).toEqual(expectedReads);
+  expect(resolveLinks.mock.calls).toEqual([
+    [manuscript.path, [...new Set(embeds)].map(target => `[[${target}]]`)],
+    ...(!lookupFailure && embeds.includes("chapter") ? [["chapter.md", ["[[nested]]"]]] : []),
+  ]);
+});
 
 it("explains when file access is cancelled before choosing a Quarto project", async () => {
   const fixture = backend({recordPaths: [], filePaths: [], notePaths: []});

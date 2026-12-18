@@ -1,6 +1,6 @@
 // Collection semantics, independent of queries, watches and record sessions.
 import type { JsonObject } from "@mdbase-dev/sdk";
-import { annotationLocator, annotationSourceLink } from "@mdbase-writer/core/annotations";
+import { ANNOTATION_TYPE, annotationLocator, annotationSourceLink } from "@mdbase-writer/core/annotations";
 import { commentFromRecord, personKey, type CommentRecord } from "@mdbase-dev/ui/comments";
 import { fieldLinkOccurrence, type LinkTarget } from "@mdbase-writer/core/links";
 import { fail, libraryEntry, ok, type CollectionDelta, type CollectionIndex, type LibraryEntry, type ManuscriptSummary, type UnavailableType } from "./types.js";
@@ -92,6 +92,7 @@ export interface FieldLink {
 interface Classified {
   note: boolean;
   untyped: boolean;
+  quotation: boolean;
   source?: LibraryEntry;
   manuscript?: ManuscriptSummary;
   annotation?: AnnotationMetadata;
@@ -188,13 +189,14 @@ export class CollectionStore {
 
   get index(): CollectionIndex {
     if (this.indexValue) return this.indexValue;
-    const recordPaths: string[] = [], notePaths: string[] = [], untypedPaths: string[] = [];
+    const recordPaths: string[] = [], notePaths: string[] = [], untypedPaths: string[] = [], quotationPaths: string[] = [];
     for (const [path, record] of this.records) {
       recordPaths.push(path);
       if (record.note) notePaths.push(path);
       if (record.untyped) untypedPaths.push(path);
+      if (record.quotation) quotationPaths.push(path);
     }
-    return this.indexValue = { recordPaths, notePaths, untypedPaths, unavailableTypes: this.schema.unavailableTypes, filePaths: [...this.binaries] };
+    return this.indexValue = { recordPaths, notePaths, untypedPaths, quotationPaths, unavailableTypes: this.schema.unavailableTypes, filePaths: [...this.binaries] };
   }
   get library(): LibraryEntry[] { return this.libraryValue ??= [...this.sources.values()].sort((a, b) => a.path.localeCompare(b.path)); }
   get manuscripts(): ManuscriptSummary[] { return this.manuscriptValue ??= [...this.papers.values()].sort((a, b) => a.title.localeCompare(b.title) || a.path.localeCompare(b.path)); }
@@ -231,7 +233,11 @@ export class CollectionStore {
 
   private classify(row: CollectionRow, previous: Classified | undefined): Classified {
     // A record of an unusable Writer type is not someone's free writing.
-    const next: Classified = { note: /\.md$/i.test(row.path) && !row.types.some((type) => this.schema.isUnavailableType(type)), untyped: row.types.length === 0 };
+    const next: Classified = {
+      note: /\.md$/i.test(row.path) && !row.types.some((type) => this.schema.isUnavailableType(type)),
+      untyped: row.types.length === 0,
+      quotation: row.types.includes(ANNOTATION_TYPE),
+    };
     for (const [domain, binding] of this.schema.roles(row.types)) {
       if (!domains[domain].note) next.note = false;
       if (!binding.active) continue;
@@ -257,6 +263,7 @@ export class CollectionStore {
           break;
         }
         case "annotation": {
+          next.quotation = true;
           const target = fields["source"];
           const locator = annotationLocator(fields);
           next.annotation = { path: row.path, type: binding.name, fields: binding.fields, source: typeof target === "string" ? annotationSourceLink(target) ?? "" : "", ...(locator ? { locator } : {}) };
@@ -308,7 +315,7 @@ export class CollectionStore {
     for (const [path, row] of changes) {
       const old = this.records.get(path);
       const next = row && this.classify(row, old);
-      index ||= !!old !== !!next || old?.note !== next?.note || old?.untyped !== next?.untyped;
+      index ||= !!old !== !!next || old?.note !== next?.note || old?.untyped !== next?.untyped || old?.quotation !== next?.quotation;
       if (old?.source || next?.source) library ||= !equal(old?.source, next?.source);
       if (old?.manuscript || next?.manuscript) manuscripts ||= !equal(old?.manuscript, next?.manuscript);
       membership ||= !!old?.source !== !!next?.source;

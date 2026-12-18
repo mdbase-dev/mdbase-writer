@@ -37,7 +37,7 @@ msgstr "· 검색 중…"
 msgid "(passage removed)"
 msgstr "(본문 구간 삭제됨)"
 
-#. placeholder {0}: summaries.get(m.path)?.embeds ?? m.embeds ?? 0
+#. placeholder {0}: summary.chapterCount
 #: src/ui/Home.tsx
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, other {#장}}"
