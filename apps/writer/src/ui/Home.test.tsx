@@ -51,6 +51,17 @@ it("keeps title validation in the description rather than the accessible name", 
   expect(document.activeElement).toBe(title);
 });
 
+it("keeps the Reader link for adding sources and points BibTeX users to Manuscript settings", async () => {
+  render(<Home backend={backend({ recordPaths: [], filePaths: [], notePaths: [] })} onOpen={vi.fn()} />);
+
+  const reader = await screen.findByRole("link", { name: "Open mdbase Reader" });
+  expect(reader.getAttribute("href")).toBe("https://lab.mdbase-reader.pages.dev/");
+  expect(reader.getAttribute("target")).toBe("_blank");
+  const guidance = reader.closest("li")?.textContent;
+  expect(guidance).toContain("Open mdbase Reader to import a PDF or look up a source by DOI.");
+  expect(guidance).toContain("To cite from a BibTeX file in this collection, add its path under Bibliography files in Manuscript settings.");
+});
+
 const message = 'Writer can\'t use the "native-comment" type because its definition has an error. Comments that use it are unavailable until the type is fixed; everything else still works.';
 function backend(index: CollectionIndex, manuscripts: Result<ManuscriptSummary[]> = ok([])): WriterBackend {
   // Explicit UI metadata stand-in, never native operation/authority evidence.

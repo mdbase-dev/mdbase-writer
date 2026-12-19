@@ -1620,8 +1620,8 @@ msgstr "Sin tipo · {path}"
 
 #. placeholder {0}: readerSourceHref() ? <a href={readerSourceHref()} target="_blank" rel="noopener"><Trans>Open mdbase Reader</Trans></a> : t`Open mdbase Reader`
 #: src/ui/Home.tsx
-msgid "None yet. {0} to import a PDF, a DOI or a BibTeX file; each source gets a citekey."
-msgstr "Todavía no hay ninguna. {0} para importar un PDF, un DOI o un archivo BibTeX; cada fuente recibe una clave de cita."
+msgid "None yet. {0} to import a PDF or look up a source by DOI. To cite from a BibTeX file in this collection, add its path under Bibliography files in Manuscript settings."
+msgstr "Todavía no hay fuentes. {0} para importar un PDF o buscar una fuente por DOI. Para citar a partir de un archivo BibTeX de esta colección, añade su ruta en «Archivos de bibliografía», en los ajustes del manuscrito."
 
 #: src/ui/SourcesPanel.tsx
 msgid "Not cited yet"
