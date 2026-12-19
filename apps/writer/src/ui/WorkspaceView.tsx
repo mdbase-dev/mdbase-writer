@@ -1238,7 +1238,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
               ? <SaveNotice tone={writeTone} label={saveLabel} />
               : <span className={`mdbase-save-notice is-${saveNotice.tone}`} aria-live="polite">{saveLabel}</span>}
             {(connection === "sync_delayed" || connection === "outcome_unknown") && <button type="button" className="sync-status link small" onClick={downloadDrafts}><Trans>Download local drafts</Trans></button>}
-            <span className="bar-words" title={icuPlural(order.length, { one: "In # chapter; citations, code and math are not counted", other: "In # chapters; citations, code and math are not counted" })}>
+            <span className="bar-words" title={translate`In the whole manuscript; citations, code and math are not counted`}>
               {incomplete ? "…" : countLabel(stats.words, "word")}
             </span>
           </div>

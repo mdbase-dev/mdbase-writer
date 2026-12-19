@@ -57,11 +57,6 @@ msgstr "{0, plural, other {このセクションの単語数：#語}}"
 msgid "{0, plural, one {Exported {name} with # problem: {firstProblem}} other {Exported {name} with # problems: {firstProblem}}}"
 msgstr "{0, plural, other {{name}をエクスポートしました（問題#件: {firstProblem}）}}"
 
-#. placeholder {0}: order.length
-#: src/ui/WorkspaceView.tsx
-msgid "{0, plural, one {In # chapter; citations, code and math are not counted} other {In # chapters; citations, code and math are not counted}}"
-msgstr "{0, plural, other {全 # 章。引用、コード、数式は含みません}}"
-
 #. placeholder {0}: snap.recoveredDrafts.size
 #: src/ui/WorkspaceView.tsx
 msgid "{0, plural, one {Review # recovered local draft. Editing is paused in that chapter until you restore the local draft or use the collection version.} other {Review # recovered local drafts. Editing is paused in those chapters until you restore the local drafts or use the collection versions.}}"
@@ -1223,6 +1218,7 @@ msgid "In the style of a LaTeX preprint on arXiv"
 msgstr "arXiv の LaTeX プレプリント風"
 
 #: src/ui/OutlinePanel.tsx
+#: src/ui/WorkspaceView.tsx
 msgid "In the whole manuscript; citations, code and math are not counted"
 msgstr "原稿全体（引用、コード、数式は含みません）"
 

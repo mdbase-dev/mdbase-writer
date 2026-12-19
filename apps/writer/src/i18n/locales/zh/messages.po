@@ -57,11 +57,6 @@ msgstr "{0, plural, other {本节 # 个字}}"
 msgid "{0, plural, one {Exported {name} with # problem: {firstProblem}} other {Exported {name} with # problems: {firstProblem}}}"
 msgstr "{0, plural, other {已导出 {name}，有 # 个问题：{firstProblem}}}"
 
-#. placeholder {0}: order.length
-#: src/ui/WorkspaceView.tsx
-msgid "{0, plural, one {In # chapter; citations, code and math are not counted} other {In # chapters; citations, code and math are not counted}}"
-msgstr "{0, plural, other {共 # 章；不计引用、代码和公式}}"
-
 #. placeholder {0}: snap.recoveredDrafts.size
 #: src/ui/WorkspaceView.tsx
 msgid "{0, plural, one {Review # recovered local draft. Editing is paused in that chapter until you restore the local draft or use the collection version.} other {Review # recovered local drafts. Editing is paused in those chapters until you restore the local drafts or use the collection versions.}}"
@@ -1223,6 +1218,7 @@ msgid "In the style of a LaTeX preprint on arXiv"
 msgstr "仿 arXiv 上的 LaTeX 预印本"
 
 #: src/ui/OutlinePanel.tsx
+#: src/ui/WorkspaceView.tsx
 msgid "In the whole manuscript; citations, code and math are not counted"
 msgstr "整篇手稿中的字数；引文、代码和数学公式不计入"
 
