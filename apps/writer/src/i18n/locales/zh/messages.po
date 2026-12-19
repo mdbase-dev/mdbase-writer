@@ -1620,8 +1620,8 @@ msgstr "无类型 · {path}"
 
 #. placeholder {0}: readerSourceHref() ? <a href={readerSourceHref()} target="_blank" rel="noopener"><Trans>Open mdbase Reader</Trans></a> : t`Open mdbase Reader`
 #: src/ui/Home.tsx
-msgid "None yet. {0} to import a PDF, a DOI or a BibTeX file; each source gets a citekey."
-msgstr "目前没有来源。{0}可导入 PDF、DOI 或 BibTeX 文件；每个来源都会获得一个 citekey。"
+msgid "None yet. {0} to import a PDF or look up a source by DOI. To cite from a BibTeX file in this collection, add its path under Bibliography files in Manuscript settings."
+msgstr "目前没有来源。{0}可导入 PDF 或按 DOI 查找来源。要引用此集合中的 BibTeX 文件里的条目，请在“手稿设置”的“参考文献文件”中添加该文件的路径。"
 
 #: src/ui/SourcesPanel.tsx
 msgid "Not cited yet"

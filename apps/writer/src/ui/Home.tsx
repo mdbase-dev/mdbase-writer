@@ -357,7 +357,10 @@ function ManuscriptList({ backend, onOpen, collectionPicker, returnPath, opening
                   ? t`Looking for sources…`
                   : sources > 0
                     ? icuPlural(sources, { one: "# source from mdbase Reader can be cited here.", other: "# sources from mdbase Reader can be cited here." })
-                    : <><Trans>None yet. {readerSourceHref() ? <a href={readerSourceHref()} target="_blank" rel="noopener"><Trans>Open mdbase Reader</Trans></a> : t`Open mdbase Reader`} to import a PDF, a DOI or a BibTeX file; each source gets a citekey.</Trans></>}
+                    : <Trans>
+                      None yet. {readerSourceHref() ? <a href={readerSourceHref()} target="_blank" rel="noopener"><Trans>Open mdbase Reader</Trans></a> : t`Open mdbase Reader`} to import a PDF or look up a source by DOI.
+                      To cite from a BibTeX file in this collection, add its path under Bibliography files in Manuscript settings.
+                    </Trans>}
               </li>
               <li><Trans>
                 <strong>A manuscript.</strong> Start one, or use a note you already have. It stays an ordinary Markdown file in this collection.
