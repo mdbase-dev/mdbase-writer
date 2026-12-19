@@ -127,9 +127,10 @@ function press(button: HTMLElement) {
 }
 
 it.each([
-  { label: "without a Reader quotation", withQuotation: false },
-  { label: "with a Reader quotation", withQuotation: true },
-])("shows seven words on Home and in the toolbar $label", async ({ withQuotation }) => {
+  { label: "one chapter", chapterCount: 1, withQuotation: false },
+  { label: "one chapter and a Reader quotation", chapterCount: 1, withQuotation: true },
+  { label: "a repeated chapter", chapterCount: 2, withQuotation: false },
+])("shows seven words across Home and the workspace for $label", async ({ chapterCount, withQuotation }) => {
   vi.stubGlobal("IntersectionObserver", class extends IntersectionObserver {
     constructor(private readonly callback: IntersectionObserverCallback) { super(callback); }
     override observe(target: Element) {
@@ -137,21 +138,26 @@ it.each([
     }
   });
   const title = "Harbor manuscript";
+  const body = [
+    "Opening words",
+    ...Array<string>(chapterCount).fill("![[chapters/opening]]"),
+    ...(withQuotation ? ["![[annotations/tides]]"] : []),
+  ].join("\n\n");
   const app = await createDemoApp({ name: "Writing", records: [
-    demoRecord(main, { type: "writer-manuscript", title }, "Opening words\n\n![[chapters/opening]]\n" + (withQuotation ? "\n![[annotations/tides]]\n" : "")),
+    demoRecord(main, { type: "writer-manuscript", title }, body),
     demoRecord(chapter, {}, "Five words in this chapter.\n"),
     demoRecord("source.md", { type: "reader-source", csl: { id: "reference", type: "book", title: "Reference book" } }, ""),
     demoRecord("annotations/tides.md", { type: "reader-annotation", source: "[[source]]" }, "> Amber tides\n"),
   ] });
   const collection = new DemoWriterBackend(app, "workspace-word-count");
   backend = collection;
-  const view = render(<TestWriter collection={collection} />);
+  render(<TestWriter collection={collection} />);
 
   const row = await screen.findByRole("button", { name: /^Harbor manuscript/ });
-  const homeMeta = (await within(row).findByText(/^1 chapter · \d+ words$/)).textContent;
+  await within(row).findByText(`${chapterCount} ${chapterCount === 1 ? "chapter" : "chapters"} · 7 words`);
   press(row);
-  await waitFor(() => expect(view.container.querySelector(".bar-words")?.textContent).toBe("7 words"));
-  expect(homeMeta).toBe("1 chapter · 7 words");
+  const toolbarWords = await screen.findByText("7 words", { selector: ".bar-words" });
+  expect(toolbarWords.getAttribute("title")).toBe("In the whole manuscript; citations, code and math are not counted");
 });
 
 function seededOrder<T>(seed: number, items: readonly T[]): T[] {
