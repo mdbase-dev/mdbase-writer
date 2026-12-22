@@ -334,6 +334,10 @@ msgstr "すべて"
 msgid "All manuscripts"
 msgstr "すべての原稿"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Already cited here."
+msgstr "ここではすでに引用されています。"
+
 #. placeholder {0}: (snap.annotationsLoad.problem ?? "").replace(/[.。]$/, "")
 #: src/workspace/workspace.ts
 msgid "Annotation discovery unavailable: {0}. Quotation metadata may be incomplete."
@@ -395,9 +399,23 @@ msgstr "著者"
 msgid "back home close"
 msgstr "戻る ホーム 閉じる"
 
+#. placeholder {0}: leftFrom.label
+#: src/ui/WorkspaceView.tsx
+msgid "Back to {0}"
+msgstr "「{0}」に戻る"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Back to manuscripts"
 msgstr "原稿一覧に戻る"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were"
+msgstr "元の位置に戻る"
+
+#. placeholder {0}: shortcutLabel("mod+alt+b")
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were ({0})"
+msgstr "元の位置に戻る（{0}）"
 
 #: src/ui/WorkspaceView.tsx
 msgid "backup unsaved recovery"
@@ -2115,6 +2133,10 @@ msgstr "保存を再試行"
 #: src/ui/WorkspaceView.tsx
 msgid "Retry saving"
 msgstr "保存を再試行"
+
+#: src/ui/WorkspaceView.tsx
+msgid "return previous place jump"
+msgstr "戻る 前の位置 ジャンプ"
 
 #: src/ui/Home.tsx
 msgid "Review"

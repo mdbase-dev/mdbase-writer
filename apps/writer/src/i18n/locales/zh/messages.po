@@ -334,6 +334,10 @@ msgstr "全部"
 msgid "All manuscripts"
 msgstr "所有手稿"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Already cited here."
+msgstr "此处已引用。"
+
 #. placeholder {0}: (snap.annotationsLoad.problem ?? "").replace(/[.。]$/, "")
 #: src/workspace/workspace.ts
 msgid "Annotation discovery unavailable: {0}. Quotation metadata may be incomplete."
@@ -395,9 +399,23 @@ msgstr "作者"
 msgid "back home close"
 msgstr "返回主页 关闭"
 
+#. placeholder {0}: leftFrom.label
+#: src/ui/WorkspaceView.tsx
+msgid "Back to {0}"
+msgstr "返回“{0}”"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Back to manuscripts"
 msgstr "返回手稿列表"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were"
+msgstr "返回原来的位置"
+
+#. placeholder {0}: shortcutLabel("mod+alt+b")
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were ({0})"
+msgstr "返回原来的位置（{0}）"
 
 #: src/ui/WorkspaceView.tsx
 msgid "backup unsaved recovery"
@@ -2115,6 +2133,10 @@ msgstr "重试保存"
 #: src/ui/WorkspaceView.tsx
 msgid "Retry saving"
 msgstr "重试保存"
+
+#: src/ui/WorkspaceView.tsx
+msgid "return previous place jump"
+msgstr "返回 上一个位置 跳转"
 
 #: src/ui/Home.tsx
 msgid "Review"

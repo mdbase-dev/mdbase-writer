@@ -334,6 +334,10 @@ msgstr "Alle"
 msgid "All manuscripts"
 msgstr "Alle Manuskripte"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Already cited here."
+msgstr "Hier bereits zitiert."
+
 #. placeholder {0}: (snap.annotationsLoad.problem ?? "").replace(/[.。]$/, "")
 #: src/workspace/workspace.ts
 msgid "Annotation discovery unavailable: {0}. Quotation metadata may be incomplete."
@@ -395,9 +399,23 @@ msgstr "Autoren"
 msgid "back home close"
 msgstr "zurück Startseite schließen"
 
+#. placeholder {0}: leftFrom.label
+#: src/ui/WorkspaceView.tsx
+msgid "Back to {0}"
+msgstr "Zurück zu „{0}“"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Back to manuscripts"
 msgstr "Zurück zu den Manuskripten"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were"
+msgstr "Zurück zur vorherigen Stelle"
+
+#. placeholder {0}: shortcutLabel("mod+alt+b")
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were ({0})"
+msgstr "Zurück zur vorherigen Stelle ({0})"
 
 #: src/ui/WorkspaceView.tsx
 msgid "backup unsaved recovery"
@@ -2115,6 +2133,10 @@ msgstr "Speichern erneut versuchen"
 #: src/ui/WorkspaceView.tsx
 msgid "Retry saving"
 msgstr "Speichern erneut versuchen"
+
+#: src/ui/WorkspaceView.tsx
+msgid "return previous place jump"
+msgstr "zurückkehren vorherige Stelle Sprung"
 
 #: src/ui/Home.tsx
 msgid "Review"

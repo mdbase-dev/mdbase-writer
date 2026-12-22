@@ -39,6 +39,20 @@ describe("placing text from Sources", () => {
     expect(placed("[@a]", "as |argued| [@b]")).toBe("as [@a] [@b]");
   });
 
+  it("writes nothing when the citation there already says it", () => {
+    for (const [text, marked] of [
+      ["[@a]", "as argued [@a]|."],
+      ["[@a]", "as argued [@a, p. 1] |"],
+      ["[@b, p. 2]", "[see @a; @b, p. 2]|"],
+    ] as const) {
+      expect(placed(text, marked)).toBe(marked.replace("|", ""));
+      const at = marked.indexOf("|");
+      expect(placeInsertion(text, marked.replace("|", ""), at, at).repeated).toBe(true);
+    }
+    expect(placed("[@a]", "as argued [@ab]|")).toBe("as argued [@ab; @a]");
+    expect(placed("“Slow change.” [@a]", "as argued [@a]|")).toBe("as argued [@a] “Slow change.” [@a]");
+  });
+
   it("gives an embedded quotation lines of its own without piling up blank ones", () => {
     const embed = "\n\n![[annotations/a]]\n\n";
     expect(placed(embed, "One paragraph.|")).toBe("One paragraph.\n\n![[annotations/a]]\n");
