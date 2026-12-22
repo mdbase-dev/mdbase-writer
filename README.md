@@ -154,6 +154,10 @@ The sidebar's tabs can be opened side by side: the split button beside them show
 panel beneath, so the outline and comments can be read together. Hiding the sidebar leaves a
 rail of its tabs.
 
+Going to a heading, a search result, a cross-reference, a comment or a problem elsewhere in the text
+offers a way **Back** to where you were, at the foot of the editor or with **Ctrl/⌘+Alt+B**. So
+does writing a footnote, whose text goes at the end of the record.
+
 Click a block in the preview to jump to the corresponding text. The preview also follows the
 editor's cursor. **Problems** in the top bar lists unknown citekeys, missing labels, unavailable
 images or records, and typesetting errors under the editor, each with its record and line; the
@@ -176,6 +180,7 @@ Useful shortcuts (**⌘** on macOS, **Ctrl** elsewhere):
 | Ctrl/⌘+,       | Open manuscript settings |
 | Ctrl/⌘+Shift+S | Choose an export format  |
 | F8             | Go to the next problem   |
+| Ctrl/⌘+Alt+B   | Back to where you were   |
 
 ## Export your work
 

@@ -10,7 +10,7 @@ import { lintGutter, setDiagnostics, type Diagnostic as CmDiagnostic } from "@co
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { englishCodeMirrorPhrases, loadCodeMirrorPhrases } from "@mdbase-dev/i18n/codemirror";
 import { isLocale } from "@mdbase-dev/i18n";
-import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, Text, Transaction } from "@codemirror/state";
+import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap, placeholder } from "@codemirror/view";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -64,6 +64,12 @@ export interface EditorHandle {
   coords(offset: number): { left: number; top: number; bottom: number } | null;
   /** The editor's scrolling element, to follow while something is placed beside the text. */
   scroller(): HTMLElement;
+  /** Whether `offset` is in the part of the text on screen. */
+  onScreen(offset: number): boolean;
+  /** Keeps the cursor and viewport as they are now, following later edits, to return to after a jump. Gives the offset being looked at: the cursor, or the top of the text when the cursor is out of view. */
+  markPlace(): number | null;
+  /** Returns to the place last marked in this record. */
+  returnToPlace(): void;
   /** Capture the viewport before a layout change and restore it on the same document. */
   captureScroll(): () => void;
 }
@@ -72,6 +78,19 @@ export interface RetainedEditor {
   readonly state: EditorState;
   readonly scroll: ReturnType<EditorView["scrollSnapshot"]>;
 }
+
+/** A cursor and the text at the top of the viewport, `offset` px from its edge. */
+type Place = Omit<WritingPosition, "path">;
+const setPlace = StateEffect.define<Place>();
+/** Kept in the editor's state, so it follows edits and outlasts a switch to another chapter. */
+const markedPlace = StateField.define<Place | null>({
+  create: () => null,
+  update(place, tr) {
+    for (const effect of tr.effects) if (effect.is(setPlace)) return effect.value;
+    if (!place || !tr.docChanged) return place;
+    return { ...place, anchor: tr.changes.mapPos(place.anchor, 1), head: tr.changes.mapPos(place.head, 1), top: tr.changes.mapPos(place.top, 1) };
+  },
+});
 
 export interface EditorProps {
   /** Scoped to one workspace, retaining history and selection between chapters. */
@@ -172,6 +191,7 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
           }),
           htmlPaste,
           history(),
+          markedPlace,
           drawSelection(),
           indentOnInput(),
           bracketMatching(),
@@ -199,6 +219,8 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
             latest.current.onSelectionAction?.(action, selected);
           }),
           EditorView.lineWrapping,
+          // The line being written stays above the way back shown at the foot of the editor.
+          EditorView.scrollMargins.of(() => ({ bottom: 56 })),
           EditorState.readOnly.of(readOnly),
           EditorView.editable.of(!readOnly),
           language.current.of(translatedExtensions()),
@@ -230,6 +252,11 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
     view.current = v;
     latest.current.onCursor?.(v.state.selection.main.head);
     shownDiagnostics.current = retained ? "" : "[]";
+    function onScreen(offset: number): boolean {
+      const at = v.coordsAtPos(Math.min(offset, v.state.doc.length));
+      const edge = v.scrollDOM.getBoundingClientRect();
+      return Boolean(at && at.top >= edge.top && at.bottom <= edge.bottom);
+    }
     function insertBlock(snippet: Snippet, from = v.state.selection.main.to): boolean {
       if (view.current !== v || v.state.readOnly) return false;
       const to = from;
@@ -273,6 +300,19 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
       },
       scroller() {
         return v.scrollDOM;
+      },
+      onScreen,
+      markPlace() {
+        const place = currentPlace();
+        if (!place) return null;
+        v.dispatch({ effects: setPlace.of(place) });
+        return onScreen(place.head) ? place.head : place.top;
+      },
+      returnToPlace() {
+        const place = v.state.field(markedPlace);
+        if (!place) return;
+        v.dispatch({ selection: { anchor: place.anchor, head: place.head }, effects: EditorView.scrollIntoView(place.top, { y: "start", yMargin: place.offset }) });
+        v.focus();
       },
       captureScroll() {
         const { doc, selection } = v.state;
@@ -342,16 +382,20 @@ export const Editor = memo(function Editor({ states, position, onPosition, path,
         v.focus();
       },
     });
-    const savePosition = () => {
-      if (!measured) return;
+    const currentPlace = (): Place | null => {
+      if (!measured) return null;
       const edge = v.scrollDOM.getBoundingClientRect();
-      if (!edge.height) return;
+      if (!edge.height) return null;
       // Sample the very top, so a partially visible wrapped row is retained.
       const top = v.posAtCoords({ x: edge.left, y: edge.top });
-      if (top === null) return;
+      if (top === null) return null;
       const coordinates = v.coordsAtPos(top);
-      if (!coordinates) return;
-      onPosition?.({ path, anchor: v.state.selection.main.anchor, head: v.state.selection.main.head, top, offset: coordinates.top - edge.top });
+      if (!coordinates) return null;
+      return { anchor: v.state.selection.main.anchor, head: v.state.selection.main.head, top, offset: coordinates.top - edge.top };
+    };
+    const savePosition = () => {
+      const place = currentPlace();
+      if (place) onPosition?.({ path, ...place });
     };
     window.addEventListener("pagehide", savePosition);
     return () => {

@@ -351,6 +351,101 @@ try {
     assert.equal((await body(page, chapter)).endsWith("Retained history marker. Cursor kept."), true);
   });
 
+  await scenario("switching views, jumping away and writing a footnote all return to the same place", async (page) => {
+    const chapter = "chapters/reefs.md";
+    await open(page);
+    const sections = Array.from({ length: 12 }, (_, s) => `## Part ${s + 1}\n\n${Array.from({ length: 5 }, (_, p) => `Line ${s + 1}.${p + 1}. ${"A long draft wraps at every width it is given. ".repeat(6)}`).join("\n\n")}`).join("\n\n");
+    await page.locator(".outline .record-row", { hasText: "Coral reefs" }).first().click();
+    await page.getByRole("textbox", { name: `Markdown for ${chapter}`, exact: true }).waitFor();
+    await page.locator(".write .cm-content").focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.evaluate((text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    }, `# Coral reefs\n\n${sections}\n`);
+    await page.locator(".outline").getByText("Part 12", { exact: true }).waitFor();
+    await painted(page);
+    /** The wrapped text at the top of the editor, and how far down its viewport it starts. */
+    const top = () => page.evaluate(() => {
+      const scroller = document.querySelector(".write .cm-scroller"), edge = scroller.getBoundingClientRect().top;
+      const line = [...scroller.querySelectorAll(".cm-line")].find((el) => el.textContent.startsWith("Line") && el.getBoundingClientRect().bottom > edge + 4);
+      return { text: line?.textContent.slice(0, 10), offset: line ? line.getBoundingClientRect().top - edge : NaN };
+    });
+    const returnsTo = async (place) => {
+      await page.waitForFunction(({ text, offset }) => {
+        const scroller = document.querySelector(".write .cm-scroller"), edge = scroller.getBoundingClientRect().top;
+        const line = [...scroller.querySelectorAll(".cm-line")].find((el) => el.textContent.startsWith("Line") && el.getBoundingClientRect().bottom > edge + 4);
+        return line?.textContent.startsWith(text) && Math.abs(line.getBoundingClientRect().top - edge - offset) < 3;
+      }, place, { timeout: 5000 }).catch(async () => assert.deepEqual(await top(), place));
+    };
+    const layout = (name) => page.getByRole("group", { name: "Layout", exact: true }).getByRole("button", { name, exact: true }).click();
+    const outline = (name) => page.locator(".outline").getByText(name, { exact: true }).click();
+    const back = page.getByRole("button", { name: /Back to Part/ });
+
+    // Reading away from the cursor, then looking at each pane on its own.
+    await page.locator(".write .cm-scroller").evaluate((el) => { el.scrollTop = el.scrollHeight * 0.4; });
+    await page.waitForTimeout(300);
+    const reading = await top();
+    await page.locator(".preview").evaluate((el) => { el.scrollTop = el.scrollHeight * 0.5; });
+    const typeset = await page.locator(".preview").evaluate((el) => el.scrollTop);
+    assert.ok(typeset > 500);
+    for (const view of ["Preview only", "Editor and preview", "Editor only", "Editor and preview"]) { await layout(view); await page.waitForTimeout(300); }
+    await returnsTo(reading);
+    assert.ok(Math.abs(await page.locator(".preview").evaluate((el) => el.scrollTop) - typeset) < 3, "The preview returns to the page it was showing");
+
+    // Several jumps are one excursion: Back returns to where it began.
+    const box = await page.locator(".write .cm-scroller").boundingBox();
+    await page.mouse.click(box.x + 200, box.y + box.height / 2);
+    const writing = await top();
+    await outline("Part 2"); await outline("Part 11");
+    await page.getByRole("button", { name: /Back to Part/ }).click();
+    await returnsTo(writing);
+    assert.equal(await back.count(), 0);
+
+    // Writing at the new place puts the button away; the shortcut still returns.
+    await outline("Part 2"); await back.waitFor();
+    await page.keyboard.press("End"); await page.keyboard.type("!");
+    await back.waitFor({ state: "detached" });
+    await page.keyboard.press("ControlOrMeta+Alt+b");
+    await returnsTo(writing);
+
+    // From another chapter, by the keyboard.
+    await outline("Part 11"); await outline("Earthworms");
+    await page.getByRole("textbox", { name: "Markdown for chapters/worms.md", exact: true }).waitFor();
+    await page.keyboard.press("ControlOrMeta+Alt+b");
+    await page.getByRole("textbox", { name: `Markdown for ${chapter}`, exact: true }).waitFor();
+    await returnsTo(writing);
+
+    // A footnote's text is written at the end; Back returns to its marker.
+    await page.keyboard.press("ControlOrMeta+Alt+f");
+    await page.keyboard.type("Its text.");
+    await back.waitFor();
+    const [text, button] = await Promise.all([page.locator(".write .cm-activeLine"), page.locator(".back-to-place")].map((part) => part.boundingBox()));
+    assert.ok(text.y + text.height <= button.y, `The button does not cover the footnote: ${JSON.stringify({ text, button })}`);
+    await back.click();
+    await returnsTo(writing);
+    assert.equal(await back.count(), 0);
+    await page.keyboard.type("HERE");
+    assert.match(await body(page, chapter), /\[\^1\]HERE[^]*\[\^1\]: Its text\.$/);
+  });
+  await scenario("citing from the preview shows the editor, and the same source is not cited twice there", async (page) => {
+    await open(page);
+    await page.locator(".outline .record-row", { hasText: "Coral reefs" }).first().click();
+    await page.getByRole("textbox", { name: "Markdown for chapters/reefs.md", exact: true }).waitFor();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.getByRole("button", { name: "Preview only", exact: true }).click();
+    await page.getByRole("tab", { name: /Sources/ }).click();
+    const cite = async () => { await page.locator('.source-row[data-key="browneCharles95"]').focus(); await page.keyboard.press("Enter"); };
+    await cite();
+    await page.waitForFunction(() => document.activeElement?.matches(".write .cm-content"));
+    assert.equal(await page.locator(".workspace.view-both").count(), 1);
+    const once = await body(page, "chapters/reefs.md");
+    assert.equal(once.match(/@browneCharles95/g)?.length, 1);
+    await cite();
+    await page.getByText("Already cited here.", { exact: true }).waitFor();
+    assert.equal(await body(page, "chapters/reefs.md"), once);
+  });
   await scenario("preview has positioned selectable accessible text and sanitizes active markup", async (page) => {
     await open(page); await painted(page);
     await page.waitForFunction(() => document.querySelector(".typst-content-text")?.textContent?.includes("Patient"));

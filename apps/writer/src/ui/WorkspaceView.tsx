@@ -265,7 +265,12 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   const exportJob = useRef<AbortController | null>(null);
   const lastExport = useRef<ExportFormat>(exportFormat);
   useEffect(() => () => exportJob.current?.abort(), []);
-  const revealRequest = useRef<{ record: string; offset: number; to?: number; focus?: boolean } | null>(null);
+  const revealRequest = useRef<{ record: string; offset: number; to?: number; focus?: boolean } | { record: string; marked: true } | null>(null);
+  /** Where the writer was before a jump took them elsewhere. */
+  const [leftFrom, setLeftFrom] = useState<{ record: string; label: string } | null>(null);
+  const [backShown, setBackShown] = useState(false);
+  /** Where the last jump put the cursor: jumping on from there is still the same excursion. */
+  const landed = useRef<{ record: string; offset: number } | null>(null);
   const searchQuery = useRef("");
   const [searchRequest, setSearchRequest] = useState<SearchRequest | null>(null);
   const cursorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -376,7 +381,9 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   // Leaving a workspace drops its pending navigation, including the first
   // chapter it was opening, so the next mount must be free to open it again.
   useLayoutEffect(() => () => { navigation.current++; openedChapter.current = false; }, [workspace]);
-  const setActive = useCallback((path: string) => {
+  const setActive = useCallback((path: string, reveal: typeof revealRequest.current = null) => {
+    // Without a place to show, a chapter opens where it was left, not at the last jump into it.
+    revealRequest.current = reveal;
     const request = ++navigation.current;
     if (workspace.isEditing(path)) {
       void workspace.activateChapter(path);
@@ -498,8 +505,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     const selection = editor.current?.selection();
     setPendingComment(selection && selection.text ? { kind, record: active, draft: { record: active, body: selection.text, from: selection.from, to: selection.to } } : { kind: "comment", record: active });
     setActiveComment(null);
+    // The comment is written beside its passage.
+    setLayout((l) => (l.view === "preview" ? { ...l, view: "both" } : l));
     showComments();
-  }, [snap.records, active, showComments]);
+  }, [snap.records, active, showComments, setLayout]);
 
   const anchorCard = useCallback((id: string): CommentAnchorCard | null => {
     const hit = placed.find((p) => p.thread.root.path === id);
@@ -573,18 +582,52 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     return hit;
   }, [cursor, positions]);
 
+  /** Puts the editor on screen before something is written, or the cursor moved, in it. */
+  const showEditor = useCallback(() => {
+    flushSync(() => {
+      setPane("write");
+      setLayout((l) => (l.view === "preview" ? { ...l, view: "both" } : l));
+    });
+  }, [setLayout]);
+  /** Remembers where the writer is before the editor moves to `offset`, unless that is already in view. */
+  const leavePlace = useCallback((record: string, offset: number) => {
+    const { active, snap } = citationNavRef.current;
+    const handle = editor.current;
+    const body = snap.records.get(active)?.snapshot.body;
+    if (!handle || body === undefined || (record === active && handle.onScreen(offset))) return;
+    const { from, text } = handle.selection();
+    const at = landed.current;
+    const browsing = leftFrom && at?.record === active && at.offset === from;
+    if (!browsing) {
+      const looking = handle.markPlace();
+      if (looking === null) return;
+      setLeftFrom({ record: active, label: headingAt(headings(text), looking)?.text ?? recordTitle(snap.records.get(active), active) });
+    }
+    setBackShown(true);
+  }, [leftFrom]);
+  const goBack = useCallback(() => {
+    if (!leftFrom || !citationNavRef.current.order.includes(leftFrom.record)) return;
+    setLeftFrom(null);
+    landed.current = null;
+    showEditor();
+    if (leftFrom.record === citationNavRef.current.active && editor.current) editor.current.returnToPlace();
+    else setActive(leftFrom.record, { record: leftFrom.record, marked: true });
+  }, [leftFrom, showEditor, setActive]);
+
   /** Shows `offset` in its record (selecting up to `to`, when given); focus goes to the editor unless `focus` is false. */
   const jump = useCallback((record: string, offset: number, options?: { to?: number; focus?: boolean }) => {
+    leavePlace(record, offset);
+    landed.current = { record, offset };
     // On a phone the editor replaces the sidebar only when it is to take focus.
-    if (options?.focus !== false) setPane("write");
-    setLayout((l) => (l.view === "preview" ? { ...l, view: "both" } : l));
+    if (options?.focus !== false) showEditor();
+    else setLayout((l) => (l.view === "preview" ? { ...l, view: "both" } : l));
     setCursor({ record, offset });
-    revealRequest.current = { record, offset, ...options };
-    if (record === citationNavRef.current.active && editor.current) editor.current.reveal(offset, options);
-    else {
-      setActive(record);
-    }
-  }, [setLayout, setActive]);
+    const request = { record, offset, ...options };
+    if (record === citationNavRef.current.active && editor.current) {
+      revealRequest.current = request;
+      editor.current.reveal(offset, options);
+    } else setActive(record, request);
+  }, [leavePlace, showEditor, setLayout, setActive]);
   const selectThread = useCallback((p: PlacedThread) => {
     setActiveComment(p.thread.root.path);
     if (p.at && p.at !== "whole") jump(p.record, p.at.from);
@@ -594,18 +637,22 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
   // Stable handlers, so the editor and preview only render when what they show changes.
   const onEditorChange = useCallback((text: string) => {
     openedChapter.current = true;
+    // Writing at the new place settles the writer there, except in a footnote's text: it belongs to the place they left.
+    if (backShown) {
+      const from = editor.current?.selection().from ?? 0;
+      if (!text.startsWith("[^", text.lastIndexOf("\n", from - 1) + 1)) setBackShown(false);
+    }
     workspace.setBody(active, text);
     setTyping(true);
     clearTimeout(typingTimer.current);
     typingTimer.current = setTimeout(() => setTyping(false), SETTLE_MS);
-  }, [workspace, active]);
+  }, [workspace, active, backShown]);
   const onEditorAnchor = useCallback((id: string) => {
     setActiveComment(id);
     showComments();
   }, [showComments]);
   const onPreviewJump = useCallback((p: BlockPosition) => jump(p.record, p.offset), [jump]);
   const openChapter = useCallback((path: string) => {
-    revealRequest.current = null;
     setActive(path);
     setPane("write");
   }, [setActive]);
@@ -628,8 +675,10 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
 
   const onEditorReady = useCallback((handle: EditorHandle) => {
     editor.current = handle;
-    if (revealRequest.current?.record === active) {
-      handle.reveal(revealRequest.current.offset, revealRequest.current);
+    const request = revealRequest.current;
+    if (request?.record === active) {
+      if ("marked" in request) handle.returnToPlace();
+      else handle.reveal(request.offset, request);
     } else {
       handle.focus();
     }
@@ -792,12 +841,16 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isQuotation reads the annotations the snapshot holds
   }, [active, linkAnswers, records, byRecord, snap.library, libraryByKey, snap.annotationPaths, setActive]);
   const insertSource = useCallback((text: string) => {
-    setPane("write");
+    showEditor();
     const at = editor.current?.selection();
     if (!at) return;
     const placement = placeInsertion(text, at.text, at.from, at.to);
-    editor.current?.replace(placement.from, placement.to, placement.insert);
-  }, []);
+    if (placement.repeated) {
+      if (editor.current?.onScreen(at.from)) editor.current.focus();
+      else editor.current?.reveal(at.from);
+      setNotice({ tone: "ok", text: translate`Already cited here.` });
+    } else editor.current?.replace(placement.from, placement.to, placement.insert);
+  }, [showEditor]);
   const figureInput = useRef<HTMLInputElement>(null);
   const labelSet = useMemo(() => new Set(snap.result?.labels ?? []), [snap.result?.labels]);
   const labels = useRef(labelSet);
@@ -828,13 +881,13 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
           setNotice({ tone: "problem", text: skipped.join(" ") });
           continue;
         }
-        setPane("write");
+        showEditor();
         setNotice({ tone: "ok", text: translate`Stored ${stored.value.path}. Write the caption.` });
       }
     } finally {
       insertion?.release();
     }
-  }, [workspace, allowImages, active]);
+  }, [workspace, allowImages, active, showEditor]);
   const insertFigure = useCallback(() => {
     if (!workspace.canStoreFiles) { setNotice({ tone: "problem", text: translate`Image upload is coming soon. Existing image links still work.` }); return; }
     // Asking may open Connect; the picker opens only while the click still counts.
@@ -844,11 +897,19 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       else setNotice({ tone: "ok", text: translate`Writer can now add images. Choose Figure from an image again.` });
     });
   }, [workspace, allowImages]);
-  const insertTable = useCallback(() => { setPane("write"); editor.current?.insertBlock(tableSnippet(labelSet)); }, [labelSet]);
-  const insertEquation = useCallback(() => { setPane("write"); editor.current?.insertBlock(equationSnippet(labelSet)); }, [labelSet]);
-  const insertSnippet = useCallback((snippet: Snippet) => { setPane("write"); editor.current?.insertBlock(snippet); }, []);
-  const insertReference = useCallback(() => { setPane("write"); editor.current?.insert("@", { complete: true }); }, []);
-  const insertFootnote = useCallback(() => { setPane("write"); editor.current?.insertFootnote(); }, []);
+  const insertSnippet = useCallback((snippet: Snippet) => { showEditor(); editor.current?.insertBlock(snippet); }, [showEditor]);
+  const insertTable = useCallback(() => insertSnippet(tableSnippet(labelSet)), [insertSnippet, labelSet]);
+  const insertEquation = useCallback(() => insertSnippet(equationSnippet(labelSet)), [insertSnippet, labelSet]);
+  const insertReference = useCallback(() => { showEditor(); editor.current?.insert("@", { complete: true }); }, [showEditor]);
+  const insertFootnote = useCallback(() => {
+    showEditor();
+    const handle = editor.current;
+    if (!handle || editorReadOnly) return;
+    // Its text is written at the end of the record; the place it is for stays a step away.
+    landed.current = null;
+    leavePlace(active, handle.selection().text.length);
+    handle.insertFootnote();
+  }, [showEditor, leavePlace, editorReadOnly, active]);
   /** What can be inserted, offered by "/" in the editor, the Insert menu and the command palette alike. */
   const canStoreFiles = workspace.canStoreFiles;
   const insertionSpecs = useMemo(() => INSERTION_SPECS.filter((spec) => spec.id !== "figure" || canStoreFiles), [canStoreFiles]);
@@ -1037,6 +1098,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     else if (mod && e.altKey && e.code === "KeyM") startComment("comment");
     else if (mod && e.altKey && e.code === "KeyS") startComment("suggest");
     else if (mod && e.altKey && e.code === "KeyF") insertFootnote();
+    else if (mod && e.altKey && e.code === "KeyB") goBack();
     else if (mod && e.shiftKey && e.code === "KeyS") setExportOpen(true);
     else if (mod && !e.shiftKey && e.code === "KeyS") void workspace.retrySave().then(signalResult);
     else if (!mod && e.key === "?" && !isTextEntry(e.target)) setShortcutsOpen(true);
@@ -1176,17 +1238,18 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
     { id: "settings", group: translate`Manuscript`, label: translate`Manuscript settings`, shortcut: "mod+,", run: () => setSettingsOpen(true) },
     { id: "search", group: translate`Manuscript`, label: translate`Search the manuscript`, shortcut: "mod+shift+f", keywords: translate`find all chapters`, run: showSearch },
     { id: "sources", group: translate`Manuscript`, label: translate`Find a source`, shortcut: "mod+shift+e", run: () => showSources() },
+    { id: "back-to-place", group: translate`Manuscript`, label: translate`Back to where you were`, shortcut: "mod+alt+b", keywords: translate`return previous place jump`, run: goBack },
     { id: "next-problem", group: translate`Manuscript`, label: translate`Next problem`, shortcut: "F8", run: () => stepProblem(1) },
     { id: "previous-problem", group: translate`Manuscript`, label: translate`Previous problem`, shortcut: "shift+F8", run: () => stepProblem(-1) },
     { id: "manuscripts", group: translate`Manuscript`, label: translate`All manuscripts`, keywords: translate`back home close`, run: () => void requestClose() },
     { id: "new-manuscript", group: translate`Manuscript`, label: translate`New manuscript`, run: () => void requestClose(true) },
     ...(snap.records.get(workspace.main)?.snapshot.state !== "deleted" ? [{ id: "delete-document", group: translate`Manuscript`, label: translate`Delete document…`, keywords: translate`remove trash`, run: () => setDeleteOpen(true) }] : []),
     { id: "problems", group: translate`Manuscript`, label: problemsOpen ? translate`Hide problems` : translate`Show problems`, keywords: translate`errors warnings list`, run: () => setProblemsOpen(!problemsOpen) },
-    { id: "bold", group: translate`Format`, label: translate`Bold`, shortcut: "mod+b", run: () => editor.current?.format("bold") },
-    { id: "italic", group: translate`Format`, label: translate`Italic`, shortcut: "mod+i", run: () => editor.current?.format("italic") },
-    { id: "code", group: translate`Format`, label: translate`Inline code`, run: () => editor.current?.format("code") },
-    { id: "link", group: translate`Format`, label: translate`Link`, shortcut: "mod+shift+k", run: () => editor.current?.format("link") },
-    { id: "edit-citation", group: translate`Format`, label: translate`Change the citation at the cursor`, shortcut: "alt+enter", keywords: translate`cite page locator source remove`, run: () => { editor.current?.editCitation(); } },
+    { id: "bold", group: translate`Format`, label: translate`Bold`, shortcut: "mod+b", run: () => { showEditor(); editor.current?.format("bold"); } },
+    { id: "italic", group: translate`Format`, label: translate`Italic`, shortcut: "mod+i", run: () => { showEditor(); editor.current?.format("italic"); } },
+    { id: "code", group: translate`Format`, label: translate`Inline code`, run: () => { showEditor(); editor.current?.format("code"); } },
+    { id: "link", group: translate`Format`, label: translate`Link`, shortcut: "mod+shift+k", run: () => { showEditor(); editor.current?.format("link"); } },
+    { id: "edit-citation", group: translate`Format`, label: translate`Change the citation at the cursor`, shortcut: "alt+enter", keywords: translate`cite page locator source remove`, run: () => { showEditor(); editor.current?.editCitation(); } },
     ...insertionSpecs.map((spec) => ({ id: `insert-${spec.id}`, group: translate`Insert`, label: spec.label, detail: spec.syntax, keywords: spec.keywords, ...(spec.id === "footnote" ? { shortcut: "mod+alt+f" } : {}), run: () => runInsertion(spec.id) })),
     { id: "comment", group: translate`Comments`, label: translate`Comment on the selection`, shortcut: "mod+alt+m", run: () => startComment("comment") },
     { id: "suggest", group: translate`Comments`, label: translate`Suggest an edit to the selection`, shortcut: "mod+alt+s", keywords: translate`track changes`, run: () => startComment("suggest") },
@@ -1352,7 +1415,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
       <section className="write" aria-label={translate`Editor`} inert={narrow ? pane !== "write" : layout.view === "preview"}>
         {active !== workspace.main && (
           <header className="pane-header">
-            <button type="button" className="link small" onClick={() => { revealRequest.current = null; setActive(workspace.main); }}>
+            <button type="button" className="link small" onClick={() => setActive(workspace.main)}>
               ← {recordTitle(snap.records.get(workspace.main), workspace.main)}
             </button>
             <span className="pane-title">{recordTitle(activeView, active)}</span>
@@ -1411,6 +1474,14 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
           />
         ) : (
           <p className="muted pad"><Trans>Opening…</Trans></p>
+        )}
+        {backShown && leftFrom && order.includes(leftFrom.record) && (
+          <div className="back-to-place">
+            <button type="button" onClick={goBack} title={translate`Back to where you were (${shortcutLabel("mod+alt+b")})`}>
+              ← {translate`Back to ${leftFrom.label}`}
+            </button>
+            <button type="button" className="mdbase-icon-button is-small" aria-label={translate`Dismiss`} onClick={() => { setBackShown(false); editor.current?.focus(); }}><CloseIcon /></button>
+          </div>
         )}
         {pendingComment?.draft && !narrow && (
           <InlineComposer key={`${pendingComment.record}:${pendingComment.draft.from}:${pendingComment.kind}`} editor={editor} at={pendingComment.draft.to}>

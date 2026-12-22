@@ -311,8 +311,11 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
-.view-write .preview-pane { visibility: hidden; overflow: clip; }
-.view-preview .write, .view-write .divider, .view-preview .divider { visibility: hidden; overflow: clip; }
+/* A hidden pane lies under the shown one rather than in a column of no width,
+   which would rewrap its text and lose its scroll position. */
+.view-write .preview-pane { grid-area: write; visibility: hidden; overflow: clip; }
+.view-preview .write { grid-area: preview; visibility: hidden; overflow: clip; }
+.view-write .divider, .view-preview .divider { visibility: hidden; overflow: clip; }
 .pane-tabs { display: none; }
 .tone-pending .dot { background: var(--warning); }
 .tone-danger .dot { background: var(--danger); }
@@ -587,9 +590,15 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px
 .write > .editor { flex: 1; }
 .preview-pane { grid-area: preview; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: var(--preview-bg); }
 .preview-top { min-width: 0; }
+/* The way back after a jump, over the last lines of the text. */
+.back-to-place { position: relative; z-index: 20; flex: none; align-self: center; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 32px); height: 34px; margin: -46px 16px 12px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--surface); animation: mdbase-popover-in var(--motion-base) var(--ease-out); }
+.back-to-place > button:first-child { min-width: 0; height: 26px; padding: 0 0.5rem; overflow: hidden; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.back-to-place > button:first-child:hover { background: var(--subtle); }
 .pane-header { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 1rem; border-bottom: 1px solid var(--line); min-height: 38px; background: var(--canvas); min-width: 0; }
+/* In a narrow pane the names shorten rather than wrap, the path first. */
+.pane-header > .link { min-width: 3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane-title { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pane-path { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-path { flex-shrink: 1000; min-width: 0; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-header { background: var(--preview-bg); gap: 0.5rem; }
 .preview-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-errors { color: var(--danger); }

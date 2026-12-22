@@ -7,6 +7,8 @@ export interface Placement {
   readonly from: number;
   readonly to: number;
   readonly insert: string;
+  /** The citation here already says this, so nothing is written. */
+  readonly repeated?: true;
 }
 
 /** A citation that ends where the cursor is: `[@a, p. 3]`, or with one space after it. */
@@ -23,7 +25,7 @@ const NEEDS_SPACE_BEFORE = /[\p{L}\p{N}([{“‘«@*_`]/u;
  * - A block (an embedded quotation) is separated from the text around it by
  *   blank lines, without adding to the ones already there.
  * - `[@b]` against the end of `[@a]` becomes `[@a; @b]`, unless `@b` is
- *   already cited there.
+ *   already cited there. Citing the same source there again writes nothing.
  * - Anything else gets a space before and after where it would otherwise run
  *   into a word.
  */
@@ -41,6 +43,7 @@ export function placeInsertion(text: string, doc: string, from: number, to: numb
   if (key && from === to) {
     const adjacent = CITATION_BEFORE.exec(before.slice(-400));
     const inner = adjacent?.[1];
+    if (adjacent && inner !== undefined && repeats(inner, text, key)) return { from, to, insert: "", repeated: true };
     if (adjacent && inner !== undefined && !citedKeys(inner).has(key)) {
       const close = from - adjacent[0].length + 1 + inner.length;
       return { from: close, to: from, insert: `; ${text.slice(1)}` };
@@ -50,6 +53,13 @@ export function placeInsertion(text: string, doc: string, from: number, to: numb
   const lead = previous && !OPENS.test(previous) ? " " : "";
   const trail = next && NEEDS_SPACE_BEFORE.test(next) ? " " : "";
   return { from, to, insert: `${lead}${text}${trail}` };
+}
+
+/** Whether a citation (`inner`, without its brackets) already has the source `text` cites, at the same page if it gives one. */
+function repeats(inner: string, text: string, key: string): boolean {
+  const cited = /^\[([^[\]\n]*)\]$/.exec(text)?.[1];
+  if (cited === undefined) return false;
+  return cited === `@${key}` ? citedKeys(inner).has(key) : inner.split(";").some((item) => item.trim() === cited);
 }
 
 function citedKeys(inner: string): Set<string> {

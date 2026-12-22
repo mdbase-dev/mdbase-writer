@@ -334,6 +334,10 @@ msgstr "전체"
 msgid "All manuscripts"
 msgstr "모든 원고"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Already cited here."
+msgstr "여기에 이미 인용되어 있습니다."
+
 #. placeholder {0}: (snap.annotationsLoad.problem ?? "").replace(/[.。]$/, "")
 #: src/workspace/workspace.ts
 msgid "Annotation discovery unavailable: {0}. Quotation metadata may be incomplete."
@@ -395,9 +399,23 @@ msgstr "저자"
 msgid "back home close"
 msgstr "뒤로 홈 닫기"
 
+#. placeholder {0}: leftFrom.label
+#: src/ui/WorkspaceView.tsx
+msgid "Back to {0}"
+msgstr "“{0}”(으)로 돌아가기"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Back to manuscripts"
 msgstr "원고 목록으로"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were"
+msgstr "원래 위치로 돌아가기"
+
+#. placeholder {0}: shortcutLabel("mod+alt+b")
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were ({0})"
+msgstr "원래 위치로 돌아가기 ({0})"
 
 #: src/ui/WorkspaceView.tsx
 msgid "backup unsaved recovery"
@@ -2115,6 +2133,10 @@ msgstr "저장 다시 시도"
 #: src/ui/WorkspaceView.tsx
 msgid "Retry saving"
 msgstr "저장 다시 시도"
+
+#: src/ui/WorkspaceView.tsx
+msgid "return previous place jump"
+msgstr "돌아가기 이전 위치 이동"
 
 #: src/ui/Home.tsx
 msgid "Review"

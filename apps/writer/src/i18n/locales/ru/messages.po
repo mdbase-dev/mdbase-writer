@@ -334,6 +334,10 @@ msgstr "Все"
 msgid "All manuscripts"
 msgstr "Все рукописи"
 
+#: src/ui/WorkspaceView.tsx
+msgid "Already cited here."
+msgstr "Здесь уже процитировано."
+
 #. placeholder {0}: (snap.annotationsLoad.problem ?? "").replace(/[.。]$/, "")
 #: src/workspace/workspace.ts
 msgid "Annotation discovery unavailable: {0}. Quotation metadata may be incomplete."
@@ -395,9 +399,23 @@ msgstr "Авторы"
 msgid "back home close"
 msgstr "назад домой закрыть"
 
+#. placeholder {0}: leftFrom.label
+#: src/ui/WorkspaceView.tsx
+msgid "Back to {0}"
+msgstr "Назад к «{0}»"
+
 #: src/ui/WorkspaceView.tsx
 msgid "Back to manuscripts"
 msgstr "К списку рукописей"
+
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were"
+msgstr "Вернуться на прежнее место"
+
+#. placeholder {0}: shortcutLabel("mod+alt+b")
+#: src/ui/WorkspaceView.tsx
+msgid "Back to where you were ({0})"
+msgstr "Вернуться на прежнее место ({0})"
 
 #: src/ui/WorkspaceView.tsx
 msgid "backup unsaved recovery"
@@ -2115,6 +2133,10 @@ msgstr "Повторить сохранение"
 #: src/ui/WorkspaceView.tsx
 msgid "Retry saving"
 msgstr "Повторить сохранение"
+
+#: src/ui/WorkspaceView.tsx
+msgid "return previous place jump"
+msgstr "вернуться предыдущее место переход"
 
 #: src/ui/Home.tsx
 msgid "Review"
