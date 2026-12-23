@@ -447,9 +447,11 @@ try {
     assert.equal(await body(page, "chapters/reefs.md"), once);
   });
   await scenario("the More menu opens, walks and closes from the keyboard in wide and narrow windows", async (page) => {
-    await open(page);
     for (const [width, first] of [[1042, /^Commands/], [780, /^Settings$/]]) {
+      // Loaded at each width: a resize closes the menu, and could arrive after it opens.
       await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}?demo&manuscript=${encodeURIComponent(main)}`);
+      await page.waitForFunction(() => document.activeElement?.matches(".cm-content"));
       const more = page.getByRole("button", { name: "More", exact: true });
       await more.focus(); await page.keyboard.press("Enter");
       const menu = page.getByRole("menu", { name: "More", exact: true });
