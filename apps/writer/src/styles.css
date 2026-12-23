@@ -88,7 +88,6 @@ a, .link { color: var(--accent); }
   :is(.mdbase-icon-button, .sidebar-tabs button, .sidebar-lower-tabs button, .mdbase-app-switcher) { min-width: 44px; }
   .popover kbd { display: none; }
   .outline .record-row { align-items: center; }
-  .popover .menu-item.keyboard-only { display: none; }
 }
 
 button, select, input, textarea {
@@ -772,9 +771,6 @@ fieldset.settings { margin: 0; padding: 0; border: 0; min-width: 0; }
 .spinner { width: 14px; height: 14px; flex: none; border: 2px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 800ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Shown only on phones (see the 900px rule below). */
-.phone-only { display: none; }
-
 /* Narrower windows: fewer words in the bar. */
 @media (max-width: 1600px) {
   .bar-back span { display: none; }
@@ -837,7 +833,6 @@ fieldset.settings { margin: 0; padding: 0; border: 0; min-width: 0; }
   .workspace.pane-outline .outline { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), visibility 0s, grid-template-rows var(--lower-duration) var(--ease-out); }
   .workspace.pane-write .write, .workspace.pane-preview .preview-pane { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
   .divider, .sidebar-resizer { display: none !important; }
-  .phone-only { display: grid; }
   .pane-path, .page-indicator { display: none; }
   .editor .cm-content { padding: 1rem 10px 40vh 0; }
   .editor .cm-gutterElement { padding-right: 0; }

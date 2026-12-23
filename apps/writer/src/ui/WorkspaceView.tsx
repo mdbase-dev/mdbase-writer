@@ -1350,6 +1350,7 @@ export function WorkspaceView({ workspace, since, onClose }: { workspace: Manusc
             onExport={runExport}
           />
           <MoreMenu
+            narrow={narrow}
             open={moreOpen}
             setOpen={setMoreOpen}
             onCommands={() => setPaletteOpen(true)}
@@ -1899,10 +1900,12 @@ export function ExportMenu(props: { open: boolean; setOpen(open: boolean): void;
 }
 
 /** Commands, keyboard shortcuts and the theme, out of the bar's way; on a phone, export too. */
-function MoreMenu({ open, setOpen, onCommands, onShortcuts, onSettings, onFind, onExport, canExport, onDelete, canDelete, theme, onTheme }: { open: boolean; setOpen(open: boolean): void; onCommands(): void; onShortcuts(): void; onSettings(): void; onFind(): void; onExport(format: ExportFormat): void; canExport: boolean; onDelete(): void; canDelete: boolean; theme?: ThemePreference; onTheme?(theme: ThemePreference): void }) {
+function MoreMenu({ narrow, open, setOpen, onCommands, onShortcuts, onSettings, onFind, onExport, canExport, onDelete, canDelete, theme, onTheme }: { narrow: boolean; open: boolean; setOpen(open: boolean): void; onCommands(): void; onShortcuts(): void; onSettings(): void; onFind(): void; onExport(format: ExportFormat): void; canExport: boolean; onDelete(): void; canDelete: boolean; theme?: ThemePreference; onTheme?(theme: ThemePreference): void }) {
   useLingui();
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
+  // Only what this layout shows is rendered: focus cannot move to a hidden item.
+  const keyboard = !narrow && !(typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
   const run = (action: () => void) => () => {
     setOpen(false);
     trigger.current?.focus();
@@ -1923,32 +1926,36 @@ function MoreMenu({ open, setOpen, onCommands, onShortcuts, onSettings, onFind, 
       >
         <MoreIcon />
       </button>
-      <Popover open={open} id={id} trigger={trigger} width={240} label={translate`More`} align="end" focus={matchMedia("(pointer: coarse)").matches ? `[role="menuitem"]:not(.keyboard-only):not(:disabled)` : `[role="menuitem"]:not(:disabled)`} onClose={(refocus) => {
+      <Popover open={open} id={id} trigger={trigger} width={240} label={translate`More`} align="end" focus={`[role="menuitem"]:not(:disabled)`} onClose={(refocus) => {
           setOpen(false);
           if (refocus) trigger.current?.focus();
         }}>
         {() => <>
-          <button type="button" role="menuitem" className="menu-item is-row keyboard-only" onClick={run(onCommands)}>
-            <span><Trans>Commands</Trans></span>
-            <kbd>{shortcutLabel("mod+k")}</kbd>
-          </button>
-          <button type="button" role="menuitem" className="menu-item is-row keyboard-only" onClick={run(onShortcuts)}>
-            <span><Trans>Keyboard shortcuts</Trans></span>
-            <kbd>?</kbd>
-          </button>
-          <div role="group" aria-label={translate`Manuscript`} className="menu-group phone-only">
-            <button type="button" role="menuitem" className="menu-item" onClick={run(onSettings)}><Trans>Settings</Trans></button>
-            <button type="button" role="menuitem" className="menu-item" onClick={run(onFind)}><Trans>Find in chapter</Trans></button>
-          </div>
-          <div role="group" aria-label={translate`Export`} className="menu-group phone-only">
-            <span className="menu-label" aria-hidden="true"><Trans>Export</Trans></span>
-            {(["pdf", "docx", "bundle"] as const).map((format) => (
-              <button key={format} type="button" role="menuitem" className="menu-item is-row" disabled={!canExport} onClick={run(() => onExport(format))}>
-                <span>{format === "bundle" ? translate`Quarto project (zip)` : format === "docx" ? translate`Word (DOCX)` : "PDF"}</span>
-                <DownloadIcon />
-              </button>
-            ))}
-          </div>
+          {keyboard && <>
+            <button type="button" role="menuitem" className="menu-item is-row" onClick={run(onCommands)}>
+              <span><Trans>Commands</Trans></span>
+              <kbd>{shortcutLabel("mod+k")}</kbd>
+            </button>
+            <button type="button" role="menuitem" className="menu-item is-row" onClick={run(onShortcuts)}>
+              <span><Trans>Keyboard shortcuts</Trans></span>
+              <kbd>?</kbd>
+            </button>
+          </>}
+          {narrow && <>
+            <div role="group" aria-label={translate`Manuscript`} className="menu-group">
+              <button type="button" role="menuitem" className="menu-item" onClick={run(onSettings)}><Trans>Settings</Trans></button>
+              <button type="button" role="menuitem" className="menu-item" onClick={run(onFind)}><Trans>Find in chapter</Trans></button>
+            </div>
+            <div role="group" aria-label={translate`Export`} className="menu-group">
+              <span className="menu-label" aria-hidden="true"><Trans>Export</Trans></span>
+              {(["pdf", "docx", "bundle"] as const).map((format) => (
+                <button key={format} type="button" role="menuitem" className="menu-item is-row" disabled={!canExport} onClick={run(() => onExport(format))}>
+                  <span>{format === "bundle" ? translate`Quarto project (zip)` : format === "docx" ? translate`Word (DOCX)` : "PDF"}</span>
+                  <DownloadIcon />
+                </button>
+              ))}
+            </div>
+          </>}
           {theme && onTheme && (
             <div role="group" aria-label={translate`Theme`} className="menu-group">
               <span className="menu-label" aria-hidden="true"><Trans>Theme</Trans></span>
