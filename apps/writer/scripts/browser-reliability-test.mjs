@@ -446,6 +446,31 @@ try {
     await page.getByText("Already cited here.", { exact: true }).waitFor();
     assert.equal(await body(page, "chapters/reefs.md"), once);
   });
+  await scenario("the More menu opens, walks and closes from the keyboard in wide and narrow windows", async (page) => {
+    for (const [width, first] of [[1042, /^Commands/], [780, /^Settings$/]]) {
+      // Loaded at each width: a resize closes the menu, and could arrive after it opens.
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}?demo&manuscript=${encodeURIComponent(main)}`);
+      await page.waitForFunction(() => document.activeElement?.matches(".cm-content"));
+      const more = page.getByRole("button", { name: "More", exact: true });
+      await more.focus(); await page.keyboard.press("Enter");
+      const menu = page.getByRole("menu", { name: "More", exact: true });
+      await menu.waitFor();
+      const focused = () => page.evaluate(() => document.activeElement?.closest('[role="menu"]') ? document.activeElement.innerText.trim() : `outside the menu: ${document.activeElement?.ariaLabel}`);
+      const items = (await menu.locator('[role^="menuitem"]:enabled').filter({ visible: true }).allInnerTexts()).map((text) => text.trim());
+      assert.match(items[0], first);
+      assert.equal(await focused(), items[0], `At ${width}px the first item takes focus`);
+      const walked = [];
+      for (let i = 0; i < items.length; i++) { await page.keyboard.press("ArrowDown"); walked.push(await focused()); }
+      assert.deepEqual(walked, [...items.slice(1), items[0]], `At ${width}px the arrow keys reach every item`);
+      await page.keyboard.press("End"); assert.equal(await focused(), items.at(-1));
+      await page.keyboard.press("Home"); assert.equal(await focused(), items[0]);
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+      assert.equal(await more.getAttribute("aria-expanded"), "false");
+      assert.ok(await more.evaluate((button) => button === document.activeElement), `At ${width}px Escape returns focus to More`);
+    }
+  });
   await scenario("preview has positioned selectable accessible text and sanitizes active markup", async (page) => {
     await open(page); await painted(page);
     await page.waitForFunction(() => document.querySelector(".typst-content-text")?.textContent?.includes("Patient"));
