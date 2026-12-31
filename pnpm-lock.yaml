@@ -61,14 +61,14 @@ importers:
         specifier: 6.9.0
         version: 6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0)
       '@mdbase-dev/connect-protocol':
-        specifier: 0.9.153
-        version: 0.9.153
+        specifier: 0.9.156
+        version: 0.9.156
       '@mdbase-dev/i18n':
-        specifier: 0.9.153
-        version: 0.9.153(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0)
+        specifier: 0.9.156
+        version: 0.9.156(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0)
       '@mdbase-dev/sdk':
-        specifier: 0.9.153
-        version: 0.9.153
+        specifier: 0.9.156
+        version: 0.9.156
       '@mdbase-dev/sdk-lab':
         specifier: file:../../vendor/sdk-lab-beta188.tgz
         version: file:vendor/sdk-lab-beta188.tgz
@@ -76,8 +76,8 @@ importers:
         specifier: file:../../vendor/sdk-staging-beta188.tgz
         version: file:vendor/sdk-staging-beta188.tgz
       '@mdbase-dev/ui':
-        specifier: 0.9.153
-        version: 0.9.153(@codemirror/commands@6.11.1)(@codemirror/language@6.12.4)(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)(@lezer/common@1.5.3)(@lezer/markdown@1.7.2)(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(@mdbase-dev/i18n@0.9.153(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0))(@mdbase-dev/sdk@0.9.153)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: 0.9.156
+        version: 0.9.156(@codemirror/commands@6.11.1)(@codemirror/language@6.12.4)(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)(@lezer/common@1.5.3)(@lezer/markdown@1.7.2)(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(@mdbase-dev/i18n@0.9.156(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0))(@mdbase-dev/sdk@0.9.156)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@mdbase-writer/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -548,11 +548,11 @@ packages:
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
 
-  '@mdbase-dev/connect-protocol@0.9.153':
-    resolution: {integrity: sha512-bgHwCjVLv8j5NHCl95cFUbztzYaiZ9gZ70+ckadYZ9/qd22WGVmYEbuzxbTIKwSdm7Ewk4qes84OW66dlcE1JQ==}
+  '@mdbase-dev/connect-protocol@0.9.156':
+    resolution: {integrity: sha512-5Jp46uuwsk3MmRX3VFzVWd7LYxLbl5xMDOE0NeQy1if9W1wAt02qXbBoCIEGTO6yvLmmt8C/ixJ5wsdzjC8cVw==}
 
-  '@mdbase-dev/i18n@0.9.153':
-    resolution: {integrity: sha512-e7Ix06UPZf9GG9bij3CuwifSUKQcSyJkDALwYw1f04P8vfYiKRMboGo81NJBlZha5ME9U5j3HXxpNF+/GJ1z8A==}
+  '@mdbase-dev/i18n@0.9.156':
+    resolution: {integrity: sha512-g248CsoNt4rG21pwKMQoDs/14aP5IOTXyffgqiMoA1wwPJlX1IaQKCmTts1XZjyr4Rmg91p6lbEp8I324j/unQ==}
     hasBin: true
     peerDependencies:
       '@lingui/core': 6.9.0
@@ -577,8 +577,8 @@ packages:
     bundledDependencies:
       - '@mdbase-dev/connect-protocol'
 
-  '@mdbase-dev/sdk@0.9.153':
-    resolution: {integrity: sha512-/LXzvY7xQW+kIH6naqbrpQjmo86LW5RDnvSLLAHikGwDtWb3+H0qkviG9XeX5bmJ//uibNHsPyMRFdZTDwTfSA==}
+  '@mdbase-dev/sdk@0.9.156':
+    resolution: {integrity: sha512-4QoOwvNb8VoLj5oSjBMf2dFMVuSqIKfC0o7Y4K18UT4zD1sAcVws6nBmxt5Uhyr8IbwpA8ae3rVN1DQKyqDAJQ==}
     engines: {node: '>=20'}
     peerDependencies:
       yjs: ^13.6.0
@@ -586,8 +586,8 @@ packages:
       yjs:
         optional: true
 
-  '@mdbase-dev/ui@0.9.153':
-    resolution: {integrity: sha512-M1ukRK5PhCE4hmrWqPx4WtyA6W9pfBXVHQoF0QokJR7AOUNWv1WS3N/u5lQs8pshiKA8y+zDwJQvgwdKyy8bFw==}
+  '@mdbase-dev/ui@0.9.156':
+    resolution: {integrity: sha512-FtBDNk2Dky+yrmHY7WagyIjimi6Zo5ksn43PlAKAN7QetSMHiH+yh3H4bBGnhEM/MGUk7gbxMzrDpSwgdvxaSg==}
     peerDependencies:
       '@codemirror/commands': ^6.0.0
       '@codemirror/language': ^6.0.0
@@ -597,8 +597,8 @@ packages:
       '@lezer/markdown': ^1.0.0
       '@lingui/core': 6.9.0
       '@lingui/react': 6.9.0
-      '@mdbase-dev/i18n': 0.9.153
-      '@mdbase-dev/sdk': 0.9.153
+      '@mdbase-dev/i18n': 0.9.156
+      '@mdbase-dev/sdk': 0.9.156
       react: ^19.2.0
       react-dom: ^19.2.0
       yjs: ^13.6.0
@@ -2190,12 +2190,12 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@mdbase-dev/connect-protocol@0.9.153':
+  '@mdbase-dev/connect-protocol@0.9.156':
     dependencies:
       '@noble/hashes': 2.4.0
       yaml: 2.9.1
 
-  '@mdbase-dev/i18n@0.9.153(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0)':
+  '@mdbase-dev/i18n@0.9.156(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0)':
     dependencies:
       '@lingui/cli': 6.9.0(babel-plugin-macros@3.1.0)(rolldown@1.2.11)(supports-color@7.2.0)
       '@lingui/conf': 6.9.0
@@ -2225,20 +2225,20 @@ snapshots:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
 
-  '@mdbase-dev/sdk@0.9.153':
+  '@mdbase-dev/sdk@0.9.156':
     dependencies:
-      '@mdbase-dev/connect-protocol': 0.9.153
+      '@mdbase-dev/connect-protocol': 0.9.156
       '@noble/ciphers': 2.4.0
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
 
-  '@mdbase-dev/ui@0.9.153(@codemirror/commands@6.11.1)(@codemirror/language@6.12.4)(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)(@lezer/common@1.5.3)(@lezer/markdown@1.7.2)(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(@mdbase-dev/i18n@0.9.153(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0))(@mdbase-dev/sdk@0.9.153)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@mdbase-dev/ui@0.9.156(@codemirror/commands@6.11.1)(@codemirror/language@6.12.4)(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)(@lezer/common@1.5.3)(@lezer/markdown@1.7.2)(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(@mdbase-dev/i18n@0.9.156(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0))(@mdbase-dev/sdk@0.9.156)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@fontsource/azeret-mono': 5.3.0
       '@fontsource/ibm-plex-sans': 5.3.0
       '@lingui/core': 6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)
       '@lingui/react': 6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0)
-      '@mdbase-dev/i18n': 0.9.153(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0)
+      '@mdbase-dev/i18n': 0.9.156(@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0))(@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@7.2.0))(babel-plugin-macros@3.1.0)(react@19.3.0))(babel-plugin-macros@3.1.0)(react@19.3.0)(rolldown@1.2.11)(supports-color@7.2.0)
       katex: 0.19.1
       pele: 1.13.0
       react: 19.3.0
@@ -2249,7 +2249,7 @@ snapshots:
       '@codemirror/view': 6.43.13
       '@lezer/common': 1.5.3
       '@lezer/markdown': 1.7.2
-      '@mdbase-dev/sdk': 0.9.153
+      '@mdbase-dev/sdk': 0.9.156
       react-dom: 19.3.0(react@19.3.0)
 
   '@messageformat/date-skeleton@1.1.0': {}
