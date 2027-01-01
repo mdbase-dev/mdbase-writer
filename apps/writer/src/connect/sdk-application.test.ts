@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, expect, expectTypeOf, it, vi } from "vitest";
 import { createWriterMdbase, deliverWriterGrantReturn, isWriterGrantReturn, selectWriterBuildEnvironment, writerMdbaseForBuild } from "./sdk-application.js";
+import * as sdk from "@mdbase-dev/sdk";
+import { version } from "../../package.json";
 import type { MdbaseApplicationDeclaration } from "@mdbase-dev/sdk";
 import type { WriterBuildEnvironment } from "./sdk-application.js";
 import manifest from "../generated/mdbase-app.json";
+
+vi.mock(import("@mdbase-dev/sdk"), async (importOriginal) => {
+  const sdk = await importOriginal();
+  return { ...sdk, createMdbase: vi.fn(sdk.createMdbase) };
+});
 
 afterEach(() => {vi.restoreAllMocks(); vi.unstubAllGlobals();});
 
@@ -79,6 +86,7 @@ it("constructs the actual live public entry without registration, Worker or popu
   const original = JSON.stringify(manifest);
   // Explicit fixture UUID, not a claimed CP registration or runtime acceptance.
   const entry = createWriterMdbase({registeredApplicationId: "00000000-0000-4000-8000-000000000001", environment: "lab"});
+  expect(vi.mocked(sdk.createMdbase).mock.lastCall?.[0].version).toBe(version);
   expect(entry.getSnapshot()).toMatchObject({status: "not_started", problem: null,
     selection: {state: "none", requested: {collectionId: null, approved: false}, usable: null}});
   expect(entry.connection("unopened")).toBeNull();

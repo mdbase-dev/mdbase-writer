@@ -1,4 +1,5 @@
 import { createMdbase, type Mdbase } from "@mdbase-dev/sdk";
+import { version } from "../../package.json";
 import manifest from "../generated/mdbase-app.json";
 
 /** The explicit build environments that select the native SDK entry. */
@@ -56,7 +57,7 @@ export function createWriterMdbase(input: {
   registeredApplicationId?: string;
   environment: WriterBuildEnvironment;
 }): Mdbase {
-  return createMdbase({ id: input.registeredApplicationId ?? manifest.id, name: manifest.name,
+  return createMdbase({ id: input.registeredApplicationId ?? manifest.id, name: manifest.name, version,
     origin: new URL(manifest.homepage).origin, environment: input.environment, manifest },
   {readiness: {typeIssues: "degrade"}});
 }
